@@ -1,4 +1,4 @@
-// All sources are recorded files, including the two continuous beds. Keep the
+// Every sound is a file (see assets/SOUND.md), including the two beds. Keep the
 // mixer in the browser while Blood decides what happened, where and when.
 import * as abi from '../engine/abi.js'
 import {S,C,N,A} from './ids.js'
