@@ -1,5 +1,7 @@
 // GLSL for the WebGL2 renderer. A program is specialised by a small bit key, so a fragment never
 // branches on what its material is. `programSource(key)` turns a key into source.
+import { SKIN_VERTEX, SKIN_ATTRS, SKIN_FRAGMENT } from './skin.js';
+import { RETAIL_VERTEX, RETAIL_FRAGMENT } from './retail.js';
 import * as abi from '../abi.js';
 import { BEAM_VERTEX, SURFACE_IN, SURFACE_OUT, isSurface, surfaceSource } from './surfaces.js';
 import { GORE_FRAGMENT, GORE_VERTEX_MAIN, GORE_VERTEX_OUT } from './gore.js';
@@ -24,6 +26,7 @@ export const shadeOf = (key) => (key & KEY_SHADE) | (((key & KEY_SHADE_HIGH) >> 
 export const KEY_TUBE = 512;
 /** Blends each vertex towards the mesh's second shape, see `MATF_MORPH`. */
 export const KEY_MORPH = 1024;
+export const KEY_SKINNED = 1 << 17;
 /** Leaves out what is past a plane, see `MATF_CUT`. */
 export const KEY_CUT = 2048;
 /** Rounds edges by a radius in metres, see `MATF_ROUND`. */
@@ -68,6 +71,7 @@ struct View { highp mat4 viewproj; highp vec4 eye; highp vec4 ray; highp vec4 ra
 layout(std140) uniform Views { View u_views[VIEW_COUNT]; };`;
 
 const VERTEX = `
+${SKIN_ATTRS}
 layout(location=0) in vec3 a_pos;
 layout(location=1) in vec4 a_normal;
 layout(location=2) in vec2 a_uv;
@@ -81,6 +85,9 @@ layout(location=8) in vec4 b_normal;
 #endif
 
 flat out mediump vec4 v_color;
+#if SHADE == LIT || SHADE == UNLIT
+out highp vec3 v_store;
+#endif
 #ifdef NEEDS_VIEW
 out highp vec3 v_view;
 #endif
@@ -126,6 +133,7 @@ void main() {
   vec3 local = a_pos;
   vec3 facing = a_normal.xyz;
 #endif
+${SKIN_VERTEX}
 #ifdef TUBE
   // Along the arc by a_pos.z. The chord to there turns by half as much as the tube does.
   highp float h = 0.5 * i_scale.w * a_pos.z;
@@ -202,6 +210,11 @@ void main() {
 #elif defined(NEEDS_UV)
   v_uv = a_uv;
 #endif
+${RETAIL_VERTEX}
+#ifdef SKINNED
+  v_uv = vec2(a_uv.x, 1.0-a_uv.y);
+  v_color = vec4(1.0);
+#endif
 #ifdef GORE
 ${GORE_VERTEX_MAIN}
 #endif
@@ -226,6 +239,9 @@ vec3 encode(vec3 c) {
 
 const FRAGMENT = `
 flat in mediump vec4 v_color;
+#if SHADE == LIT || SHADE == UNLIT
+in highp vec3 v_store;
+#endif
 #ifdef NEEDS_VIEW
 in highp vec3 v_view;
 #endif
@@ -268,6 +284,8 @@ ${SKY}
 float softness(highp vec2 uv) { return clamp((length(dFdx(uv)) + length(dFdy(uv))) * 26.0, 0.004, 0.36); }
 #endif
 /*SURFACE*/
+${RETAIL_FRAGMENT}
+${SKIN_FRAGMENT}
 
 #if SHADE == LIQUID
 // What is seen from the surface along a direction.
@@ -592,8 +610,13 @@ void main() {
 #else
 #ifdef TEXTURED
   vec4 texel = texture(u_texture, v_uv);
+#ifdef SKINNED
+  if (texel.a < 0.28) discard;
+  c = wardrobe(texel.rgb,n,v);
+#else
   c *= texel.rgb;
   alpha *= texel.a;
+#endif
 #endif
 #ifdef CUT
   // Looking past the plane into a closed mesh, the first thing seen is its back, wherever the plane
@@ -640,7 +663,7 @@ void main() {
   alpha = mix(alpha, 1.0, rim * rim * rim * 0.85);
 #endif
 #elif SHADE == LIT
-  c = lit(c, n, v) + m_emissive.rgb;
+  c = m_params.w == 73.0 ? retail(c,n,v,alpha) : lit(c,n,v) + m_emissive.rgb;
 #elif SHADE == WET
   highp vec3 across = fwidth(v_skin);
   // Bumps smaller than a pixel would only sparkle, so they flatten out first.
@@ -677,11 +700,24 @@ void main() {
   c += m_emissive.rgb;
 #if SHADE == UNLIT && defined(TEXTURED)
   // Undoes ahead what encode does, so that a picture of a screen keeps its own colours.
-  c = mix(c, c / (max(1.0 - c, 0.015) * e_sun.w), m_params.x);
+  if (m_params.w != 73.0) c = mix(c, c / (max(1.0 - c, 0.015) * e_sun.w), m_params.x);
 #endif
 #endif
 #endif
 
+#if SHADE == UNLIT
+  if (m_params.w == 73.0) {
+    float style = m_params.z;
+    if (style == 3.0) c *= 5.6;
+    if (style == 10.0) c *= 0.82;
+    if (style == 11.0) c *= 0.5;
+    if (style >= 13.0 || style == 8.0) {
+      float light = style == 14.0 ? 1.0 : clamp(e_sun_color.r*0.55,0.09,1.0);
+      c = c / (max(1.0 - c, 0.016) * e_sun.w) * light;
+      if (style == 13.0) c *= 1.34;
+    }
+  }
+#endif
 #ifndef BLEND
   alpha = 1.0;
 #endif
@@ -761,6 +797,7 @@ export function programSource(key) {
   if (on(KEY_FOG)) defines.push('#define FOG');
   if (on(KEY_BLEND)) defines.push('#define BLEND');
   if (on(KEY_DISSOLVE)) defines.push('#define DISSOLVE');
+  if (on(KEY_SKINNED)) defines.push('#define SKINNED');
   if (on(KEY_MORPH)) defines.push('#define MORPH');
   if (on(KEY_CUT)) defines.push('#define CUT');
   if (on(KEY_ROUND)) defines.push('#define ROUND');

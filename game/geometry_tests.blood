@@ -1,0 +1,74 @@
+namespace bloodmart
+test "products share a finite number of watertight-scale meshes" {
+    let w = bxr.World.new()
+    let k = Kit.new(mut w)
+    for i in 0..PRODUCTS {
+        let e = k.pack(mut w,i,v(0.0,1.0,0.0),1.0)
+        assert w.scale(e).y > 0.05
+    }
+    assert w.mesh_count() < 52
+    assert w.material_count() <= 32
+}
+test "the plan supplies collision geometry and numbered facings" {
+    let w = bxr.World.new()
+    let k = Kit.new(mut w)
+    let s = Sim.new(M_CAREER,44,0,0)
+    let plan = Plan.new(s)
+    plan.wall(v(0.0,0.5,0.0),v(1.0,1.0,1.0))
+    plan.facing(mut w,k,v(1.0,1.0,1.0),1,0,0,0.0,1.0)
+    plan.refresh_stock(mut w,k,s)
+    assert plan.faces[0].sku == 0
+}
+
+test "floorplans contain real inventory and navigable station anchors" {
+    for id in 0..SITES {
+        let w = bxr.World.new()
+        let k = Kit.new(mut w)
+        let s = Sim.new(M_SANDBOX,44,id.to_i32(),0)
+        let p = Plan.new(s)
+        p.shell(mut w,k,s)
+        p.register(mut w,k,s)
+        p.kitchen(mut w,k,s)
+        p.stockroom(mut w,k,s)
+        p.utility(mut w,k,s)
+        p.storefront(mut w,k,s)
+        p.fridges(mut w,k,s)
+        p.islands(mut w,k)
+        p.refresh_stock(mut w,k,s)
+        assert p.faces.len() > 200
+        assert w.count() < 8000
+    }
+}
+test "a single rig can change into every shopper without rebuilding" {
+    let w = bxr.World.new()
+    let k = Kit.new(mut w)
+    let b = Person.new(mut w,k,0)
+    let n = w.count()
+    for i in 0..PEOPLE {
+        b.dress(mut w,i.to_i32(),RED)
+        b.animate(mut w,i.to_f32(),0.46,0.79,0.25,true)
+        assert w.count() == n
+    }
+}
+
+test "a fast sweep hits the barcode beam and the accessible path ends inside the bag" {
+    assert crossed(v(-0.38,1.07,-0.47),v(0.39,1.07,-0.47),math.Quat.IDENTITY,0.0,true)
+    assert !crossed(v(-0.38,1.07,-0.47),v(0.39,1.07,-0.47),yaw(PI),0.0,true)
+    assert !crossed(v(-0.38,1.35,-0.47),v(0.39,1.35,-0.47),math.Quat.IDENTITY,0.0,false)
+    let w = bxr.World.new()
+    let k = Kit.new(mut w)
+    let s = Sim.new(M_CAREER,0,0,0)
+    let p = Plan.new(s)
+    let b = Belt.new(mut w,k)
+    assert s.open_shift()
+    b.sync(mut w,k,p,s)
+    for i in 0..2u64 {
+        assert b.start(i,A_SCAN)
+        for n in 0..45u64 { b.advance(mut w,mut s,1.0/90.0,p.side,0) }
+        assert s.v[O_SCANNED+i] == 1
+        assert b.start(i,A_BAG)
+        for n in 0..45u64 { b.advance(mut w,mut s,1.0/90.0,p.side,0) }
+        assert s.v[O_BAGGED+i] == 1
+    }
+    assert s.v[S_SCANS] == 2
+}

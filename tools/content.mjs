@@ -47,7 +47,7 @@ const d=list('I',r.stockFields,c,products.length,'u64')
 for(const [k,n] of Object.entries({HEAD:b,SPAN:d,WORDS:b+d*locations.length,PRODUCTS:products.length,SITES:locations.length,PEOPLE:people.length,EVENTS:events.length,UNIFORMS:uniforms.length,DECORATIONS:decorations.length,LABELS:labels.length,CHALLENGES:challenges.length,UPGRADES:upgrades.length,STAFF:staff.length,MODES:modes.length})) {
   js[k]=n;constant(k,n)
 }
-constant('VERSION',r.version,'i32')
+constant('VERSION',r.version,'i32'); list('HIT',r.hits)
 for (const [prefix,items] of Object.entries({PH:r.phases,PAY:r.methods,M:r.modes,A:r.actions,C:r.cues,N:Object.keys(r.notes),T:traits,EV:events.map(e=>e.key)})) list(prefix,items)
 function table(id,items,extract,t='i32') {
   const nums=items.map(item=>typeof extract==='function'?extract(item):item[extract])

@@ -1,0 +1,202 @@
+/// The five parcels on the counter get their own level of detail. Each
+/// package stays a single draw, down to the ring pull and its stamped rivet.
+/// The little offcut above the barcode holds the materials used for the lids.
+namespace bloodmart
+
+priv fn band(radius:f32, y:f32) -> math.Vec3 { v(radius,y,radius) }
+
+priv fn relief(mut m:bxr.geo.Mesh, move part:bxr.geo.Mesh, at:math.Vec3, size:math.Vec3,
+    shade:f32, turn:math.Quat=math.Quat.IDENTITY) {
+    for i in 0..part.vertex_count() {
+        let pt=part.position(i)
+        part.set_uv(i,math.Vec2.new(shade+pt.x*0.016,0.881-pt.z*0.09))
+    }
+    m.append(part,math.Transform.from_scale_rotation_translation(size,turn,at))
+}
+
+priv fn lid(mut m:bxr.geo.Mesh, top:f32, base:f32) {
+    for j in 0..m.vertex_count() {
+        let p=m.position(j)
+        if p.y>=top || p.y<=base {
+            let face=m.normal(j).y.abs()>0.58
+            m.set_uv(j,math.Vec2.new(if face { 0.1+0.125*p.x } else { 0.178+0.017*p.x },0.878-p.z*0.154))
+        }
+    }
+}
+
+priv fn tallboy(crisps:bool) -> bxr.geo.Mesh {
+    let m=turned([
+        band(0.0,-0.48),band(0.282,-0.48),band(0.327,-0.498),band(0.352,-0.50),
+        band(0.393,-0.493),band(0.413,-0.471),band(0.468,-0.452),band(0.498,-0.427),
+        band(0.50,-0.378),band(0.50,0.382),band(0.499,0.402),band(0.49,0.418),
+        band(0.458,0.438),band(0.434,0.459),band(0.43,0.474),
+        band(0.45,0.482),band(0.451,0.491),band(0.439,0.499),band(0.417,0.499),
+        band(0.409,0.493),band(0.406,0.479),band(0.391,0.472),band(0.36,0.472),
+        band(0.35,0.476),band(0.33,0.48),band(0.0,0.48)],40)
+    lid(mut m,0.47,-0.466)
+    if crisps {
+        // Snap-on plastic lid with a raised outer bead.
+        relief(mut m,bxr.geo.cylinder(0.5,1.0,32),v(0.0,0.481,0.0),v(0.967,0.057,0.967),0.181)
+        relief(mut m,bxr.geo.torus(0.45,0.026,36,6),v(0.0,0.505,0.0),v(0.989,0.28,0.989),0.135)
+    } else {
+        relief(mut m,bxr.geo.torus(0.45,0.017,28,5),v(0.0,0.481,0.182),v(0.331,0.132,0.249),0.219)
+        relief(mut m,bxr.geo.cylinder(0.5,1.0,24),v(0.0,0.4805,0.182),v(0.275,0.003,0.207),0.068)
+        relief(mut m,bxr.geo.torus(0.34,0.090,24,7),v(0.0,0.492,-0.128),v(0.267,0.068,0.412),0.171)
+        relief(mut m,bxr.geo.rounded_box(math.Vec3.ONE,0.129),v(0.0,0.488,-0.006),v(0.198,0.013,0.192),0.079)
+        relief(mut m,bxr.geo.cylinder(0.5,1.0,16),v(0.0,0.496,-0.014),v(0.075,0.009,0.075),0.179)
+    }
+    m
+}
+
+priv fn molded_bottle(jug:bool) -> bxr.geo.Mesh {
+    let m=turned([
+        band(0.0,-0.462),band(0.18,-0.475),band(0.32,-0.5),band(0.409,-0.495),
+        band(0.46,-0.479),band(0.49,-0.439),band(0.489,-0.397),band(0.471,-0.382),
+        band(0.47,-0.375),band(0.494,-0.353),band(0.495,-0.33),band(0.472,-0.315),
+        band(0.468,-0.266),band(0.468,0.119),band(0.495,0.128),band(0.498,0.156),
+        band(0.486,0.165),band(0.481,0.171),band(0.493,0.184),band(0.495,0.211),
+        band(0.479,0.245),band(0.444,0.269),band(0.39,0.296),band(0.284,0.327),
+        band(0.209,0.355),band(0.183,0.381),band(0.182,0.40),
+        band(0.238,0.41),band(0.236,0.421),band(0.201,0.425),
+        band(0.221,0.432),band(0.221,0.486),band(0.211,0.496),band(0.19,0.50),band(0.0,0.50)],36)
+    for i in 0..m.vertex_count() {
+        let p=m.position(i)
+        let uv=m.uv(i)
+        if p.y>0.427 {
+            let f=1.0+if i%2==0 { 0.009f32 } else { -0.009f32 }
+            p.x*=f
+            p.z*=f
+            m.set_uv(i,math.Vec2.new(uv.x*0.57+0.264,0.976))
+        }
+        if p.y < -0.38 {
+            let petal = std.f32.cos(10.0*PI*uv.x)
+            let a=(p.y+0.38)*petal
+            p.y+=a*0.081
+            p.x*=1.0+a*0.49
+            p.z*=1.0+a*0.49
+        }
+        if jug {
+            p.x-=saturate((p.y-0.211)*5.0)*0.231
+        }
+        m.set_position(i,p)
+    }
+    m.recompute_normals()
+    if jug {
+        relief(mut m,bxr.geo.torus(0.367,0.084,26,7),v(0.205,0.317,0.0),v(0.56,0.37,0.339),0.07,roll(-0.115).mul(pitch(HALF_PI)))
+    }
+    m
+}
+
+priv fn takeaway(cold:bool) -> bxr.geo.Mesh {
+    let m=turned([
+        band(0.0,-0.483),band(0.309,-0.483),band(0.312,-0.498),band(0.333,-0.5),
+        band(0.354,-0.494),band(0.358,-0.474),band(0.462,0.365),band(0.464,0.392),
+        band(0.491,0.395),band(0.50,0.403),band(0.497,0.423),band(0.478,0.434),
+        band(0.46,0.437),band(0.445,0.478),band(0.431,0.489),band(0.416,0.496),
+        band(0.374,0.496),band(0.36,0.485),band(0.342,0.452),band(0.329,0.447),
+        band(0.301,0.445),band(0.29,0.451),band(0.0,0.451)],38)
+    lid(mut m,0.395,-0.482)
+    if cold {
+        relief(mut m,bxr.geo.cylinder(0.5,1.0,12),v(0.024,0.577,0.0),v(0.069,0.27,0.069),0.257,roll(-0.14))
+        relief(mut m,bxr.geo.cylinder(0.5,1.0,12),v(0.043,0.711,0.0),v(0.048,0.004,0.048),0.22,roll(-0.14))
+    } else {
+        relief(mut m,bxr.geo.rounded_box(math.Vec3.ONE,0.46),v(0.0,0.499,0.387),v(0.196,0.011,0.06),0.219)
+        relief(mut m,bxr.geo.cylinder(0.5,1.0,8),v(0.0,0.455,-0.192),v(0.026,0.008,0.026),0.219)
+    }
+    m
+}
+
+/// Pillow bag sealed across both ends. Each foil side bulges, wrinkles most
+/// around the crimping jaws and meets the other exactly at the folded seam.
+priv fn foil(bar:bool) -> bxr.geo.Mesh {
+    let m=bxr.geo.Mesh.new()
+    let width:u64=40
+    let length:u64=24
+    for side in 0..2u64 {
+        let sign:f32=if side==0 { 1.0 } else { -1.0 }
+        for i in 0..=length {
+            let t=i.to_f32()/length.to_f32()
+            for j in 0..=width {
+                let u=j.to_f32()/width.to_f32()
+                let x=u*2.0-1.0
+                let y=t*2.0-1.0
+                let wave=std.f32.sin(6.0*x-4.0*y)
+                let tight=std.f32.sin(28.0*x+4.0*y+sign*3.72*wave)
+                let seam=std.f32.sin(87.0*x)
+                let sx=saturate(1.0-x.abs())
+                let sy=saturate(1.0-y.abs())
+                let k=if bar { sx } else { sy }
+                let edge=if bar { sy } else { sx }
+                let flat=saturate((k-0.105)*if bar { 14.0 } else { 3.76 })
+                let puff=std.f32.sqrt(flat*(2.0-flat)*saturate(edge*3.14))
+                let z=0.43-0.19*x*x*y*y+wave*0.018+tight*(0.013+0.061*(1.0-k))
+                let ripple=(0.013*seam+wave*0.036)*(1.0-k)
+                let notch: f32=if j%2==0 { 0.0 } else { 0.007 }
+                let shrink=0.486-0.036*std.f32.sin(t*PI)
+                let pos=if bar {
+                    v(x*0.5,y*(0.484+0.010*std.f32.sin(5.0*x)),sign*z*puff+ripple*0.43)
+                } else {
+                    v(x*shrink,y*(if i==0 || i==length { 0.50-notch } else { 0.5 }),sign*z*puff+ripple)
+                }
+                let a=if side==0 { 0.258+u*0.484 } else { 0.249-u*0.24 }
+                let idx=m.vertex(pos,v(0.0,0.0,sign),a,t)
+                if i>0 && j>0 {
+                    let b=idx-width.to_u32()-2
+                    if side==0 { m.triangle(b,b+1,idx)
+                        m.triangle(b,idx,idx-1) }
+                    else { m.triangle(b,idx,b+1)
+                        m.triangle(b,idx-1,idx) }
+                }
+            }
+        }
+    }
+    m.recompute_normals(0.86)
+    m
+}
+
+pub fn closeups(mut w:bxr.World) -> [bxr.MeshId;12] {
+    let jar=turned([band(0.0,-0.462),band(0.33,-0.5),band(0.42,-0.499),band(0.491,-0.466),
+        band(0.5,-0.416),band(0.49,-0.368),band(0.49,0.262),band(0.482,0.302),
+        band(0.416,0.344),band(0.419,0.356),band(0.46,0.363),band(0.468,0.381),
+        band(0.468,0.471),band(0.433,0.499),band(0.0,0.499)],36)
+    lid(mut jar,0.36,-0.42)
+    let box=w.mesh(carton(false))
+    [
+        w.mesh(tallboy(false)),w.mesh(molded_bottle(false)),box,w.mesh(foil(false)),
+        w.mesh(foil(true)),w.mesh(takeaway(false)),box,w.mesh(carton(true)),
+        w.mesh(move jar),w.mesh(takeaway(true)),w.mesh(tallboy(true)),w.mesh(molded_bottle(true))
+    ]
+}
+
+/// A paper boat, split roll, grilled frank and a winding line of mustard.
+/// Colour strips come from the margin of this particular printed wrapper.
+pub fn deli() -> bxr.geo.Mesh {
+    let boat=bxr.geo.cuboid(math.Vec3.ONE)
+    for i in 0..boat.vertex_count() {
+        let pt=boat.position(i)
+        let n=boat.normal(i)
+        let uv=boat.uv(i)
+        let u=if n.z>0.5 { 0.27+uv.x*0.46 } else if n.z < -0.5 { 0.01+uv.x*0.25 } else { 0.74+uv.x*0.25 }
+        boat.set_uv(i,math.Vec2.new(u,if n.y.abs()>0.5 { 0.005 } else { uv.y }))
+        let x=pt.x*(0.894+pt.y*0.183)
+        let z=pt.z*(0.79+pt.y*0.42)
+        boat.set_position(i,v(x,pt.y*0.371-0.314,z))
+    }
+    boat.recompute_normals(0.15)
+    for side in [-1.0f32,1.0f32] {
+        relief(mut boat,bxr.geo.rounded_box(math.Vec3.ONE,0.403,4),v(0.0,-0.024,0.205*side),v(0.871,0.456,0.332),0.071,pitch(0.16*side))
+        relief(mut boat,bxr.geo.rounded_box(math.Vec3.ONE,0.41,3),v(0.003,0.087,0.179*side),v(0.788,0.30,0.264),0.107)
+    }
+    relief(mut boat,bxr.geo.rounded_box(math.Vec3.ONE,0.424,4),v(0.0,0.167,0.0),v(0.951,0.297,0.356),0.151)
+    let p=v(-0.346,0.309,0.0)
+    for i in 1..31u64 {
+        let t=i.to_f32()/30.0
+        let z=0.102*std.f32.sin(10.0*t*PI)
+        let q=v(-0.346+t*0.692,0.321-z*z*1.95,z)
+        let line=q.sub(p)
+        let angle=std.f32.atan2(line.x,line.z)
+        relief(mut boat,bxr.geo.cylinder(0.5,1.0,6),p.lerp(q,0.5),v(0.021,line.length()+0.016,0.037),0.191,yaw(angle).mul(pitch(HALF_PI)))
+        p=q
+    }
+    boat
+}

@@ -1,0 +1,270 @@
+/// Small reusable meshes. Scale is in metres. A material carries atlas dimensions
+/// and each instance selects a tile, so a shelf of 360 labels takes a few draws.
+namespace bloodmart
+
+pub const IVORY: u32 = 0xffefcc
+pub const RED: u32 = 0xd71b32
+pub const INK: u32 = 0x201e2d
+pub const BLACK: u32 = 0x10121c
+pub const COAL: u32 = 0x383543
+pub const GOLD: u32 = 0xffba36
+pub const CHROME: u32 = 0xb0b3bb
+pub const GLASS: u32 = 0x84ccee
+pub const PINE: u32 = 0x167e73
+pub const WHITE: u32 = 0xffffff
+pub const PI: f32 = 3.14159265
+pub const HALF_PI: f32 = 1.5707963
+
+pub fn v(x: f32, y: f32, z: f32) -> math.Vec3 { math.Vec3.new(x, y, z) }
+pub fn yaw(r: f32) -> math.Quat { math.Quat.from_rotation_y(r) }
+pub fn pitch(r: f32) -> math.Quat { math.Quat.from_rotation_x(r) }
+pub fn roll(r: f32) -> math.Quat { math.Quat.from_rotation_z(r) }
+pub fn color(rgb: u32) -> u32 {
+    0xff00_0000 | ((rgb & 0xff) << 16) | (rgb & 0xff00) | ((rgb >> 16) & 0xff)
+}
+pub fn saturate(a: f32) -> f32 { std.f32.clamp(a, 0.0, 1.0) }
+pub fn approach(a: f32, b: f32, speed: f32, dt: f32) -> f32 { a + (b - a) * (1.0 - std.f32.exp(-speed * dt)) }
+
+/// Round cross sections with variations for the ridges of aluminum cans,
+/// taut snack packaging, bottle shoulders, coffee cup rims and glass jars.
+/// x is half-width, y is elevation and z is half-depth.
+pub fn turned(profile: [math.Vec3], seg: u64, crinkle: bool = false) -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    for i in 0..profile.len {
+        let p = profile[i]
+        let before = profile[if i > 0 { i - 1 } else { i }]
+        let after = profile[std.num.min(i + 1, profile.len - 1)]
+        let axis = after.sub(before)
+        for j in 0..=seg {
+            let u = j.to_f32() / seg.to_f32()
+            let (sn, cs) = std.f32.sin_cos((u * 2.0 - 1.0) * PI)
+            let n = v(axis.y * sn, -(axis.x * sn * sn + axis.z * cs * cs), axis.y * cs).normalize_or_zero()
+            let point = v(sn * p.x, p.y, cs * p.z)
+            if crinkle {
+                point.x = std.f32.copysign(std.f32.sqrt(sn.abs()), sn) * p.x
+                point.z = std.f32.copysign(std.f32.sqrt(cs.abs()), cs) * p.z
+                let ridge = std.f32.sin(61.0 * point.x + 3.5 * point.y)
+                point.z += 0.019 * ridge * p.y.abs()
+                n = v(sn * sn.abs(), n.y * 0.65, cs * cs.abs() + ridge * p.y * 0.25).normalize_or_zero()
+            }
+            let _ = m.vertex(point, n, u, p.y + 0.5)
+            if i > 0 && j > 0 {
+                let a = ((i - 1) * (seg + 1) + j - 1).to_u32()
+                let b = a + seg.to_u32() + 1
+                m.triangle(a, a + 1, b + 1)
+                m.triangle(a, b + 1, b)
+            }
+        }
+    }
+    m
+}
+
+priv fn r(width: f32, y: f32) -> math.Vec3 { v(width, y, width) }
+
+/// Map the front, sides and a nutrition/barcode panel onto one continuous wrapper.
+pub fn carton(gable: bool) -> bxr.geo.Mesh {
+    let m = bxr.geo.cuboid(math.Vec3.ONE)
+    for i in 0..m.vertex_count() {
+        let uv = m.uv(i)
+        let n = m.normal(i)
+        let u = if n.z > 0.5 { 0.275 + uv.x * 0.45 } else if n.z < -0.5 { 0.01 + uv.x * 0.25 } else { 0.74 + uv.x * 0.25 }
+        let y = if n.y.abs() > 0.5 { 0.982 } else { uv.y }
+        m.set_uv(i, math.Vec2.new(u, y))
+        if gable {
+            let p = m.position(i)
+            p.y = p.y * 0.8 - 0.1
+            m.set_position(i, p)
+        }
+    }
+    if gable {
+        for k in 0..2u64 {
+            let sign: f32 = if k == 0 { 1.0 } else { -1.0 }
+            let n = v(0.0, 0.9, 0.42 * sign)
+            let a = m.vertex(v(-0.5 * sign, 0.3, sign * 0.5), n, 0.037, 0.866)
+            let _ = m.vertex(v(0.5 * sign, 0.3, sign * 0.5), n, 0.205, 0.866)
+            let _ = m.vertex(v(0.5 * sign, 0.5, 0.0), n, 0.205, 0.97)
+            let _ = m.vertex(v(-0.5 * sign, 0.5, 0.0), n, 0.037, 0.97)
+            m.triangle(a, a + 1, a + 2)
+            m.triangle(a, a + 2, a + 3)
+            let side = v(sign,0.0,0.0)
+            let b = m.vertex(v(sign * 0.5,0.3,sign * 0.5),side,0.76,0.83)
+            let _ = m.vertex(v(sign * 0.5,0.3,sign * -0.5),side,0.96,0.83)
+            let _ = m.vertex(v(sign * 0.5,0.5,0.0),side,0.86,1.0)
+            m.triangle(b,b+1,b+2)
+        }
+    }
+    m
+}
+
+pub fn dimensions(id: u64) -> math.Vec3 {
+    let sizes: [math.Vec3; 12] = [
+        v(0.089,0.178,0.089), v(0.089,0.231,0.089), v(0.148,0.18,0.071),
+        v(0.158,0.209,0.087), v(0.162,0.074,0.038), v(0.103,0.163,0.103),
+        v(0.177,0.12,0.081), v(0.094,0.193,0.094), v(0.104,0.133,0.104),
+        v(0.107,0.19,0.107),v(0.085,0.232,0.085),v(0.129,0.221,0.094)
+    ]
+    if P_STATION[id] == 6 { return v(0.187,0.102,0.089) }
+    sizes[P_SHAPE[id].to_u64()].scale(0.98 + (id % 5).to_f32() * 0.01)
+}
+
+@derive(Copy)
+pub struct Kit {
+    cube: bxr.MeshId
+    soft: bxr.MeshId
+    cushion: bxr.MeshId
+    rod: bxr.MeshId
+    ball: bxr.MeshId
+    bead: bxr.MeshId
+    hoop: bxr.MeshId
+    sheet: bxr.MeshId
+    floor: bxr.MeshId
+    pivot: bxr.MeshId
+    actors: [bxr.MeshId;7]
+    wardrobe: bxr.MaterialId
+    shapes: [bxr.MeshId; 12]
+    near: [bxr.MeshId; 12]
+    frank: bxr.MeshId
+    plain: bxr.MaterialId
+    metal: bxr.MaterialId
+    plastic: bxr.MaterialId
+    skin: bxr.MaterialId
+    light: bxr.MaterialId
+    label: bxr.MaterialId
+    big_label: bxr.MaterialId
+    signs: bxr.MaterialId
+    decal: bxr.MaterialId
+    ad: bxr.MaterialId
+    soft_shadow: bxr.MaterialId
+    halo: bxr.MaterialId
+    glass: bxr.MaterialId
+    wetglass: bxr.MaterialId
+    tile: bxr.MaterialId
+    asphalt: bxr.MaterialId
+    ceiling: bxr.MaterialId
+    laminate: bxr.MaterialId
+    screen: bxr.MaterialId
+    bubble: bxr.MaterialId
+    menu: bxr.MaterialId
+    monitor: bxr.MaterialId
+    card: bxr.MaterialId
+    paper: bxr.MaterialId
+    backdrop: bxr.MaterialId
+    beam: bxr.MaterialId
+    fluid: bxr.MaterialId
+}
+
+priv fn mat(mut w: bxr.World, style: f32, tex: u32 = 0, cols: f32 = 1.0, rows: f32 = 1.0,
+    rough: f32 = 0.65, metal: f32 = 0.0, alpha: f32 = 1.0, unlit: bool = false, add: bool = false) -> bxr.MaterialId {
+    let flags = if add { bxr.abi.MATF_ADDITIVE | bxr.abi.MATF_NO_DEPTH_WRITE } else if alpha < 1.0 {
+        bxr.abi.MATF_BLEND | bxr.abi.MATF_NO_DEPTH_WRITE | bxr.abi.MATF_TWO_SIDED
+    } else { 0 }
+    w.material(bxr.Material {
+        shade: if unlit { bxr.abi.SHADE_UNLIT } else { bxr.abi.SHADE_LIT }
+        texture: tex, flags, roughness: rough, metallic: metal, opacity: alpha
+        params: math.Vec4.new(cols,rows,style,73.0)
+    })
+}
+
+pub fn Kit.new(mut w: bxr.World) -> Kit {
+    let cube = w.mesh(bxr.geo.cuboid(math.Vec3.ONE))
+    let box = w.mesh(carton(false))
+    let can = w.mesh(turned([r(0.0,-0.5),r(0.41,-0.5),r(0.43,-0.48),r(0.5,-0.43),
+        r(0.5,0.414),r(0.437,0.466),r(0.45,0.49),r(0.43,0.5),r(0.0,0.5)],20))
+    let bottle = w.mesh(turned([r(0.0,-0.5),r(0.41,-0.5),r(0.5,-0.44),r(0.48,-0.36),r(0.48,0.12),
+        r(0.5,0.19),r(0.47,0.25),r(0.22,0.373),r(0.22,0.417),r(0.262,0.425),r(0.262,0.50),r(0.0,0.50)],16))
+    let bag = w.mesh(turned([v(0.001,-0.5,0.001),v(0.48,-0.5,0.05),v(0.48,-0.436,0.055),
+        v(0.446,-0.348,0.343),v(0.445,-0.17,0.46),v(0.435,0.048,0.505),
+        v(0.442,0.24,0.442),v(0.463,0.4,0.09),v(0.495,0.441,0.035),
+        v(0.493,0.5,0.03),v(0.0,0.5,0.0)],18,true))
+    let cup = w.mesh(turned([r(0.0,-0.5),r(0.36,-0.5),r(0.366,-0.47),r(0.479,0.4),r(0.503,0.412),
+        r(0.5,0.437),r(0.469,0.445),r(0.457,0.488),r(0.418,0.5),r(0.0,0.5)],20))
+    let jar = w.mesh(turned([r(0.0,-0.5),r(0.424,-0.5),r(0.5,-0.43),r(0.49,0.27),r(0.44,0.34),r(0.46,0.36),
+        r(0.46,0.47),r(0.43,0.5),r(0.0,0.5)],16))
+    let actors = [cube;7]
+    for j in 0..7u64 {
+        let mesh = w.mesh(bxr.geo.Mesh.new())
+        actors[j] = mesh
+        w.loaded(bxr.abi.LOAD_MESH,mesh.raw,2.117,0)
+    }
+    Kit {
+        cube, soft: w.mesh(bxr.geo.rounded_box(math.Vec3.ONE,0.065)), cushion: w.mesh(bxr.geo.rounded_box(math.Vec3.ONE,0.21)),
+        ball: w.mesh(bxr.geo.sphere(0.5,16,10)), bead: w.mesh(bxr.geo.sphere(0.5,9,6)),
+        rod: w.mesh(bxr.geo.cylinder(0.5,1.0,16)), hoop: w.mesh(bxr.geo.torus(0.45,0.05,24,7)),
+        sheet: w.mesh(bxr.geo.quad(1.0,1.0)), floor: w.mesh(bxr.geo.plane(1.0,1.0)), pivot: w.mesh(bxr.geo.Mesh.new()),
+        actors, wardrobe: w.material(bxr.Material {
+            shade:bxr.abi.SHADE_LIT, texture:20, flags:bxr.abi.MATF_TWO_SIDED,
+            roughness:0.749, params:math.Vec4.new(1.0,1.0,16.0,73.0)
+        }),
+        frank: w.mesh(deli())
+        near: closeups(mut w)
+        shapes: [can,bottle,box,bag,box,cup,box,w.mesh(carton(true)),jar,cup,can,bottle]
+        plain: mat(mut w,1.0), metal: mat(mut w,1.0,0,1.0,1.0,0.32,0.7),
+        plastic: mat(mut w,1.0,0,1.0,1.0,0.38), skin: mat(mut w,2.0),
+        light: mat(mut w,3.0,0,1.0,1.0,0.7,0.0,1.0,true),
+        label: mat(mut w,7.0,2,20.0,18.0,0.45), big_label: mat(mut w,7.0,3,4.0,2.0,0.36),
+        signs: mat(mut w,13.0,4,4.0,16.0,0.8,0.0,1.0,true),
+        decal: mat(mut w,6.0,5,4.0,8.0,0.62),
+        ad: mat(mut w,8.0,6,2.0,2.0,0.64,0.0,1.0,true),
+        soft_shadow: mat(mut w,11.0,7,1.0,1.0,0.7,0.0,0.66,true),
+        halo: mat(mut w,10.0,7,1.0,1.0,0.7,0.0,0.3,true,true),
+        glass: mat(mut w,5.0,0,1.0,1.0,0.18,0.45,0.16),
+        wetglass: mat(mut w,5.0,8,1.0,1.0,0.19,0.3,0.32),
+        tile: mat(mut w,4.0,9,1.0,1.0,0.34),
+        asphalt: mat(mut w,9.0,10,1.0,1.0,0.58),
+        ceiling: mat(mut w,12.0,11,1.0,1.0,0.8),
+        laminate: mat(mut w,6.0,12,1.0,1.0,0.41),
+        screen: mat(mut w,14.0,13,1.0,1.0,0.7,0.0,1.0,true),
+        bubble: mat(mut w,14.0,14,1.0,1.0,0.7,0.0,0.999,true),
+        menu: mat(mut w,14.0,15,1.0,1.0,0.7,0.0,0.999,true),
+        monitor: mat(mut w,14.0,16,1.0,1.0,0.7,0.0,1.0,true),
+        card: mat(mut w,14.0,17,1.0,1.0,0.7,0.0,1.0,true),
+        paper: mat(mut w,14.0,18,1.0,1.0,0.7,0.0,1.0,true),
+        backdrop: mat(mut w,15.0,19,1.0,1.0,0.8,0.0,1.0,true),
+        beam: mat(mut w,3.0,0,1.0,1.0,0.7,0.0,0.65,true,true),
+        fluid: mat(mut w,1.0,0,1.0,1.0,0.16,0.1,0.84)
+    }
+}
+
+pub fn piece(mut w: bxr.World, mesh: bxr.MeshId, material: bxr.MaterialId, at: math.Vec3, size: math.Vec3,
+    rgb: u32 = 0xffffff, turn: math.Quat = math.Quat.IDENTITY, tile: f32 = 0.0) -> bxr.Entity {
+    let e = w.spawn(mesh,material,at)
+    w.set_scale(e,size)
+    if rgb != WHITE { w.set_color(e,color(rgb)) }
+    if turn != math.Quat.IDENTITY { w.set_rot(e,turn) }
+    if tile != 0.0 { w.set_param(e,tile) }
+    e
+}
+
+pub fn Kit.box(k: Kit, mut w: bxr.World, at: math.Vec3, size: math.Vec3, rgb: u32,
+    turn: math.Quat = math.Quat.IDENTITY) -> bxr.Entity { piece(mut w,k.cube,k.plain,at,size,rgb,turn) }
+pub fn Kit.round(k: Kit, mut w: bxr.World, at: math.Vec3, size: math.Vec3, rgb: u32,
+    turn: math.Quat = math.Quat.IDENTITY) -> bxr.Entity { piece(mut w,k.soft,k.plastic,at,size,rgb,turn) }
+pub fn Kit.oval(k: Kit, mut w: bxr.World, at: math.Vec3, size: math.Vec3, rgb: u32,
+    turn: math.Quat = math.Quat.IDENTITY) -> bxr.Entity { piece(mut w,k.ball,k.plastic,at,size,rgb,turn) }
+pub fn Kit.bulb(k: Kit, mut w: bxr.World, at: math.Vec3, size: math.Vec3, rgb: u32,
+    turn: math.Quat = math.Quat.IDENTITY) -> bxr.Entity { piece(mut w,k.cube,k.light,at,size,rgb,turn) }
+pub fn Kit.mark(k: Kit, mut w: bxr.World, index: i32, at: math.Vec3, width: f32, height: f32,
+    turn: math.Quat = math.Quat.IDENTITY) -> bxr.Entity {
+    piece(mut w,k.sheet,k.signs,at,v(width,height,1.0),WHITE,turn,index.to_f32())
+}
+pub fn Kit.detail(k: Kit, mut w: bxr.World, index: i32, at: math.Vec3, width: f32, height: f32,
+    turn: math.Quat = math.Quat.IDENTITY) -> bxr.Entity {
+    piece(mut w,k.sheet,k.decal,at,v(width,height,1.0),WHITE,turn,index.to_f32())
+}
+pub fn Kit.shade(k: Kit, mut w: bxr.World, at: math.Vec3, x: f32, z: f32) -> bxr.Entity {
+    piece(mut w,k.floor,k.soft_shadow,at,v(x,1.0,z),0x1e0d22)
+}
+pub fn Kit.pack(k: Kit, mut w: bxr.World, sku: u64, at: math.Vec3, scale: f32,
+    turn: math.Quat = math.Quat.IDENTITY) -> bxr.Entity {
+    piece(mut w,k.shapes[P_SHAPE[sku].to_u64()],k.label,at,dimensions(sku).scale(scale),WHITE,turn,sku.to_f32())
+}
+pub fn Kit.root(k: Kit, mut w: bxr.World, at: math.Vec3, turn: math.Quat = math.Quat.IDENTITY) -> bxr.Entity {
+    piece(mut w,k.pivot,k.plain,at,math.Vec3.ONE,WHITE,turn)
+}
+pub fn attach_range(mut w: bxr.World, parent: bxr.Entity, start: u64) {
+    for i in start..w.slots() {
+        if w.entity_at(i) is .Some(e) {
+            if w.parent_of(e).is_none() { w.set_parent(e,.Some(parent)) }
+        }
+    }
+}

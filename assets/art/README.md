@@ -26,3 +26,59 @@ UPPER LEFT: Rich bright warm gold radial backdrop. Penny Dale, a cheerful heavys
 UPPER RIGHT: Red orange backdrop. Big Earl, burly middle-aged trucker man with medium brown skin, ginger-brown lush beard and moustache, hilarious excited optimistic expression, huge red and cream trucker cap and red flannel shirt. He holds up a fan of five colorful lottery scratch-off tickets, no text on them.
 LOWER LEFT: Bright turquoise backdrop. An elderly lady Dot Finch with a swooping silvery white bob and big turquoise cat-eye glasses, pearl earrings, lavender knit cardigan, puzzled open-mouthed expression, holding an unfolded paper ROAD MAP upside down, squinting in confusion.
 LOWER RIGHT: Candy pink backdrop. Kit Sly, a lanky young adult man with warm tan skin and dark hair, wearing a purple knit beanie, dark purple hoodie and small dark sunglasses slipping down his nose to reveal very guilty eyes looking off to one side. Tiny sly grimace. He is furtively stuffing a corner of a bright red chip bag into his hoodie. No brands. Wide variety of poses. Perfectly legible silhouettes.
+
+## labels-0.png
+
+A vertical 3:4 image intended to be used directly as a 3D product label TEXTURE ATLAS for an original 1998 convenience store video game. Strict straight 3 × 3 regular grid. Nine equal portrait rectangles, three per row, three rows. Each is a completely flat, front-on graphic design, the printable label art, edge-to-edge in each cell. No 3D, no actual packaging shape or silhouette, no mockup, no white gaps, no borders. Straight cuts at 33.33 and 66.66 percent both ways. All nine cells filled.
+Commercial American gas station packaging from the late 90s recreated with tremendous craft and humor, art directed and authentic. Detailed print, hand-inked illustrations, dimensional die cut wordmarks, rich grain, tiny flecks and bold graphic shapes. Highly distinct brands, varied layouts, very strong contrast, vibrant colors. The brand name is the hero, large and legible, hand-lettered chunky vivid LOGOTYPES with artistic flair and expressive characters. Keep logos and subjects centered within middle 82% of their respective cells. Fill to the edges with their brand background color and print graphics, no margins. No text other than the exact listed brand name once per panel. No other words, no taglines, no price, no numbers.
+Top left “GRAVEBOLT” sharp italic acid lime letters, jagged violet thunderbolt on a dripping near-black purple energy drink label.
+Top middle “RUCKUS” slanted cream comic letters with dark brown drop shadow. Mischievous laughing gray raccoon with a red bandana eating crisp BBQ potato chips, bright red background with orange burst.
+Top right “MOONMILK” indigo wavy letters, smiling sleepy pale yellow crescent moon and small stars afloat in splashing white milk, lavender moonlit sky.
+Middle left “DRIP SHIFT” stacked cream italic retro script with a grinning scarlet teardrop mascot wearing a small peaked cap and a ring of coffee splashing around it on crimson.
+Middle middle “Curbside” white elaborate cursive cola wordmark with chrome swoosh, soda bubbles, shining cherry red backdrop and two ice cubes.
+Middle right “DOOM BAR” big puffy buttery yellow letters and a tiny skull made out of melting chocolate, tumbling caramel pieces, dark cocoa.
+Bottom left “GATOR TEARS” fierce green alligator shedding an enormous tear, spiky neon yellow type on tropical green.
+Bottom middle “COLD CASE” pulp detective in a fedora examines a snowflake with a magnifying glass, icy white letters, dark blue.
+Bottom right “Bread Ahead” playful cream bakery typography with a smiling toasted sandwich running in sneakers, warm amber orange checkered.
+
+## labels-1.png
+
+A vertical 3:4 image intended to be used directly as a 3D product label TEXTURE ATLAS for an original 1998 convenience store video game. Strict straight 3 × 3 regular grid. Nine equal portrait rectangles, three per row, three rows. Each is a completely flat, front-on graphic design, the printable label art, edge-to-edge in each cell. No 3D, no actual packaging shape or silhouette, no mockup, no white gaps, no borders. Straight cuts at 33.33 and 66.66 percent both ways. All nine cells filled.
+Commercial American gas station packaging from the late 90s recreated with tremendous craft and humor, art directed and authentic. Detailed print, hand-inked illustrations, dimensional die cut wordmarks, rich grain, tiny flecks and bold graphic shapes. Highly distinct brands, varied layouts, very strong contrast, vibrant colors. The brand name is the hero, large and legible, hand-lettered chunky vivid LOGOTYPES with artistic flair and expressive characters. Keep logos and subjects centered within middle 82% of their respective cells. Fill to the edges with their brand background color and print graphics, no margins. No text other than the exact listed brand name once per panel. No other words, no taglines, no price, no numbers.
+Top left “LONG ODDS” bold carnival red letters on mustard yellow, cartoon racing hot dog in a bun with mustard, checkered flags.
+Top middle “HEAT TICKET” rising cream letters, smiling fireball holding a microwave dinner ticket, bright vermilion orange.
+Top right “FIZZICAL” playful yellow dynamic letters, electric blue fountain soda bubbles explode from an ice cube on turquoise.
+Middle left “BRAIN DRIFT” goofy melting pink brain in sunglasses surfing a wave of blue raspberry slush, rounded bubblegum pink letters, bright ultramarine.
+Middle middle “FINAL NOTICE” a vintage pale yellow moon low over a rural apple orchard, cream woodcut serif letters on burgundy.
+Middle right “Spare Pair” hot pink pop art label, two happy wide-eyed socks dancing with yellow stars and white bubble letters.
+Bottom left “PIT PANIC” a dramatic racing wheel on fire, bold slanted yellow and silver wordmark on gunmetal.
+Bottom middle “ONE PERCENT” distressed white bold stencil lettering on a vivid electric blue, frazzled USB plug illustration, battery icon.
+Bottom right “OUT OF SEASON” snowman in sunglasses, tropical sunset on fir green, warm pale orange vintage script.
+
+## labels-2.png
+
+A vertical 3:4 image intended to be used directly as a 3D product label TEXTURE ATLAS for an original 1998 convenience store video game. Strict straight 3 × 3 regular grid. Nine equal portrait rectangles, three per row, three rows. Each is a completely flat, front-on graphic design, the printable label art, edge-to-edge in each cell. No 3D, no actual packaging shape or silhouette, no mockup, no white gaps, no borders. Straight cuts at 33.33 and 66.66 percent both ways. All nine cells filled.
+Commercial American gas station packaging from the late 90s recreated with tremendous craft and humor, art directed and authentic. Detailed print, hand-inked illustrations, dimensional die cut wordmarks, rich grain, tiny flecks and bold graphic shapes. Highly distinct brands, varied layouts, very strong contrast, vibrant colors. The brand name is the hero, large and legible, hand-lettered chunky vivid LOGOTYPES with artistic flair and expressive characters. Keep logos and subjects centered within middle 82% of their respective cells. Fill to the edges with their brand background color and print graphics, no margins. No text other than the exact listed brand name once per panel. No other words, no taglines, no price, no numbers.
+Top left “Probably” cream fat bubble script with giant mysterious golden question mark surrounded by tiny stars on midnight indigo.
+Top middle “LOT LEGENDS” collectible cards logo in dimensional gold and black type, masked raccoon superhero with a cape on raspberry red.
+Top right “JAW TRAFFIC” purple candy label with a really shiny red gummy roadster skidding round a bend, puffy lemon letters.
+Middle left “FINGERPRINTS” a huge white fingerprint in a magnifying glass with pieces of dark chocolate, white crime poster type, dark jade green and magenta highlights.
+Middle middle “CRUMB COUNTY” white old western serif wordmark with a grinning potato chip wearing a cowboy hat and mustache, orange brown desert sunset.
+Middle right “POCKET GRAVEL” beige chunky mountain lettering, avalanche of trail mix with almonds and raisins, brown background.
+Bottom left “HEART TAX” edgy futuristic slanted white type, punk anatomical heart with a lightning bolt and hot electric pink and black background.
+Bottom middle “BRAKE JUICE” vintage pale lemon gas pump emblem, tire tracks and juice splash on deep grass green.
+Bottom right “TAP SUMMIT” clean blue and white alpine peaks high over a crystal lake with silver snowcaps, white sporty wide letters on cerulean.
+
+## labels-3.png
+
+A vertical 3:4 image intended to be used directly as a 3D product label TEXTURE ATLAS for an original 1998 convenience store video game. Strict straight 3 × 3 regular grid. Nine equal portrait rectangles, three per row, three rows. Each is a completely flat, front-on graphic design, the printable label art, edge-to-edge in each cell. No 3D, no actual packaging shape or silhouette, no mockup, no white gaps, no borders. Straight cuts at 33.33 and 66.66 percent both ways. All nine cells filled.
+Commercial American gas station packaging from the late 90s recreated with tremendous craft and humor, art directed and authentic. Detailed print, hand-inked illustrations, dimensional die cut wordmarks, rich grain, tiny flecks and bold graphic shapes. Highly distinct brands, varied layouts, very strong contrast, vibrant colors. The brand name is the hero, large and legible, hand-lettered chunky vivid LOGOTYPES with artistic flair and expressive characters. Keep logos and subjects centered within middle 82% of their respective cells. Fill to the edges with their brand background color and print graphics, no margins. No text other than the exact listed brand name once per panel. No other words, no taglines, no price, no numbers.
+Top left “FROST BITE” a laughing yeti holding an ice cream scoop, soft white rounded type on rich medium blue.
+Top middle “SOUP LOOP” vintage looping ivory cursive with a spoon swirling around a steaming tomato soup bowl, strong red label.
+Top right “GRINDHOUSE” handlettered caramel-colored rough type, coffee beans and a roaring coffee grinder on espresso brown.
+Middle left “SQUEAKY ALIBI” a winking rubber ducky in a sparkling turquoise bubble bath, bright yellow and white punchy letters.
+Middle middle “EXIT 66” an illustrated neon motel sign on the open highway, slanted cream and gold sign letters on charcoal slate.
+Middle right “POCKET PILOT” smiling cartoon paper airplane with goggles flying over planets, electric blue circuitry and pale yellow type on deep blue.
+Bottom left “MOTH CLUB” huge beautiful glowing pink moth with tiny golden moons, pink and white psychedelic type on inky midnight blue.
+Bottom middle “NIGHT FLOAT” hand etched golden crescent moon reflected on a calm lake with pines, elegant large old gold lettering, forest green.
+Bottom right “STATIC SNACKS” an exploding retro television static burst of stars and shapes on hot violet, bright green spiky comic lettering.

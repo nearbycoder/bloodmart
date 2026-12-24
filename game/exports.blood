@@ -1,0 +1,211 @@
+/// Blood XR frame ABI plus a command and save boundary for retail displays.
+namespace bloodmart
+
+struct State {
+    world: bxr.World
+    game: Game
+}
+
+/// Names the type inside the handle. As a constant, it saves every call a hash.
+const KEY: std.hot.BoxKey<State> = std.hot.box_key<State>()
+
+/// Takes the state out for one call; `close` puts it back. A handle that is made up, freed or
+/// already in use traps.
+priv fn open(h: u64) -> (std.hot.BoxLease<State>, State) {
+    match std.hot.try_box_ticket<State>(h, KEY) {
+        .Claimed(ticket) => std.hot.box_open<State>(move ticket)
+        .Invalid | .Busy => {
+            assert false
+            open(h)
+        }
+    }
+}
+
+priv fn close(move lease: std.hot.BoxLease<State>, move s: State) {
+    std.hot.box_restore<State>(move lease, move s)
+}
+
+@export("bxr_boot")
+pub fn bxr_boot(mut cfg: [u32]) -> u64 {
+    cfg[bxr.abi.CFG_VERSION] = bxr.abi.VERSION
+    cfg[bxr.abi.CFG_MAX_INSTANCES] = bxr.MAX_INSTANCES.to_u32()
+    cfg[bxr.abi.CFG_MAX_DRAWS] = bxr.MAX_DRAWS.to_u32()
+    cfg[bxr.abi.CFG_MAX_EVENTS] = bxr.MAX_EVENTS.to_u32()
+    cfg[bxr.abi.CFG_WANTS] = bxr.abi.WANT_VR | bxr.abi.WANT_HANDS | bxr.abi.WANT_NO_MENU
+    cfg[bxr.abi.CFG_TARGET_HZ] = 90
+    let world = bxr.World.new()
+    let game = setup(mut world)
+
+    std.hot.box_new<State>(State {
+        world
+        game
+    })
+}
+
+@export("bxr_frame")
+pub fn bxr_frame(
+    h: u64, mut input: [f32],
+    mut out: [u32], mut inst: [f32], mut draws: [u32], mut events: [u32], mut env: [f32],
+) {
+    let (lease, s) = open(h)
+    let f = bxr.input.Frame.decode(input)
+    // The host draws and listens from the poses this puts back.
+    s.game.place(mut s.world,f)
+    s.world.rig.apply(mut f)
+    bxr.input.write_views(f, mut input)
+    s.world.begin()
+
+    update(mut s.game, mut s.world, f)
+    s.world.finish(f, mut out, mut inst, mut draws, mut events, mut env)
+
+    close(move lease, move s)
+}
+
+@export("bxr_mesh_info")
+pub fn bxr_mesh_info(h: u64, id: u32, mut out: [u32]) {
+    let (lease, s) = open(h)
+
+    s.world.mesh_info(id, mut out)
+    close(move lease, move s)
+}
+
+@export("bxr_copy_mesh")
+pub fn bxr_copy_mesh(h: u64, id: u32, mut verts: [f32], mut indices: [u32]) {
+    let (lease, s) = open(h)
+
+    s.world.copy_mesh(id, mut verts, mut indices)
+    close(move lease, move s)
+}
+
+@export("bxr_copy_materials")
+pub fn bxr_copy_materials(h: u64, mut out: [f32]) {
+    let (lease, s) = open(h)
+    s.world.copy_materials(mut out)
+
+    close(move lease, move s)
+}
+
+@export("bxr_copy_text")
+pub fn bxr_copy_text(h: u64, id: u32, mut out: [u8]) -> u32 {
+    let (lease, s) = open(h)
+    let n = s.world.copy_text(id, mut out)
+    close(move lease, move s)
+    n
+}
+
+@export("bxr_loaded")
+pub fn bxr_loaded(h: u64, kind: u32, id: u32, radius: f32, triangles: u32) {
+    let (lease, s) = open(h)
+    s.world.loaded(kind, id, radius, triangles)
+    close(move lease, move s)
+}
+
+@export("bxr_restore")
+pub fn bxr_restore(h: u64, key: [u8], value: [u8]) {
+    let (lease, s) = open(h)
+    s.world.restore(key, value)
+    close(move lease, move s)
+}
+
+@export("bxr_free")
+pub fn bxr_free(h: u64) { let _ = std.hot.box_take<State>(h) }
+
+@export("mart_new")
+pub fn mart_new(h: u64, mode: i32, seed:i32, site:i32, date:i32) {
+    let (lease,s) = open(h)
+    s.game = Game.new(mut s.world,s.game.k,Sim.new(mode,seed,site,date))
+    close(move lease,move s)
+}
+
+@export("mart_restore")
+pub fn mart_restore(h: u64, data: [i32]) -> i32 {
+    let (lease,s) = open(h)
+    let ok = s.game.s.restore(data)
+    if ok { s.game.rebuild(mut s.world) }
+    close(move lease,move s)
+    if ok { 1 } else { 0 }
+}
+
+@export("mart_act")
+pub fn mart_act(h: u64, a:i32, x:i32, y:i32) -> i32 {
+    let (lease,s) = open(h)
+    let ok = s.game.action(mut s.world,a,x,y)
+    close(move lease,move s)
+    if ok { 1 } else { 0 }
+}
+
+@export("mart_read")
+pub fn mart_read(h:u64, mut out:[i32]) -> i32 {
+    let (lease,s) = open(h)
+    let rev = s.game.s.v[S_REV]
+    for i in 0..std.num.min(WORDS,out.len) { out[i]=s.game.s.v[i] }
+    close(move lease,move s)
+    rev
+}
+
+@export("mart_aim")
+pub fn mart_aim(h:u64, mut out:[f32]) -> i32 {
+    let (lease,s) = open(h)
+    let rev = s.game.s.v[S_REV]
+    if out.len >= 12 {
+        out[0]=s.game.controls.hit.to_f32()
+        out[1]=s.game.controls.action.to_f32()
+        out[2]=s.game.controls.option.to_f32()
+        out[3]=s.game.controls.u
+        out[4]=s.game.controls.v
+        out[5]=s.game.controls.hand.to_f32()
+        out[6]=s.game.controls.held.to_f32()
+        for i in 0..5u64 { out[7+i]=s.game.belt.items[i].flight.to_f32() }
+    }
+    s.game.controls.action=0
+    close(move lease,move s)
+    rev
+}
+
+@export("mart_cast")
+pub fn mart_cast(h:u64, mut out:[f32]) {
+    let (lease,s) = open(h)
+    if out.len >= PERFORMERS*POSE_FLOATS {
+        for b in s.game.people {
+            b.write(s.game.k.actors[b.role.to_u64()].raw,mut out)
+        }
+    }
+    close(move lease,move s)
+}
+
+/// A view-independent description of opaque fixtures for both eyes. Unlike the
+/// instancing stream it includes occluders behind the player. Sent on rebuild.
+@export("mart_occluders")
+pub fn mart_occluders(h:u64, mut out:[f32]) -> u32 {
+    let (lease,s) = open(h)
+    let count:u64 = 0
+    let k = s.game.k
+    for i in 0..s.world.slots() {
+        if count*10+10 > out.len { break }
+        if s.world.entity_at(i) is .Some(e) {
+            let mat = s.world.material_of(e).raw
+            if mat!=k.plain.raw && mat!=k.metal.raw && mat!=k.plastic.raw && mat!=k.laminate.raw && mat!=k.label.raw { continue }
+            let mesh = s.world.mesh_of(e).raw
+            if mesh==k.pivot.raw || mesh==k.sheet.raw || mesh==k.floor.raw || !s.world.shown(e) { continue }
+            let p = s.world.world_pos(e)
+            if p.y<0.01 || p.y>2.95 || p.x.abs()>10.0 || p.z>3.0 || p.z < -13.0 { continue }
+            let scale = s.world.world_scale(e)
+            let q = s.world.world_rot(e)
+            let d = count*10
+            out[d] = p.x
+            out[d+1] = p.y
+            out[d+2] = p.z
+            out[d+3] = q.x
+            out[d+4] = q.y
+            out[d+5] = q.z
+            out[d+6] = q.w
+            let factor: f32 = if mesh==k.cube.raw || mesh==k.soft.raw { 0.5 } else { 0.414 }
+            out[d+7] = factor*scale.x
+            out[d+8] = factor*scale.y
+            out[d+9] = factor*scale.z
+            count += 1
+        }
+    }
+    close(move lease,move s)
+    count.to_u32()
+}

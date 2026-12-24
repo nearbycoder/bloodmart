@@ -1,0 +1,246 @@
+/// Five pooled bodies: four groceries and one item from a delivery. Visuals,
+/// contacts and the scanned cart always refer to the same row. Flat and assisted
+/// actions trace short pick-and-place paths through the actual reader volume.
+namespace bloodmart
+
+pub const PRODUCT_HIT: i32 = 100
+pub const COIN_HIT: i32 = 200
+pub const CASE_ROW: u64 = 4
+
+@derive(Copy)
+pub struct Parcel {
+    e: bxr.Entity
+    shadow: bxr.Entity
+    body: bxr.phys.BodyId
+    size: math.Vec3 = math.Vec3.ONE
+    sku: i32 = -1
+    home: math.Vec3 = math.Vec3.ZERO
+    previous: math.Vec3 = math.Vec3.ZERO
+    palm: i32 = -1
+    launch: math.Vec3 = math.Vec3.ZERO
+    flight: i32 = -1
+    age: f32 = 0.0
+    lock: f32 = 0.0
+    flash: f32 = 0.0
+    packed: bool = false
+    active: bool = false
+    wrist: math.Quat = math.Quat.IDENTITY
+    depth: f32 = 0.0
+    since: f32 = 0.0
+    start: math.Vec3 = math.Vec3.ZERO
+    start_dir: math.Vec3 = math.Vec3.ZERO
+    moved: f32 = 0.0
+}
+
+pub struct Belt {
+    phys: bxr.phys.Physics
+    items: Vec<Parcel>
+    serial: i32 = -1
+    box_id: i32 = -1
+    count: i32 = -1
+    yaw_offset: f32 = 0.0
+    last: i32 = -1
+}
+
+pub fn Belt.new(mut w: bxr.World, k: Kit) -> Belt {
+    let phys = bxr.phys.Physics.new()
+    let _ = phys.add(bxr.phys.Body { shape:.Box { half:v(1.806,0.054,0.445) },kind:.Static,pos:v(0.0,DECK-0.044,-0.559) })
+    let _ = phys.add(bxr.phys.Body { shape:.Box { half:v(0.179,0.019,0.168) },kind:.Static,pos:v(0.0,0.968,READER_Z) })
+    let items = Vec<Parcel>.new()
+    for i in 0..5u64 {
+        let body = phys.add(bxr.phys.Body { shape:.Box { half:math.Vec3.splat(0.05) },pos:v(0.0,-10.0-i.to_f32(),0.0) })
+        phys.lull(body)
+        let e = piece(mut w,k.shapes[0],k.big_label,math.Vec3.ZERO,math.Vec3.ONE,WHITE,math.Quat.IDENTITY,i.to_f32())
+        let shadow = k.shade(mut w,math.Vec3.ZERO,0.25,0.16)
+        w.set_shown(e,false)
+        w.set_shown(shadow,false)
+        items.push(Parcel { e,body,shadow })
+    }
+    Belt { phys,items }
+}
+
+pub fn infeed(i: u64, count: i32, side: f32, size: math.Vec3) -> math.Vec3 {
+    let x = if count == 1 { -0.408f32 } else if count <= 3 { -0.308-0.199*i.to_f32() } else { -0.324-0.229*(i%2).to_f32() }
+    let z = if count <= 3 { -0.494f32-0.011*(i%2).to_f32() } else { -0.392-0.213*(i/2).to_f32() }
+    v(x*side,DECK+0.016+size.y*0.5,z)
+}
+
+pub fn sack(i: u64, side: f32) -> math.Vec3 {
+    v((BAG_X+(i%2).to_f32()*0.102-0.051)*side,1.076+0.014*(i%3).to_f32(),BAG_Z-0.055+(i/2).to_f32()*0.109)
+}
+
+pub fn Belt.load(mut b: Belt, mut w: bxr.World, k: Kit, i: u64, sku: i32, place: math.Vec3, packed: bool) {
+    let a = b.items[i]
+    b.phys.remove(a.body)
+    let active = sku >= 0
+    let id = if active { sku.to_u64() } else { 0u64 }
+    let size = dimensions(id)
+    let pos = if active && !packed { place } else { v(0.0,-5.0-i.to_f32(),0.0) }
+    let body = b.phys.add(bxr.phys.Body {
+        shape:.Box { half:size.scale(0.49) },pos,mass:P_GRAMS[id].to_f32()*0.001
+        friction:0.68, restitution:if P_SHAPE[id]==0 { 0.21 } else { 0.069 }
+        angular_damping:2.6, linear_damping:0.31, layer:2
+    })
+    b.phys.lull(body)
+    b.items[i] = Parcel { e:a.e,body,shadow:a.shadow,size,sku,home:place,previous:pos,packed,active }
+    w.set_shown(a.e,active)
+    w.set_shown(a.shadow,active && !packed)
+    w.set_pos(a.e,place)
+    w.set_scale(a.e,size)
+    let shape = if P_STATION[id]==4 || P_STATION[id]==5 { 9 } else { P_SHAPE[id] }
+    w.set_mesh(a.e,if P_STATION[id]==6 { k.frank } else { k.near[shape.to_u64()] })
+    w.set_color(a.e,color(WHITE))
+    w.set_rot(a.e,math.Quat.IDENTITY)
+}
+
+/// Called only when an order, preparation state or box count changes.
+pub fn Belt.sync(mut b: Belt, mut w: bxr.World, k: Kit, p: Plan, s: Sim) {
+    let new_order = b.serial != s.v[S_SERIAL]
+    b.serial = s.v[S_SERIAL]
+    for i in 0..4u64 {
+        let show = i < s.v[S_LINES].to_u64() && s.v[O_COOKED+i] == 1 && s.v[O_AMOUNT+i] > 0 &&
+            (s.v[S_PHASE] == PH_OPEN || s.v[S_PHASE] == PH_RECEIPT)
+        let sku = if show { s.v[O_SKU+i] } else { -1 }
+        if new_order || b.items[i].sku != sku {
+            let size = dimensions(std.num.max(0,sku).to_u64())
+            let packed = show && s.v[O_BAGGED+i] > 0
+            let point = if packed { sack(i,p.side) } else { infeed(i,s.v[S_LINES],p.side,size) }
+            b.load(mut w,k,i,sku,point,packed)
+        }
+    }
+    let selected = if s.v[S_BOX_QTY] > 0 { s.v[S_BOX_ID] } else { -1 }
+    if b.box_id != selected || b.count != s.v[S_BOX_QTY] {
+        b.box_id = selected
+        b.count = s.v[S_BOX_QTY]
+        let at = if s.v[S_ZONE] == 3 { w.pos(p.carton).add(v(0.0,0.31,0.0)) } else { v(-0.753*p.side,1.109,-0.348) }
+        b.load(mut w,k,4,selected,at,false)
+    }
+}
+
+pub fn Belt.reset(mut b: Belt, i: u64) {
+    let a = b.items[i]
+    b.phys.release(a.body,math.Vec3.ZERO,math.Vec3.ZERO)
+    b.phys.teleport(a.body,a.home,math.Quat.IDENTITY)
+    b.phys.lull(a.body)
+    b.items[i].palm = -1
+    b.items[i].flight = -1
+    b.items[i].previous = a.home
+}
+
+pub fn Belt.start(mut b: Belt, i: u64, action: i32) -> bool {
+    if i >= 4 || !b.items[i].active || b.items[i].packed || b.items[i].flight >= 0 { return false }
+    let a = b.items[i]
+    b.items[i].launch = b.phys.center(a.body)
+    b.items[i].flight = action
+    b.items[i].age = 0.0
+    b.items[i].palm = -1
+    b.phys.release(a.body,math.Vec3.ZERO,math.Vec3.ZERO)
+    b.phys.lull(a.body)
+    b.last = i.to_i32()
+    true
+}
+
+/// Swept segment against the beam. A fast wrist movement between two frames
+/// must still ring up the item once. Hardcore requires the back label to face
+/// the glass or the upright reader.
+pub fn crossed(a: math.Vec3, b: math.Vec3, rotation: math.Quat, wide: f32, strict: bool) -> bool {
+    let origin = v(0.0,1.068,READER_Z)
+    let motion = b.sub(a)
+    let t = saturate(origin.sub(a).dot(motion)/std.f32.max(motion.length_sq(),0.000001))
+    let near = a.lerp(b,t).sub(origin)
+    let normal = rotation.mul_vec3(math.Vec3.NEG_Z)
+    if strict && normal.z > -0.52 && normal.y > -0.58 { return false }
+    near.x.abs() < 0.121+wide && near.z.abs() < 0.138+wide && near.y > -0.101 && near.y < 0.116+wide
+}
+
+pub fn in_bag(pos: math.Vec3, side: f32, wide: f32) -> bool {
+    (pos.x-side*BAG_X).abs() < 0.132+wide && (pos.z-BAG_Z).abs() < 0.127+wide && pos.y > 0.96 && pos.y < 1.313+wide
+}
+
+pub fn Belt.swipe(mut b: Belt, mut s: Sim, mut w: bxr.World, i: u64, hand: i32) -> bool {
+    if b.items[i].lock > 0.0 || s.v[O_SCANNED+i] == 1 { return false }
+    b.items[i].lock = 0.38
+    if !s.scan(i.to_i32()) { return false }
+    b.items[i].flash = 0.23
+    w.haptic(bound(hand,0,1).to_u32(),0.46,44.0)
+    w.sound(C_BEEP.to_u32(),v(0.0,1.0,READER_Z),0.77,1.0+(s.v[S_SCANS]%5).to_f32()*0.012)
+    true
+}
+
+pub fn Belt.pack(mut b: Belt, mut w: bxr.World, mut s: Sim, i: u64, side: f32) -> bool {
+    if !s.bag(i.to_i32()) { return false }
+    let a = b.items[i]
+    b.items[i].packed = true
+    b.items[i].flight = -1
+    b.items[i].palm = -1
+    b.phys.release(a.body,math.Vec3.ZERO,math.Vec3.ZERO)
+    b.phys.teleport(a.body,v(0.0,-5.0-i.to_f32(),0.0),math.Quat.IDENTITY)
+    b.phys.lull(a.body)
+    w.set_pos(a.e,sack(i,side))
+    w.set_rot(a.e,roll(0.108*(i%2).to_f32()-0.054))
+    w.set_scale(a.e,a.size.scale(0.8))
+    w.set_shown(a.shadow,false)
+    w.haptic(bound(a.palm,0,1).to_u32(),0.25,56.0)
+    w.sound(C_BAG.to_u32(),sack(i,side),0.77,1.0+0.024*i.to_f32())
+    true
+}
+
+pub fn Belt.advance(mut b: Belt, mut w: bxr.World, mut s: Sim, dt: f32, side: f32, hover: i32) {
+    b.phys.step(dt)
+    for touch in b.phys.contacts_begun() {
+        if touch.speed > 0.65 && touch.point.y > 0.88 {
+            w.sound(C_THUD.to_u32(),touch.point,std.f32.min(0.87,touch.speed*0.20),0.96)
+            break
+        }
+    }
+    for i in 0..5u64 {
+        let a = b.items[i]
+        if !a.active || a.packed { continue }
+        b.items[i].lock = std.f32.max(0.0,a.lock-dt)
+        b.items[i].flash = std.f32.max(0.0,a.flash-dt)
+        let (point,q) = b.phys.pose(a.body)
+        let speed = if s.has(0) { 0.219f32 } else { 0.318f32 }
+        let wide = if s.has(0) { 0.058f32 } else { 0.006f32 }
+        if a.flight >= 0 {
+            let t = saturate((a.age+dt)/speed)
+            b.items[i].age += dt
+            let eased = t*t*(3.0-2.0*t)
+            let scan = a.flight == A_SCAN
+            let end = if scan { v(0.0,0.991+a.size.y*0.5,READER_Z) } else { sack(i,side) }
+            point = a.launch.lerp(end,eased)
+            let arc = std.f32.sin(t*PI)
+            point.y += arc * if scan { 0.098 } else { 0.21 }
+            q = pitch(-0.26*arc).mul(roll(0.176*arc))
+            if t >= 1.0 {
+                b.items[i].flight = -1
+                if !scan && b.pack(mut w,mut s,i,side) { continue }
+                b.phys.teleport(a.body,point,q)
+                b.phys.lull(a.body)
+            }
+        }
+        if a.palm < 0 && a.flight < 0 && (point.y < 0.49 || point.length_sq() > 225.0) {
+            b.reset(i)
+            point = a.home
+            q = math.Quat.IDENTITY
+        }
+        if i != CASE_ROW && s.v[O_SCANNED+i] == 0 && a.lock <= 0.0 &&
+           crossed(a.previous,point,q,wide,s.v[S_MODE] == M_HARDCORE) {
+            let _ = b.swipe(mut s,mut w,i,if a.palm < 0 { 1 } else { a.palm })
+        }
+        if i < CASE_ROW && a.palm < 0 && a.flight < 0 && s.v[O_SCANNED+i] == 1 && in_bag(point,side,0.006) {
+            if b.pack(mut w,mut s,i,side) { continue }
+        }
+        let picked = hover == PRODUCT_HIT + i.to_i32() || a.palm >= 0
+        w.set_pos(a.e,point)
+        w.set_rot(a.e,q)
+        w.set_color(a.e,color(if a.flash > 0.0 { 0xbfffe0 } else if picked { 0xfff1ca } else { WHITE }))
+        w.set_scale(a.e,a.size.scale(if picked { 1.035 } else { 1.0 }))
+        b.items[i].previous = point
+        let on_glass = point.x.abs() < 0.17 && (point.z-READER_Z).abs() < 0.18
+        let at = v(point.x,if on_glass { 0.9866 } else { 0.9561 },point.z)
+        let grow = 1.0 + std.f32.max(0.0,point.y-1.12)
+        w.set_pos(a.shadow,at)
+        w.set_shown(a.shadow,at.z > -1.0 && at.z < -0.10 && at.x.abs() < 1.6 && point.y < 1.4)
+        w.set_scale(a.shadow,v(a.size.x*2.2*grow,1.0,a.size.z*2.4*grow))
+    }
+}

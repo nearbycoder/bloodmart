@@ -17,6 +17,7 @@ export const CHALLENGES = 6
 export const UPGRADES = 10
 export const STAFF = 4
 export const MODES = 12
+export const HIT = {"none":0,"pos":1,"panel":2,"id":3,"bag":4,"stock":5,"scanner":6,"drawer":7,"manage":8,"print":9,"card":10,"lotto":11,"coffee":12,"fountain":13,"slush":14,"roller":15,"oven":16,"cooler":17,"freezer":18,"camera":19,"mop":20,"basket":21,"kiosk":22,"fuel":23,"trash":24,"box":25,"sign":26,"cash":27,"ticket":28,"receipt":29,"valve":30,"breaker":31,"router":32,"spill":33,"menu":34,"exit":35,"shelf":36,"restock":37,"pump":38,"window":39,"knock":40,"cameraPoster":41,"person":42,"settings":43,"safe":44,"change":45,"handScanner":46,"terminal":47,"recycle":48,"drip":49,"keyboard":50,"cardSlot":51,"bagRack":52,"door":53,"cart":54,"lights":55}
 export const PH = {"closed":0,"open":1,"receipt":2,"close":3,"report":4,"empty":5}
 export const PAY = {"cash":0,"card":1,"coins":2}
 export const M = {"career":0,"cashier":1,"night":2,"sandbox":3,"rush":4,"stock":5,"gas":6,"hardcore":7,"asmr":8,"chaos":9,"daily":10,"horror":11}

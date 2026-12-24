@@ -154,6 +154,9 @@ export class Experience {
   }
 
   // Growing wasm memory detaches every view, so rebuild them only when that happens.
+  /** Reacquire host views after an experience-specific allocation or call. */
+  refresh() { this.#view(); }
+
   #view() {
     const b = this.e.memory.buffer;
     if (b === this.buffer) return;

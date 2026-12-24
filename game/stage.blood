@@ -1,0 +1,215 @@
+/// All rigs, displays and parcel bodies are pooled. A change of shop or of the
+/// floor plan rebuilds the entities while retaining the meshes and materials.
+namespace bloodmart
+
+pub struct Game {
+    s: Sim
+    k: Kit
+    p: Plan
+    belt: Belt
+    people: Vec<Person> = []
+    controls: Controls
+    time: f32 = 0.0
+    serial: i32 = -1
+    started: f32 = 0.0
+    refresh: bool = true
+    warp: i32 = 0
+    panel: bxr.Entity
+    bubble: bxr.Entity
+    focus: bxr.Entity
+    vr: bool = false
+    stand_panel: bool = false
+}
+
+pub fn Game.new(mut w: bxr.World, k: Kit, move s: Sim) -> Game {
+    w.clear()
+    let p = Plan.new(s)
+    p.shell(mut w,k,s)
+    p.register(mut w,k,s)
+    p.kitchen(mut w,k,s)
+    p.stockroom(mut w,k,s)
+    p.utility(mut w,k,s)
+    p.storefront(mut w,k,s)
+    p.fridges(mut w,k,s)
+    p.islands(mut w,k)
+    p.guests(mut w,k)
+    p.spot(HIT_PERSON,v(0.0,1.212,-1.413),v(0.56,1.26,0.436))
+    let people = Vec<Person>.new()
+    for i in 0..7u64 { people.push(Person.new(mut w,k,i.to_i32(),i>0)) }
+    let panel = piece(mut w,k.sheet,k.menu,v(0.0,1.49,-0.617),v(PANEL_W,PANEL_H,1.0))
+    let bubble = piece(mut w,k.sheet,k.bubble,v(0.0,1.949,-1.403),v(1.19,0.319,1.0))
+    let focus = piece(mut w,k.sheet,k.card,v(-0.205,1.323,-0.53),v(0.386,0.235,1.0))
+    let belt = Belt.new(mut w,k)
+    let controls = Controls.new(mut w,k)
+    Game { s:move s,k,p:move p,people:move people,belt:move belt,controls:move controls,panel,bubble,focus }
+}
+
+pub fn setup(mut w: bxr.World) -> Game {
+    let k = Kit.new(mut w)
+    Game.new(mut w,k,Sim.new(M_CAREER,37248,0,0))
+}
+
+pub fn Game.rebuild(mut g: Game, mut w: bxr.World) {
+    let copy = Sim { v:g.s.v.clone(),fraction:g.s.fraction }
+    let site = copy.v[S_ZONE]
+    let vr = g.vr
+    g = Game.new(mut w,g.k,move copy)
+    g.vr = vr
+    g.warp = site
+}
+
+pub fn Game.update_line(mut g: Game, mut w: bxr.World, viewer:math.Vec3, dt:f32) {
+    let t = g.time
+    let order = g.s.v[S_SERIAL]
+    let n = g.s.v[S_SHOPPER]
+    if order != g.serial {
+        g.started = t
+        g.serial = order
+    }
+    let elapsed = t-g.started
+    let serving = n >= 0 && (g.s.v[S_PHASE] == PH_OPEN || g.s.v[S_PHASE] == PH_RECEIPT)
+    let remaining = g.s.v[S_GOAL]-g.s.v[S_ARRIVALS]
+    let busy = g.s.v[S_MODE]==M_RUSH || g.s.v[S_INCIDENT]==EV_RUSH
+    let maxwait = g.s.v[S_MAX_WAIT]
+    let anger = if maxwait > 0 { saturate(1.0-g.s.v[S_PATIENCE].to_f32()/maxwait.to_f32()) } else { 0.0f32 }
+    let uniform = UNIFORM_COLOR[g.s.v[g.s.here()+L_UNIFORM].to_u64()]
+    for b in mut g.people {
+        let i = b.role
+        let id: i32 = -1
+        let amt: f32 = 0.0
+        let turn: f32 = 0.0
+        let pos = math.Vec3.ZERO
+        if i == 0 && serving {
+            id = n
+            let left = 1.0-saturate(elapsed/0.887)
+            pos = v(-0.046*g.p.side-0.317*left*left,0.0,-1.40-0.746*left*left)
+            amt = saturate(left*3.15)
+            turn = left*0.30
+        } else if i>0 && i<3 && serving && (remaining>=i || busy) && (i!=2 || busy || g.s.v[S_SITE]!=0) {
+            id = (n+7*i+order%5)%PEOPLE.to_i32()
+            let delay = 1.0-saturate(elapsed/1.18)
+            pos = v(-g.p.side*(i.to_f32()*0.962+delay*0.59),0.0,-1.78-0.286*i.to_f32())
+            turn = g.p.side * 0.39
+            amt = saturate(delay*3.15)
+        } else if i>=3 && g.s.staffed((i-3).to_u64()) {
+            id = (6+(i-3)*5)%PEOPLE.to_i32()
+            let wave = t*0.372+3.254*i.to_f32()
+            let x = std.f32.sin(wave)
+            let dx = std.f32.cos(wave)
+            let end = g.p.right-1.57
+            if i == 3 { pos = v(end,0.0,g.p.rear*0.5+(3.42+g.p.rear*0.5)*x); turn = if dx>0.0 { 0.0 } else { PI } }
+            else if i == 4 { pos = v(x*1.66,0.0,g.p.rear+1.407); turn = HALF_PI*dx+PI }
+            else if i == 5 { pos = v(g.p.left+1.2,0.0,-2.8+x*1.09); turn = HALF_PI*dx }
+            else { pos = v(end-1.68,0.0,-2.41+x*0.43); turn = -HALF_PI }
+            amt = dx.abs()*0.6
+        }
+        if id != b.id || b.serial < 0 {
+            b.dress(mut w,id,uniform)
+            b.serial = order
+        }
+        if id < 0 { continue }
+        w.set_pos(b.base,pos)
+        w.set_rot(b.base,yaw(turn))
+        let target = viewer.sub(pos)
+        b.distance = target.length()
+        if i == 0 {
+            let gaze = std.f32.atan2(target.x,target.z)
+            let y = b.bind(3).y
+            b.look=approach(b.look,std.f32.clamp(gaze-turn,-0.84,0.84),6.7,dt)
+            b.lean=approach(b.lean,std.f32.clamp((viewer.y-y)/std.f32.max(0.45,b.distance),-0.274,0.315),7.3,dt)
+            b.mood=approach(b.mood,if g.s.v[S_PAID]==1 { 0.96 } else { g.s.v[S_RESPONSE].to_f32() },3.22,dt)
+            b.present=approach(b.present,if g.s.v[S_ACCEPTED]==0 && g.s.next_line(O_BAGGED)<0 { 1.0 } else { 0.0 },6.21,dt)
+        }
+        b.animate(mut w,t,if i==0 { elapsed } else { 4.0 },if i==0 { anger } else { 0.0 },amt,i==0 && elapsed<4.51)
+    }
+    let show = serving && g.vr && g.s.v[S_UI]==0 && g.s.v[S_QUIET]==0
+    w.set_shown(g.bubble,show)
+    if show {
+        let top = 1.86*SHOP_HEIGHT[n.to_u64()].to_f32()/175.0
+        w.set_pos(g.bubble,v(-0.065*g.p.side,top+0.218,-1.367))
+    }
+    w.set_shown(g.focus,serving && g.vr && g.s.v[S_VIEW_ID]==1 && g.s.v[S_VERIFIED]==0 && g.s.v[S_UI]==0)
+    w.set_pos(g.focus,v(-0.226*g.p.side,1.313,-0.525))
+    w.set_rot(g.focus,yaw(0.28*g.p.side).mul(pitch(-0.226)))
+}
+
+pub fn Game.action(mut g: Game, mut w: bxr.World, a: i32, x: i32, y: i32) -> bool {
+    if a == A_PANEL {
+        g.stand_panel = g.s.v[S_UI] == 0 || y == 1
+        g.s.v[S_UI] = bound(x,0,1)
+        g.s.change()
+        return true
+    }
+    if a == A_TELEPORT || a == A_HOME {
+        g.warp = if a==A_HOME { 0 } else { bound(x,0,9) }
+        g.s.v[S_ZONE] = g.warp
+        g.s.v[S_UI] = 0
+        g.s.change()
+        return true
+    }
+    if a == A_RECOVER {
+        for i in 0..5u64 { if g.belt.items[i].active && !g.belt.items[i].packed { g.belt.reset(i) } }
+        return g.s.tell(N_COUNTER,C_THUD)
+    }
+    if a == A_ROTATE {
+        g.belt.yaw_offset += x.to_f32()*0.26179939
+        return true
+    }
+    if a == A_INSPECT {
+        g.p.operate(x)
+        return true
+    }
+    if a == A_BAG || a == A_SCAN {
+        if g.s.v[S_PHASE] != PH_OPEN || g.s.v[S_PAUSE]==1 || !valid(x,g.s.v[S_LINES].to_u64()) { return false }
+        let i = x.to_u64()
+        if a == A_SCAN && g.s.v[O_SCANNED+i] == 1 { return g.s.no(N_TWICE) }
+        if a == A_BAG && g.s.v[O_SCANNED+i] == 0 { return g.s.no(N_NEEDSCAN) }
+        if g.s.v[O_COOKED+i] == 0 { return g.s.no(N_PREP) }
+        if g.s.v[O_AMOUNT+i] == 0 { return g.s.no(N_SKIPPED) }
+        g.belt.sync(mut w,g.k,g.p,g.s)
+        return g.belt.start(i,a)
+    }
+    let ok = g.s.act(a,x,y)
+    if !ok { return false }
+    if a==A_OPEN || a==A_NEXT || a==A_START || a==A_CLOSE || a==A_DISCARD || a==A_STOCK || a==A_KIOSK { g.refresh=true }
+    if a==A_START { g.warp=0 }
+    if a==A_STOP { g.p.operate(HIT_OVEN) }
+    if a==A_UPGRADE || a==A_INSTALL || a==A_LAYOUT || a==A_VISIT || a==A_DECOR || a==A_UNIFORM || (a==A_SETTINGS && x==0) {
+        g.rebuild(mut w)
+    }
+    if a==A_SETTINGS && (x==3 || x==5) { g.warp=g.s.v[S_ZONE] }
+    true
+}
+
+pub fn Game.place(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
+    let vr = f.mode != bxr.abi.MODE_FLAT
+    if vr != g.vr { g.warp=0; g.vr=vr; g.s.v[S_UI]=0; g.s.v[S_ZONE]=0; g.s.change() }
+    if g.warp < 0 { return }
+    let at = g.p.zones[g.warp.to_u64()]
+    let y = if g.s.v[S_SEATED]==1 || !vr { 1.514-f.head.pos.y } else { 0.0f32 }
+    let height = y-g.s.v[S_HEIGHT].to_f32()*0.01
+    let z = if g.warp == 0 && !vr { 0.39f32 } else { at.pos.z }
+    w.rig.stand(w.rig.to_world(f.head),v(at.pos.x,height,z),bxr.input.heading(at))
+    g.controls.tracker = bxr.input.Tracker.new()
+    g.stand_panel = true
+    g.warp = -1
+}
+
+pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
+    let dt = if g.s.v[S_PAUSE]==1 { 0.0f32 } else { std.f32.clamp(f.dt,0.0,0.05) }
+    let before = g.s.v[S_ASSIST_SALES]
+    g.time += dt
+    g.s.step(dt)
+    if g.refresh || g.s.v[S_ASSIST_SALES]!=before {
+        g.p.refresh_stock(mut w,g.k,g.s)
+        g.refresh=false
+    }
+    if g.p.old_rev != g.s.v[S_REV] {
+        g.belt.sync(mut w,g.k,g.p,g.s)
+        g.p.old_rev = g.s.v[S_REV]
+    }
+    g.handle(mut w,f)
+    if dt>0.0 { g.belt.advance(mut w,mut g.s,dt,g.p.side,g.controls.hit) }
+    g.p.animate(mut w,g.s,g.time,dt,f.head.pos)
+    g.update_line(mut w,f.head.pos,dt)
+}

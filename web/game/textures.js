@@ -1,0 +1,86 @@
+import {S,L,O} from './ids.js'
+import {products} from '../content/catalog.mjs'
+import {labels} from '../content/world.mjs'
+import {loadArt,surface} from './ink.js'
+import {drawCell} from './wrappers.js'
+import {fascia,stamps} from './signage.js'
+import {falloff,glazing,material,skyline} from './surfaces.js'
+import {pointOfSale,talk,idCard,printReceipt,camera} from './screens.js'
+import {chatter} from './guide.js'
+
+export async function makeTextures(renderer,store){
+  const [logo,ads]=await Promise.all([loadArt('drop.svg'),loadArt('ads.webp'),
+    ...['16px anton','16px archivo-black','800 16px barlow-condensed','600 16px ibm-plex-mono','16px shrikhand','700 16px barlow'].map(font=>document.fonts.load(font))])
+  const art=await Promise.all([0,1,2,3].map(i=>loadArt('labels-'+i+'.webp')))
+  const set=(id,source)=>renderer.setTexture(id,source)
+  const low=navigator.deviceMemory<=4||navigator.hardwareConcurrency<5
+  const W=low?96:144,H=low?80:128
+  const shelves=surface(W*20,H*18),groceries=surface(800*4,448*2)
+  const paint=(id,name)=>drawCell(shelves,id,20,W,H,id,logo,false,name,art)
+  for(const p of products)paint(p.id,'')
+  set(2,shelves.canvas)
+  set(4,fascia(logo))
+  set(5,stamps(logo))
+  set(6,ads)
+  set(7,falloff())
+  set(8,glazing())
+  for(let i=9;i<=12;i++)set(i,material(i))
+  const pos=surface(768,576),dialogue=surface(1120,300),menu=surface(1024,824)
+  const live=surface(512,384),card=surface(608,368),tape=surface(360,648)
+  const redraw=(index,fn,c,s,arg=logo)=>{fn(c,s,arg);set(index,c.canvas)}
+  const ids=[-2,-2,-2,-2,-2]
+  let last=-1,motion=-1,weather=-1,clock=-1,person=-1,tid=-1,text=null,serial=-1,priv=-1,name='',cam=-1,screen=-1
+  let layout=-1
+  const api={
+    logo,menu,live,pos,art,
+    updateMenu:()=>set(15,menu.canvas),
+    update(s,t){
+      const {v}=s
+      const plan=((v[S.SITE]*4+s.local(L.FLOOR))*2+v[S.LEFT])*16+(s.local(L.UPGRADES)&15)
+      if(plan!==layout){s.bake(renderer);layout=plan}
+      const relay=Math.floor(t*4)
+      if(cam!==v[S.CAMERA]||relay!==screen) {
+        cam=v[S.CAMERA];screen=relay
+        redraw(16,camera,live,s,t)
+      }
+      if(last===s.rev&&motion===s.flights)return
+      last=s.rev;motion=s.flights
+      const time=v[S.TIME_OF_DAY],minute=time<270?0:time<370?1:time<1060?2:time<1230?3:0
+      const city=v[S.SITE]*4+minute
+      if(weather!==v[S.WEATHER]||clock!==city){
+        weather=v[S.WEATHER];clock=city
+        set(19,skyline(v[S.SITE],time,weather))
+      }
+      let touched=false
+      const sku=s.local(L.LABEL)-1,brand=labels[s.local(L.LABEL_NAME)]
+      if(priv!==sku||sku>=0&&brand!==name){
+        if(priv>=0)paint(priv,'')
+        priv=sku;name=brand
+        if(priv>=0)paint(priv,name)
+        set(2,shelves.canvas)
+        ids.fill(-2)
+      }
+      for(let i=0;i<5;i++){
+        const id=i===4?v[S.BOX_ID]:v[O.SKU+i]
+        if(id!==ids[i]) {
+          drawCell(groceries,i,4,800,448,id,logo,true,id===priv?name:'',art)
+          ids[i]=id;touched=true
+        }
+      }
+      if(touched)set(3,groceries.canvas)
+      redraw(13,pointOfSale,pos,s)
+      const words=chatter(s)
+      if(words!==text||person!==v[S.SHOPPER]){
+        text=words;person=v[S.SHOPPER];redraw(14,talk,dialogue,s)
+      }
+      const number=v[S.SERIAL]*100+v[S.SHOPPER]
+      if(tid!==number){tid=number;redraw(17,idCard,card,s)}
+      if(serial!==(v[S.RECEIPT]?-2:number)){
+        serial=v[S.RECEIPT]?-2:number
+        redraw(18,printReceipt,tape,s)
+      }
+    }
+  }
+  api.update(store,0)
+  return api
+}

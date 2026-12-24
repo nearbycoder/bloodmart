@@ -1,0 +1,189 @@
+/// Modular shop architecture. Islands have four real shelf levels. Glass doors
+/// slide independently of the stock they protect. White tags sit on the lips.
+namespace bloodmart
+
+pub fn Plan.shell(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
+    let mid = 2.25 - p.depth * 0.5
+    let wall: u32 = if s.has(7) { 0xffe7b4 } else if s.v[S_SITE] == 9 { 0x394056 } else { 0xe4cba8 }
+    let _ = piece(mut w,k.floor,k.tile,v(0.0,0.0,mid),v(p.width,1.0,p.depth))
+    let _ = piece(mut w,k.floor,k.ceiling,v(0.0,3.29,mid),v(p.width,1.0,p.depth),WHITE,pitch(PI))
+    let _ = k.box(mut w,v(0.0,1.64,p.rear-0.04),v(p.width,3.30,0.08),wall)
+    let _ = k.box(mut w,v(0.0,1.64,2.29),v(p.width,3.30,0.08),wall)
+    let _ = k.box(mut w,v(p.right+0.04,1.64,mid),v(0.08,3.30,p.depth),wall)
+    for a in 0..3u64 {
+        let y: f32 = if a == 0 { 2.69 } else if a == 1 { 2.37 } else { 0.175 }
+        let high: f32 = if a == 0 { 0.58 } else if a == 1 { 0.066 } else { 0.35 }
+        let paint = if a == 0 { p.brand } else if a == 1 { p.accent } else { COAL }
+        let _ = k.box(mut w,v(0.0,y,p.rear),v(p.width,high,0.055),paint)
+        let _ = k.box(mut w,v(0.0,y,2.25),v(p.width,high,0.055),paint)
+        for side in [-1.0f32,1.0f32] {
+            let _ = k.box(mut w,v(side*p.right,y,mid),v(0.055,high,p.depth),paint)
+        }
+    }
+    let _ = k.box(mut w,v(p.left,3.144,mid),v(0.12,0.3,p.depth),wall)
+    let _ = k.mark(mut w,0,v(-0.6,2.72,2.216),2.35,0.46,yaw(PI))
+    let rows = (p.depth/2.7).to_u64()
+    let cols = (p.width/2.90).to_u64()
+    for row in 0..=rows {
+        let z = -2.7 * row.to_f32()
+        if z < p.rear + 0.45 { continue }
+        for j in 0..cols {
+            let x = (j.to_f32() - (cols.to_f32()-1.0)*0.5)*2.9
+            let _ = k.box(mut w,v(x,3.244,z),v(1.64,0.075,0.40),0x706364)
+            let _ = k.box(mut w,v(x,3.208,z),v(1.56,0.035,0.357),IVORY)
+            for offset in [-0.105f32,0.0f32,0.105f32] {
+                p.light(mut w,k,v(x,3.18,z+offset),v(1.454,0.028,0.075),0xfff1d1)
+            }
+            let _ = piece(mut w,k.floor,k.halo,v(x,3.144,z),v(2.8,1.0,1.16),0xffc889,pitch(PI))
+        }
+    }
+    // A lit border under the soffit doubles as the overnight emergency light.
+    for side in [-1.0f32,1.0f32] {
+        let _ = k.bulb(mut w,v(side*(p.right-0.07),2.989,mid),v(0.046,0.046,p.depth),if s.has(7) { 0x9dffff } else { p.accent })
+    }
+    let _ = k.bulb(mut w,v(0.0,2.985,p.rear+0.06),v(p.width,0.042,0.04),0xff6950)
+    let _ = k.mark(mut w,2,v(-0.99,2.682,p.rear+0.045),2.99,0.456)
+    let _ = k.mark(mut w,3,v(p.right-1.5,2.682,p.rear+0.045),2.15,0.456)
+    let _ = k.mark(mut w,8,v(p.right-0.046,2.676,-2.8),2.05,0.458,yaw(-HALF_PI))
+    let _ = k.mark(mut w,42,v(p.right-0.046,2.676,0.92),1.86,0.44,yaw(-HALF_PI))
+    let _ = k.mark(mut w,56,v(p.left+0.047,2.675,-2.94),2.4,0.48,yaw(HALF_PI))
+    let _ = k.mark(mut w,17,v(p.left+0.06,2.66,-0.72),0.78,0.31,yaw(HALF_PI))
+    let _ = k.mark(mut w,1,v(2.43,2.69,2.212),2.0,0.41,yaw(PI))
+    let _ = k.mark(mut w,58,v(-3.25,2.69,2.21),1.54,0.38,yaw(PI))
+    for j in 0..4u64 {
+        let x = -2.81 + j.to_f32()*1.11
+        let _ = piece(mut w,k.sheet,k.ad,v(x,1.68,2.18),v(0.87,0.87,1.0),WHITE,yaw(PI),j.to_f32())
+    }
+    p.wall(v(0.0,1.5,p.rear),v(p.width,3.0,0.12))
+    p.wall(v(0.0,1.5,2.25),v(p.width,3.0,0.12))
+    p.wall(v(p.right,1.5,mid),v(0.12,3.0,p.depth))
+}
+
+pub fn Plan.fridges(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
+    let z = p.rear + 0.4
+    let doors = ((p.width-1.4)/1.018).to_u64()
+    let start = -(doors.to_f32()-1.0)*0.51
+    let span = doors.to_f32()*1.02
+    let _ = k.box(mut w,v(0.0,1.18,z),v(span+0.12,2.36,0.78),0x252630)
+    let _ = k.shade(mut w,v(0.0,0.007,z+0.29),span*1.21,1.44)
+    p.wall(v(0.0,1.18,z),v(span+0.12,2.36,0.82))
+    let mut_index = 0u64
+    for d in 0..doors {
+        let x = start + 1.02*d.to_f32()
+        let freezer = d + 2 >= doors
+        let group: i32 = if freezer { 2 } else { 1 }
+        let key = if freezer { HIT_FREEZER } else { HIT_COOLER }
+        let ice: u32 = if freezer { 0x9bcfff } else { 0xc4f6ff }
+        // Dark alcove with a light backplane and edge strips.
+        let _ = k.box(mut w,v(x,1.16,z+0.410),v(0.987,1.98,0.043),0x52637c)
+        let _ = k.bulb(mut w,v(x,2.19,z+0.548),v(0.898,0.044,0.22),ice)
+        let _ = k.box(mut w,v(x,2.247,z+0.51),v(1.014,0.159,0.35),COAL)
+        let _ = k.mark(mut w,if freezer { 59 } else if d%3 == 0 { 6 } else { 2 },v(x,2.247,z+0.697),0.943,0.141)
+        for side in [-0.472f32,0.472f32] {
+            p.light(mut w,k,v(x+side,1.202,z+0.524),v(0.022,1.95,0.08),ice)
+        }
+        for j in 0..5u64 {
+            let height = 0.238+j.to_f32()*0.372
+            let _ = k.box(mut w,v(x,height,z+0.544),v(0.96,0.032,0.234),IVORY)
+            let _ = k.box(mut w,v(x,height-0.014,z+0.642),v(0.96,0.05,0.043),COAL)
+            let num: u64 = if freezer { 5 } else { 7 }
+            for ix in 0..num {
+                let dx = (ix.to_f32() - (num.to_f32()-1.0)*0.5)*0.914/num.to_f32()
+                p.facing(mut w,k,v(x+dx,height+0.016,z+0.551),group,mut_index/2,0,0.0,if freezer { 1.10 } else { 1.23 })
+                if ix % 3 == 1 { let _ = k.mark(mut w,33 + (ix%4).to_i32(),v(x+dx,height-0.015,z+0.665),0.119,0.048) }
+                mut_index += 1
+            }
+        }
+        let door = k.root(mut w,v(x,1.18,z+0.707))
+        let first = w.slots()
+        let _ = piece(mut w,k.sheet,k.glass,math.Vec3.ZERO,v(0.976,1.95,1.0),0x8ec9f2)
+        for side in [-1.0f32,1.0f32] {
+            let _ = piece(mut w,k.cube,k.metal,v(side*0.491,0.0,0.0),v(0.043,2.055,0.056),0x81777b)
+            let _ = piece(mut w,k.cube,k.metal,v(0.0,side*0.98,0.0),v(0.999,0.048,0.044),0x484652)
+        }
+        let handle = if d%2 == 0 { 0.417f32 } else { -0.417f32 }
+        let _ = k.round(mut w,v(handle,-0.063,0.06),v(0.04,0.506,0.053),INK)
+        if d%3 == 1 { let _ = k.detail(mut w,4,v(-0.225,0.56,0.036),0.242,0.242) }
+        attach_range(mut w,door,first)
+        p.slide(w,door,key,v(if d%2 == 0 { -0.79 } else { 0.79 },0.0,0.0))
+        p.spot(key,v(x,1.18,z+0.732),v(1.0,2.05,0.166),math.Quat.IDENTITY,d.to_i32())
+    }
+    for end in [-1.0f32,1.0f32] {
+        let _ = k.box(mut w,v(end*(span*0.5+0.045),1.18,z+0.344),v(0.095,2.35,0.72),0x433b4c)
+    }
+}
+
+/// A gondola, placed from its centre. The signs, hit shape, stock and
+/// collision rectangle all share this local coordinate system.
+pub fn Plan.aisle(mut p: Plan, mut w: bxr.World, k: Kit, at: math.Vec3, angle: f32, index: u64, length: f32) {
+    let rot = yaw(angle)
+    let along = rot.mul_vec3(math.Vec3.X)
+    let normal = rot.mul_vec3(math.Vec3.Z)
+    let tag = 4 + (index%4).to_i32()
+    let _ = piece(mut w,k.floor,k.soft_shadow,at.add(v(0.0,0.006,0.0)),v(length*1.48,1.0,1.56),0x210e24,rot)
+    let _ = k.box(mut w,at.add(v(0.0,0.125,0.0)),v(length,0.24,0.72),0x4e4142,rot)
+    let _ = k.box(mut w,at.add(v(0.0,0.822,0.0)),v(length,1.23,0.088),0x725c50,rot)
+    p.wall(at.add(v(0.0,0.78,0.0)),v(length,1.56,0.735).scale(if angle == 0.0 { 1.0 } else { 0.0 }).add(if angle == 0.0 { math.Vec3.ZERO } else { v(0.735,1.56,length) }))
+    let count = (length/0.181).to_u64()
+    for side in 0..2u64 {
+        let sign: f32 = if side == 0 { 1.0 } else { -1.0 }
+        let face = if side == 0 { rot } else { yaw(angle+PI) }
+        let base = at.add(normal.scale(sign*0.205))
+        p.spot(HIT_SHELF,base.add(v(0.0,0.80,0.0)),v(length,1.34,0.35),rot,index.to_i32())
+        for level in 0..4u64 {
+            let y = 0.26 + level.to_f32()*0.30
+            let _ = k.box(mut w,base.add(v(0.0,y,0.0)),v(length,0.032,0.338),0xbcab94,rot)
+            let lip = base.add(normal.scale(sign*0.171)).add(v(0.0,y-0.006,0.0))
+            let _ = k.box(mut w,lip,v(length,0.064,0.031),if level%2 == 0 { p.brand } else { INK },rot)
+            for j in 0..count {
+                let dx = (j.to_f32()-(count.to_f32()-1.0)*0.5)*0.18
+                let point = base.add(along.scale(dx)).add(v(0.0,y+0.017,0.0))
+                let sku = (index*75 + side*46 + level*14 + j/2)
+                p.facing(mut w,k,point.add(normal.scale(sign*0.075)),0,sku,0,angle+side.to_f32()*PI,1.0)
+                if j%3 == 1 {
+                    let _ = k.mark(mut w,33+((level+j)%4).to_i32(),lip.add(along.scale(dx)).add(normal.scale(sign*0.018)),0.146,0.058,face)
+                }
+            }
+        }
+        for u in [-1.0f32,1.0f32] {
+            let end = at.add(along.scale(u*(length*0.5)))
+            let _ = k.box(mut w,end.add(v(0.0,0.798,0.0)),v(0.06,1.345,0.717),0xaca196,rot)
+            if side == 0 {
+                let out = end.add(along.scale(u*0.032))
+                let facing = yaw(angle+u*HALF_PI)
+                let _ = k.mark(mut w,tag,out.add(v(0.0,1.329,0.0)),0.69,0.175,facing)
+                let _ = piece(mut w,k.sheet,k.ad,out.add(v(0.0,0.857,0.0)),v(0.695,0.695,1.0),WHITE,facing,((index+if u>0.0 { 1 } else { 0 })%4).to_f32())
+                let _ = k.mark(mut w,32,out.add(v(0.0,0.365,0.0)),0.687,0.203,facing)
+            }
+        }
+        let top = at.add(normal.scale(0.054*sign)).add(v(0.0,1.49,0.0))
+        let _ = k.mark(mut w,tag,top,1.0,0.19,face)
+    }
+    let _ = k.box(mut w,at.add(v(0.0,1.485,0.0)),v(length,0.208,0.097),p.brand,rot)
+    // The aisle pennants hang high enough to read over the shopper's shoulder.
+    let hang = at.add(v(0.0,2.392,0.43))
+    for offset in [-0.48f32,0.48f32] {
+        let _ = k.box(mut w,hang.add(v(offset,0.514,0.0)),v(0.014,0.75,0.014),INK)
+    }
+    let _ = k.round(mut w,hang,v(1.47,0.40,0.064),INK)
+    let _ = k.mark(mut w,tag,hang.add(v(0.0,0.0,0.034)),1.429,0.362)
+    let _ = k.mark(mut w,tag,hang.sub(v(0.0,0.0,0.034)),1.429,0.362,yaw(PI))
+}
+
+pub fn Plan.islands(mut p: Plan, mut w: bxr.World, k: Kit) {
+    let length = std.f32.clamp(p.depth-7.0,1.8,3.56)
+    let z = (p.rear - 0.92)*0.5
+    for i in 0..p.rows.to_u64() {
+        let side: f32 = if i%2 == 0 { -1.0 } else { 1.0 }
+        let extra = (i/2).to_f32()
+        let x = (1.44 + extra*1.96)*side
+        let stagger: f32 = if p.layout == 1 { side*0.31 } else if p.layout == 3 { -side*0.39 } else { 0.0 }
+        let horizontal = p.layout == 2 || (p.layout == 3 && i == 0)
+        let size = if horizontal { std.f32.min(2.14,length) } else { length }
+        let shift = if horizontal { side*0.41 } else { 0.0 }
+        p.aisle(mut w,k,v(x+shift,0.0,z+stagger),if horizontal { 0.0 } else { HALF_PI },i,size)
+    }
+    if p.layout == 1 {
+        let _ = k.detail(mut w,29,v(0.0,2.698,p.rear+0.055),0.432,0.432)
+    }
+}

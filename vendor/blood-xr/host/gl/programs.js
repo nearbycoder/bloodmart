@@ -2,7 +2,7 @@
 // its own threads and we ask once a frame whether it has finished.
 import { BLOCK_ENV, BLOCK_MATERIAL, BLOCK_VIEWS, programSource } from './shaders.js';
 
-const BLOCKS = [['Views', BLOCK_VIEWS], ['Env', BLOCK_ENV], ['Material', BLOCK_MATERIAL]];
+const BLOCKS = [['Views', BLOCK_VIEWS], ['Env', BLOCK_ENV], ['Material', BLOCK_MATERIAL], ['Cast', 3]];
 
 export class Programs {
   constructor(gl) {
@@ -69,6 +69,13 @@ export class Programs {
       if (noise) {
         gl.useProgram(program);
         gl.uniform1i(noise, 1);
+      }
+      for (const [name, unit] of [['u_room', 2], ['u_counter', 3]]) {
+        const slot = gl.getUniformLocation(program, name);
+        if (slot) {
+          gl.useProgram(program);
+          gl.uniform1i(slot, unit);
+        }
       }
       entry.ready = program;
     } else if (!gl.isContextLost()) {

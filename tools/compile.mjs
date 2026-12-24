@@ -1,3 +1,4 @@
+import {fingerprints} from './files.mjs'
 import {spawnSync} from 'node:child_process'
 import {existsSync, mkdirSync, readFileSync, renameSync, writeFileSync} from 'node:fs'
 import {homedir} from 'node:os'
@@ -23,5 +24,6 @@ else {
   const bytes=readFileSync(target+'.next')
   if (!WebAssembly.validate(bytes)) throw new Error('Bad WebAssembly')
   renameSync(target+'.next',target)
-  console.log('Bloodmart',bytes.length,'bytes,',gzipSync(bytes).length,'bytes compressed')
+  writeFileSync('builds/manifest.json',JSON.stringify(fingerprints(),null,2)+'\n')
+  console.log('Bloodmart' ,bytes.length,'bytes,',gzipSync(bytes).length,'bytes compressed')
 }

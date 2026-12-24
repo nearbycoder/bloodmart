@@ -1,0 +1,132 @@
+/// Beyond the checkout. A wet parking lot, neon pylon, canopy, road traffic
+/// and the changing skyline. The glass has its own raindrop layer.
+namespace bloodmart
+
+pub fn Plan.storefront(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
+    let rot = yaw(HALF_PI)
+    let front = p.left
+    let entry = -0.72f32
+    for i in 0..2u64 {
+        let a = if i == 0 { p.rear } else { entry + 0.85 }
+        let b = if i == 0 { entry - 0.85 } else { 2.25f32 }
+        let z = (a+b)*0.5
+        let count = ((b-a)/1.55+0.6).to_u64()
+        let width = (b-a)/count.to_f32()
+        let _ = k.box(mut w,v(front,0.23,z),v(0.197,0.46,b-a),0x7d4034)
+        p.wall(v(front,1.1,z),v(0.12,2.2,b-a))
+        for j in 0..count {
+            let c = a+width*(j.to_f32()+0.5)
+            let _ = piece(mut w,k.sheet,k.wetglass,v(front,1.39,c),v(width,1.88,1.0),WHITE,rot)
+            for y in [0.48f32,1.01f32,2.284f32] {
+                let _ = k.box(mut w,v(front,y,c),v(0.121,0.055,width),INK)
+            }
+            let _ = k.box(mut w,v(front,1.42,c-width*0.5),v(0.125,1.91,0.074),INK)
+            if j%3 == 0 {
+                let _ = piece(mut w,k.sheet,k.ad,v(front+0.07,1.53,c),v(0.65,0.65,1.0),WHITE,rot,((j+1)%4).to_f32())
+            }
+        }
+    }
+    // Behind the glass a low rail of warm light and a pair of sliding doors.
+    let _ = k.box(mut w,v(front,0.12,entry),v(0.21,0.235,1.8),COAL)
+    let _ = k.box(mut w,v(front+0.592,0.009,entry),v(1.098,0.018,1.67),0x53242a)
+    let _ = k.mark(mut w,61,v(front+0.58,0.022,entry),1.41,0.39,rot.mul(pitch(-HALF_PI)))
+    let door = k.root(mut w,v(front,1.184,entry),rot)
+    p.door = door
+    let from = w.slots()
+    let _ = piece(mut w,k.sheet,k.wetglass,math.Vec3.ZERO,v(1.65,2.24,1.0),WHITE)
+    for dx in [-0.82f32,0.82f32] {
+        let _ = k.box(mut w,v(dx,0.0,0.0),v(0.067,2.30,0.098),INK)
+    }
+    for y in [-1.055f32,-0.18f32,1.07f32] {
+        let _ = k.box(mut w,v(0.0,y,0.0),v(1.71,0.094,0.097),INK)
+    }
+    let _ = k.mark(mut w,50,v(-0.565,-0.18,0.058),0.26,0.073)
+    let _ = k.detail(mut w,6,v(0.50,0.16,0.044),0.253,0.253)
+    attach_range(mut w,door,from)
+    p.spot(HIT_DOOR,v(front,1.24,entry),v(0.13,2.27,1.68))
+    let _ = k.round(mut w,v(front+0.082,1.921,-2.56),v(0.082,0.411,1.113),INK)
+    let _ = k.mark(mut w,18,v(front+0.128,1.921,-2.56),1.069,0.374,rot)
+    let _ = piece(mut w,k.sheet,k.halo,v(front+0.169,1.921,-2.56),v(1.67,1.13,1.0),0xff271b,rot)
+    let _ = k.box(mut w,v(front-0.405,3.114,-2.686),v(1.26,0.48,p.depth+0.51),p.brand)
+    for y in [2.9f32,3.206f32] {
+        let _ = k.bulb(mut w,v(front-1.043,y,-2.686),v(0.045,0.047,p.depth+0.51),p.accent)
+    }
+    let _ = k.mark(mut w,0,v(front-1.074,3.072,-2.7),2.53,0.45,yaw(-HALF_PI))
+    let _ = piece(mut w,k.floor,k.asphalt,v(front-9.0,-0.018,-2.2),v(18.0,1.0,36.0))
+    let _ = k.box(mut w,v(front-0.71,-0.044,-2.40),v(1.49,0.094,p.depth+1.18),0x948b85)
+    for j in 0..6u64 {
+        let _ = k.box(mut w,v(front-3.2,-0.012,-8.0+j.to_f32()*2.35),v(3.2,0.008,0.068),0xb78127)
+    }
+    let _ = k.box(mut w,v(front-2.42,0.014,entry),v(2.58,0.023,0.097),0xc49036)
+    let _ = k.round(mut w,v(front-0.634,0.60,1.17),v(0.72,1.2,1.43),0xe4e0ce)
+    let _ = k.mark(mut w,16,v(front-1.003,0.775,1.17),1.24,0.381,yaw(-HALF_PI))
+    for x in [-0.7f32,0.7f32] {
+        let _ = piece(mut w,k.rod,k.plastic,v(front-1.31,0.42,1.17+x),v(0.105,0.84,0.105),GOLD)
+    }
+    let _ = k.box(mut w,v(front-6.22,2.15,-5.22),v(0.16,4.3,0.16),INK)
+    let face = yaw(1.02)
+    let _ = k.round(mut w,v(front-6.22,3.54,-5.22),v(2.65,1.49,0.155),p.brand,face)
+    for j in 0..3u64 {
+        let label: i32 = if j == 0 { 1 } else if j == 1 { 0 } else { 40 }
+        let _ = k.mark(mut w,label,v(front-6.13,3.08+j.to_f32()*0.462,-5.158),2.442,0.42,face)
+    }
+    let pumps = s.v[s.here()+L_PUMPS].to_u64()
+    if pumps > 0 {
+        let span = 1.0 + 1.76*pumps.to_f32()
+        let _ = k.box(mut w,v(front-4.45,3.136,-3.25),v(2.36,0.256,span),p.brand)
+        let _ = k.bulb(mut w,v(front-3.267,3.096,-3.25),v(0.03,0.042,span),p.accent)
+        for index in 0..pumps {
+            let z = -3.25 + (index.to_f32()-(pumps.to_f32()-1.0)*0.50)*1.76
+            let x = front-4.55
+            let _ = k.box(mut w,v(x-0.25,1.47,z),v(0.158,2.94,0.156),COAL)
+            let _ = k.round(mut w,v(x,0.826,z),v(0.63,1.65,0.95),IVORY)
+            let _ = k.round(mut w,v(x,0.505,z),v(0.662,0.886,0.932),p.brand)
+            let _ = k.detail(mut w,25,v(x+0.33,1.24,z),0.622,0.506,rot)
+            let _ = k.mark(mut w,41,v(x+0.341,0.61,z),0.779,0.20,rot)
+            let _ = k.bulb(mut w,v(x,2.954,z),v(1.28,0.05,0.31),IVORY)
+            let _ = piece(mut w,k.hoop,k.plastic,v(x+0.07,0.83,z+0.55),v(0.56,0.56,1.04),0x13141a,rot.mul(pitch(HALF_PI)))
+            p.spot(HIT_PUMP,v(x,0.826,z),v(0.68,1.72,1.00),math.Quat.IDENTITY,index.to_i32()+1)
+            p.wall(v(x,0.826,z),v(0.68,1.72,1.00))
+        }
+    }
+    // Panoramic skyline left of the sales floor, with two angled returns.
+    let _ = piece(mut w,k.sheet,k.backdrop,v(front-15.67,4.95,-2.28),v(44.0,10.08,1.0),WHITE,rot)
+    for sign in [-1.0f32,1.0f32] {
+        let _ = piece(mut w,k.sheet,k.backdrop,v(front-5.32,4.95,sign*14.5-2.36),v(23.0,10.08,1.0),WHITE,yaw(if sign>0.0 { PI } else { 0.0 }))
+        let _ = k.box(mut w,v(front-9.0,2.72,sign*4.11-2.7),v(0.107,5.44,0.107),0x23243b)
+        let _ = k.bulb(mut w,v(front-8.66,5.32,sign*4.11-2.7),v(0.82,0.15,0.246),0xffcc62)
+    }
+    for i in 0..90u64 {
+        let h = bxr.geo.hash2(321,i.to_i32(),1)
+        let at = v(front-0.23-bxr.geo.unit(h)*4.3,bxr.geo.unit(bxr.geo.hash2(h,12,1))*4.0,-8.0+bxr.geo.unit(bxr.geo.hash2(h,16,1))*10.0)
+        p.drops.push(at)
+        p.rain.push(piece(mut w,k.cube,k.beam,at,v(0.004,0.112,0.004),0x6482ab,roll(0.078)))
+    }
+    p.car(mut w,k,v(front-3.4,0.0,1.36),0x3a5792)
+    p.car(mut w,k,v(front-10.0,0.0,6.28),0x82382f)
+    if s.has(4) {
+        let _ = k.round(mut w,v(front+0.12,0.986,-4.75),v(0.89,0.11,1.73),0x785941)
+        let _ = k.mark(mut w,62,v(front+0.19,2.03,-4.75),1.7,0.338,rot)
+        p.spot(HIT_WINDOW,v(front+0.1,1.56,-4.75),v(0.53,1.2,1.78))
+    }
+}
+
+pub fn Plan.car(mut p: Plan, mut w: bxr.World, k: Kit, at: math.Vec3, paint: u32) {
+    let root = k.root(mut w,at)
+    let start = w.slots()
+    let _ = k.round(mut w,v(0.0,0.601,0.0),v(1.74,0.64,3.99),paint)
+    let _ = k.round(mut w,v(0.0,1.068,-0.193),v(1.556,0.676,2.465),0x151d38)
+    let _ = k.round(mut w,v(0.0,1.404,-0.193),v(1.586,0.075,2.51),paint)
+    for side in [-1.0f32,1.0f32] {
+        let _ = k.round(mut w,v(0.0,0.426,side*1.999),v(1.713,0.159,0.105),CHROME)
+        let _ = k.box(mut w,v(side*0.779,1.168,-0.04),v(0.083,0.47,0.078),paint)
+        let _ = k.bulb(mut w,v(side*0.565,0.729,1.995),v(0.448,0.133,0.034),0xffcb73)
+        let _ = k.bulb(mut w,v(side*0.565,0.729,-1.995),v(0.448,0.133,0.034),0xff241c)
+        for front in [-1.0f32,1.0f32] {
+            let _ = piece(mut w,k.rod,k.plain,v(side*0.84,0.327,front*1.3),v(0.676,0.246,0.676),BLACK,roll(HALF_PI))
+            let _ = piece(mut w,k.rod,k.metal,v(side*0.975,0.327,front*1.3),v(0.368,0.022,0.368),CHROME,roll(HALF_PI))
+        }
+    }
+    attach_range(mut w,root,start)
+    p.neighbors.push(root)
+}

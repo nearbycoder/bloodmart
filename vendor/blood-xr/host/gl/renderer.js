@@ -5,14 +5,16 @@
 // of one buffer.
 import * as abi from '../abi.js';
 import { OVERLAY_DEPTH, OVERLAY_MATERIALS, SLOTS } from '../overlay.js';
+import { SkinMesh, ACTOR_BLOCK, POSE_WORDS } from './skin.js';
 import { Mesh, StreamMesh, pointInstances } from './meshes.js';
 import { Programs } from './programs.js';
 import {
-  BLOCK_ENV, BLOCK_MATERIAL, BLOCK_VIEWS, ENV_FLOATS, KEY_BLEND, KEY_CUT, KEY_DISSOLVE, KEY_FOG, KEY_MADE, KEY_MORPH, KEY_MULTIVIEW,
+  BLOCK_ENV, BLOCK_MATERIAL, BLOCK_VIEWS, ENV_FLOATS, KEY_BLEND, KEY_CUT, KEY_DISSOLVE, KEY_FOG, KEY_MADE, KEY_MORPH, KEY_MULTIVIEW, KEY_SKINNED,
   KEY_ROUND, KEY_TEXTURE, KEY_TUBE, KEY_TWO_SIDED, PATTERNS, PATTERN_SHIFT, SHADE_SKY, VIEW_FLOATS, normalizeKey, shadeKey,
 } from './shaders.js';
 import { isSurface } from './surfaces.js';
 import { createTarget, multiviewSupport } from './targets.js';
+import { Occlusion } from './occlusion.js';
 import { Textures } from './textures.js';
 import { GpuTimer } from './timer.js';
 
@@ -93,6 +95,7 @@ export class GLRenderer {
     this.textureIds = new Int32Array(SLOTS);
     this.frameData = new Float32Array(FRAME_FLOATS);
     this.clear = new Float32Array(3);
+    this.occlusion = new Occlusion();
     this.textures = new Textures(gl, options.font ?? new URL('../../assets/font/atlas.png', import.meta.url).href);
     this.#create();
     const { canvas } = gl;
@@ -124,6 +127,10 @@ export class GLRenderer {
       gl.bufferData(gl.UNIFORM_BUFFER, FRAME_FLOATS * 4, gl.DYNAMIC_DRAW);
       return buffer;
     });
+    this.skeleton = gl.createBuffer();
+    gl.bindBuffer(gl.UNIFORM_BUFFER, this.skeleton);
+    gl.bufferData(gl.UNIFORM_BUFFER, POSE_WORDS * 4, gl.DYNAMIC_DRAW);
+    gl.bindBufferBase(gl.UNIFORM_BUFFER, ACTOR_BLOCK, this.skeleton);
     this.materialBuffer = gl.createBuffer();
     gl.bindBuffer(gl.UNIFORM_BUFFER, this.materialBuffer);
     gl.bufferData(gl.UNIFORM_BUFFER, this.table, gl.DYNAMIC_DRAW);
@@ -137,6 +144,7 @@ export class GLRenderer {
   #restore() {
     this.#create();
     this.textures.create(this.gl);
+    this.occlusion.upload(this.gl);
     for (let id = 0; id < this.meshes.length; id++) this.meshes[id]?.create(this.gl, this.instances);
     for (const mesh of this.overlayMeshes) mesh.create(this.gl, this.overlayInstances);
     this.lost = false;
@@ -153,9 +161,22 @@ export class GLRenderer {
     for (const mesh of this.meshes) mesh?.free(this.gl);
     this.meshes.length = 0;
     this.textures.reset();
+    this.occlusion.reset(this.gl);
     this.#count = 0;
     this.#vao = this.#texture = null;
     this.#stale = true;
+  }
+
+  setSkin(id, model, far) {
+    this.#vao = null;
+    this.#mesh(id, SkinMesh).set(this.gl, model, far);
+  }
+
+  updateSkin(poses) {
+    const { gl } = this;
+    gl.bindBuffer(gl.UNIFORM_BUFFER, this.skeleton);
+    gl.bufferData(gl.UNIFORM_BUFFER, poses, gl.DYNAMIC_DRAW);
+    gl.bindBufferBase(gl.UNIFORM_BUFFER, ACTOR_BLOCK, this.skeleton);
   }
 
   setMesh(id, vertices, indices) {
@@ -237,6 +258,7 @@ export class GLRenderer {
     const made = shade === abi.SHADE_MADE;
     this.keys[i] = (made ? abi.SHADE_LIT | KEY_MADE | (from[src + abi.MAT_PARAMS + 1] & PATTERNS) << PATTERN_SHIFT : shadeKey(shade))
       | (texture ? KEY_TEXTURE : 0)
+      | (table[p+3]===73 && table[p+2]===16 ? KEY_SKINNED : 0)
       | (flags & abi.MATF_TWO_SIDED ? KEY_TWO_SIDED : 0)
       | (this.blends[i] !== SOLID ? KEY_BLEND : 0)
       | (flags & abi.MATF_TUBE ? KEY_TUBE : 0)
@@ -250,6 +272,11 @@ export class GLRenderer {
 
   /** Makes what any world may turn out to need, at a moment when no frame waits for it. */
   stock() { this.textures.needNoise(); }
+
+  setOccluders(boxes) {
+    this.occlusion.reset(this.gl);
+    this.occlusion.bake(this.gl, boxes);
+  }
 
   setTexture(id, source) {
     this.#texture = null;
@@ -428,6 +455,7 @@ export class GLRenderer {
     gl.colorMask(true, true, true, true);
     gl.cullFace(gl.BACK);
     gl.frontFace(gl.CCW);
+    this.occlusion.bind(gl);
     this.textures.bindNoise();
     gl.activeTexture(gl.TEXTURE0);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instances[this.#slot]);
@@ -496,13 +524,13 @@ export class GLRenderer {
       }
       const first = draws[d + abi.DRAW_FIRST];
       if (baseInstance) {
-        baseInstance.drawElementsInstancedBaseVertexBaseInstanceWEBGL(gl.TRIANGLES, mesh.count, mesh.type, 0, n, 0, first);
+        baseInstance.drawElementsInstancedBaseVertexBaseInstanceWEBGL(gl.TRIANGLES, mesh.count, mesh.type, mesh.indexOffset ?? 0, n, 0, first);
       } else {
         if (mesh.firsts[slot] !== first) {
           pointInstances(gl, first);
           mesh.firsts[slot] = first;
         }
-        gl.drawElementsInstanced(gl.TRIANGLES, mesh.count, mesh.type, 0, n);
+        gl.drawElementsInstanced(gl.TRIANGLES, mesh.count, mesh.type, mesh.indexOffset ?? 0, n);
       }
       stats.draws++;
       stats.triangles += (mesh.count / 3) * n;

@@ -1,0 +1,169 @@
+/// Hit volumes use the very same centres and rotations as the meshes. Coordinates
+/// are in world metres, with the clerk looking down -Z from behind the till.
+namespace bloodmart
+
+@derive(Copy)
+pub struct Spot {
+    key: i32
+    p: math.Vec3
+    half: math.Vec3
+    q: math.Quat = math.Quat.IDENTITY
+    option: i32 = 0
+}
+
+@derive(Copy)
+pub struct Facing {
+    entity: bxr.Entity
+    station: i32
+    rank: i32
+    index: u64
+    center: math.Vec3
+    turn: math.Quat
+    height: f32
+    scale: f32
+    sku: i32 = -1
+}
+
+@derive(Copy)
+pub struct Motion {
+    entity: bxr.Entity
+    key: i32
+    origin: math.Vec3
+    turn: math.Quat
+    axis: math.Vec3
+    state: f32 = 0.0
+}
+
+pub struct Plan {
+    width: f32
+    depth: f32
+    left: f32
+    right: f32
+    rear: f32
+    layout: i32
+    rows: i32
+    brand: u32
+    accent: u32
+    spots: Vec<Spot> = []
+    walls: Vec<math.Aabb> = []
+    floor: Vec<bxr.interact.Ground> = []
+    faces: Vec<Facing> = []
+    moves: Vec<Motion> = []
+    lamps: Vec<bxr.Entity> = []
+    rain: Vec<bxr.Entity> = []
+    drops: Vec<math.Vec3> = []
+    zones: [bxr.input.Pose;10] = [bxr.input.Pose.IDENTITY;10]
+    sign: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
+    screen: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
+    door: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
+    puddle: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
+    visitor: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
+    rodent: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
+    drawer: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
+    receipt: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
+    bag: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
+    lid: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
+    side: f32 = 1.0
+    old_rev: i32 = -1
+    old_signal: i32 = -1
+    open_for: f32 = 0.0
+    activity: i32 = 0
+    flash: f32 = 0.0
+    glow: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
+    laser: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
+    led: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
+    money: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
+    cc: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
+    license: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
+    carton: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
+    npc: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
+    hot: Vec<bxr.Entity> = []
+    bin: Vec<bxr.Entity> = []
+    lift: f32 = 0.0
+    packaging: Vec<bxr.Entity> = []
+    rollers: Vec<bxr.Entity> = []
+    steam: Vec<bxr.Entity> = []
+    stream: Vec<bxr.Entity> = []
+    beverages: Vec<bxr.Entity> = []
+    neighbors: Vec<bxr.Entity> = []
+}
+
+pub fn Plan.new(s: Sim) -> Plan {
+    let site = s.v[S_SITE].to_u64()
+    let h = s.here()
+    let wide = if s.has(1) { 2.0f32 } else { 0.0f32 }
+    let width = LOC_LAYOUT[site * 4].to_f32() + wide
+    let depth = LOC_LAYOUT[site * 4 + 1].to_f32()
+    let rows = LOC_LAYOUT[site * 4 + 2] + if wide > 0.0 { 1 } else { 0 }
+    let decor = s.v[h + L_DECOR].to_u64()
+    let theme = if decor == 0 { LOC_COLOR[site] } else { DECOR_COLOR[decor] }
+    let p = Plan {
+        width, depth, left: -width * 0.5, right: width * 0.5, rear: 2.25 - depth
+        rows, layout: s.v[h + L_FLOOR], brand: theme, accent: LOC_ACCENT[site]
+        side: if s.v[S_LEFT] == 1 { -1.0 } else { 1.0 }
+    }
+    p.floor.push(bxr.interact.Ground { center: v(0.0,0.0,2.25 - depth * 0.5), half: math.Vec2.new(width * 0.5 - 0.25,depth * 0.5 - 0.25) })
+    p.floor.push(bxr.interact.Ground { center: v(p.left - 3.3,0.0,-2.75), half: math.Vec2.new(3.85,4.3) })
+    p.zone(0,v(0.0,0.0,0.19),0.0)
+    p.zone(1,v(0.05,0.0,-2.24),0.0)
+    p.zone(2,v(0.0,0.0,p.rear + 1.53),0.0)
+    p.zone(3,v(p.right-1.31,0.0,0.48),-2.08)
+    p.zone(4,v(p.right-1.65,0.0,-2.60),-HALF_PI)
+    p.zone(5,v(p.left-1.6,0.0,-2.75),HALF_PI)
+    p.zone(6,v(-1.03,0.0,0.28),0.17)
+    p.zone(7,v(p.left+1.43,0.0,-1.89),0.0)
+    p.zone(8,v(-1.48,0.0,0.50),HALF_PI)
+    p.zone(9,v(p.right-1.57,0.0,p.rear+1.55),0.1)
+    p
+}
+
+pub fn Plan.zone(mut p: Plan, key: u64, at: math.Vec3, angle: f32) {
+    p.zones[key] = bxr.input.Pose { pos: at,rot: yaw(angle) }
+}
+pub fn Plan.spot(mut p: Plan, key: i32, at: math.Vec3, size: math.Vec3, q: math.Quat = math.Quat.IDENTITY, option: i32 = 0) {
+    p.spots.push(Spot { key,p:at,half:size.scale(0.5),q,option })
+}
+pub fn Plan.wall(mut p: Plan, at: math.Vec3, size: math.Vec3) {
+    let h = size.scale(0.5)
+    p.walls.push(math.Aabb { min: at.sub(h), max: at.add(h) })
+}
+pub fn Plan.slide(mut p: Plan, w: bxr.World, e: bxr.Entity, key: i32, delta: math.Vec3) {
+    p.moves.push(Motion { entity:e,key,origin:w.pos(e),turn:w.rot(e),axis:delta })
+}
+pub fn Plan.light(mut p: Plan, mut w: bxr.World, k: Kit, at: math.Vec3, size: math.Vec3, rgb: u32,
+    q: math.Quat = math.Quat.IDENTITY) {
+    p.lamps.push(k.bulb(mut w,at,size,rgb,q))
+}
+pub fn Plan.refresh_stock(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
+    // Stable sorting by product number. FRONT/TOP tags don't reshuffle when a
+    // customer picks an item, and a newly ordered SKU gets its own facing.
+    let h = s.here()
+    let table: [[i32; 512]; 3] = [[0; 512]; 3]
+    let len: [u64; 3] = [0;3]
+    for id in 0..PRODUCTS {
+        if !s.listed(id) || !s.fresh(id) || s.v[h + I_SHELF + id] <= 0 { continue }
+        let group = if P_STATION[id] <= 2 { P_STATION[id].to_u64() } else { 0u64 }
+        if len[group] >= 512 { continue }
+        table[group][len[group]] = id.to_i32()
+        len[group] += 1
+    }
+    for f in mut p.faces {
+        let g = f.station.to_u64()
+        if len[g] == 0 { w.set_shown(f.entity,false); continue }
+        let id = table[g][f.index % len[g]].to_u64()
+        let e = f.entity
+        w.set_shown(e,s.v[h + I_SHELF + id] > f.rank)
+        if f.sku == id.to_i32() { continue }
+        let size = dimensions(id).scale(f.scale)
+        w.set_pos(e,v(f.center.x,f.height + size.y*0.5,f.center.z))
+        w.set_param(e,id.to_f32())
+        w.set_mesh(e,k.shapes[P_SHAPE[id].to_u64()])
+        w.set_scale(e,size)
+        f.sku = id.to_i32()
+    }
+}
+pub fn Plan.facing(mut p: Plan, mut w: bxr.World, k: Kit, at: math.Vec3, station: i32, index: u64, rank: i32, angle: f32, scale: f32) {
+    let q = yaw(angle)
+    let e = k.pack(mut w,0,at,1.0,q)
+    p.faces.push(Facing { entity:e, station,index,rank,center:at,height:at.y,turn:q,scale })
+}

@@ -1,0 +1,21 @@
+namespace bloodmart
+
+pub const PANEL_W: f32 = 0.872
+pub const PANEL_H: f32 = 0.702
+pub struct Controls {
+    tracker: bxr.input.Tracker
+    hit: i32 = 0
+    action: i32 = 0
+    option: i32 = 0
+    u: f32 = 0.0
+    v: f32 = 0.0
+    hand: i32 = 1
+    held: i32 = -1
+}
+pub fn Controls.new(mut w: bxr.World,k: Kit) -> Controls {
+    Controls { tracker:bxr.input.Tracker.new() }
+}
+pub fn Game.handle(mut g:Game,mut w:bxr.World,f:bxr.input.Frame) {
+    g.controls.tracker.update(f)
+    w.set_shown(g.panel,g.vr && g.s.v[S_UI]!=0)
+}

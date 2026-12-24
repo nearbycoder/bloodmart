@@ -78,3 +78,11 @@ export const notes={
   release:'Move the item to a matching shelf',catalog:'Stockroom updated',lottery:'Verify age for the lottery first'
 }
 export const denominations=[2000,1000,500,100,25,10,5,1]
+export const hits = [
+  'none','pos','panel','id','bag','stock','scanner','drawer','manage','print','card','lotto',
+  'coffee','fountain','slush','roller','oven','cooler','freezer','camera','mop','basket','kiosk',
+  'fuel','trash','box','sign','cash','ticket','receipt','valve','breaker','router','spill','menu',
+  'exit','shelf','restock','pump','window','knock','cameraPoster','person','settings','safe','change',
+  'handScanner','terminal','recycle','drip','keyboard','cardSlot','bagRack','door','cart','lights'
+]
+export const zones=['Register','Aisles','Coolers','Stockroom','Kitchen','Forecourt','Security','Kiosk','Cleaning','Freezer']
