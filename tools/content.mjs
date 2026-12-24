@@ -2,7 +2,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {products,shapes,departments,stations} from '../content/catalog.mjs'
 import {people,traits} from '../content/people.mjs'
-import {locations,modes,careers,events,upgrades,staff,uniforms,decorations,challenges,labels} from '../content/world.mjs'
+import {locations,modes,careers,events,nights,upgrades,staff,uniforms,decorations,challenges,labels} from '../content/world.mjs'
 import * as r from '../content/rules.mjs'
 import assert from 'node:assert/strict'
 
@@ -45,11 +45,11 @@ const b=list('O',r.orderFields,a,8,'u64')
 const c=list('L',r.localFields,0,1,'u64')
 const fixed=list('I',r.stockFields,c,products.length,'u64')
 const positions=1280,d=fixed+positions
-for(const [k,n] of Object.entries({HEAD:b,SPAN:d,FIXED:fixed,POSITIONS:positions,WORDS:b+d*locations.length,PRODUCTS:products.length,SITES:locations.length,PEOPLE:people.length,EVENTS:events.length,UNIFORMS:uniforms.length,DECORATIONS:decorations.length,LABELS:labels.length,CHALLENGES:challenges.length,UPGRADES:upgrades.length,STAFF:staff.length,MODES:modes.length})) {
+for(const [k,n] of Object.entries({HEAD:b,SPAN:d,FIXED:fixed,POSITIONS:positions,WORDS:b+d*locations.length,PRODUCTS:products.length,SITES:locations.length,PEOPLE:people.length,EVENTS:events.length,UNIFORMS:uniforms.length,DECORATIONS:decorations.length,LABELS:labels.length,CHALLENGES:challenges.length,UPGRADES:upgrades.length,STAFF:staff.length,NIGHTS:nights.length,MODES:modes.length})) {
   js[k]=n;constant(k,n)
 }
 constant('VERSION',r.version,'i32'); list('HIT',r.hits)
-for (const [prefix,items] of Object.entries({PH:r.phases,PAY:r.methods,M:r.modes,A:r.actions,C:r.cues,N:Object.keys(r.notes),T:traits,EV:events.map(e=>e.key),Q:r.prompts,LS:r.lessons})) list(prefix,items)
+for (const [prefix,items] of Object.entries({PH:r.phases,PAY:r.methods,M:r.modes,A:r.actions,C:[...r.cues,...r.tones],N:Object.keys(r.notes),T:traits,EV:events.map(e=>e.key),Q:r.prompts,LS:r.lessons,NT:nights.map(n=>n.key),G:r.goals})) list(prefix,items)
 function table(id,items,extract,t='i32') {
   const nums=items.map(item=>typeof extract==='function'?extract(item):item[extract])
   assert.ok(nums.every(n=>Number.isSafeInteger(n)&&n>=0),id)

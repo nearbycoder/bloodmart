@@ -50,10 +50,10 @@ pub fn Plan.cash_tray(mut p:Plan,mut w:bxr.World,k:Kit,plate:math.Vec3) {
     w.set_shown(p.money,false)
 }
 
-pub fn Plan.counted(mut p:Plan,mut w:bxr.World,s:Sim) {
+pub fn Plan.counted(mut p:Plan,mut w:bxr.World,s:Sim,taken:i32=0) {
     let change=s.v[S_ACCEPTED]==1
     let pennies=s.v[S_METHOD]==PAY_COINS
-    let n=if change { s.v[S_GIVEN] } else if pennies { s.v[S_TOTAL]-s.v[S_PENNIES] } else { s.v[S_TENDER] }
+    let n=if change { s.v[S_GIVEN] } else if pennies { s.v[S_TOTAL]-s.v[S_PENNIES]-taken } else { s.v[S_TENDER] }
     // The notes are fanned to leave each printed corner visible.
     let count:i32=0
     let rest=n

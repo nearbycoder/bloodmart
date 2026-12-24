@@ -7,6 +7,7 @@ import {S,L,O,I} from './ids.js'
 import {products} from '../content/catalog.mjs'
 import {labels,locations,decorations} from '../content/world.mjs'
 import {loadArt,surface} from './ink.js'
+import {clipboard,duties,occasion,polaroids,trinkets} from './keepsakes.js'
 import {drawCell} from './wrappers.js'
 import {fascia,stamps} from './signage.js'
 import {falloff,glazing,material,skyline} from './surfaces.js'
@@ -16,7 +17,7 @@ import {chatter} from './guide.js'
 import {verdict,lesson,drawVerdict,drawLesson,placeSigns} from './coach.js'
 
 export async function makeTextures(renderer,store){
-  const [logo,ads]=await Promise.all([loadArt('drop.svg'),loadArt('ads.webp'),
+  const [logo,ads,regulars]=await Promise.all([loadArt('drop.svg'),loadArt('ads.webp'),loadArt('regulars.webp'),
     ...['16px anton','16px archivo-black','800 16px barlow-condensed','600 16px ibm-plex-mono','16px shrikhand','700 16px barlow'].map(font=>document.fonts.load(font))])
   const art=await Promise.all([0,1,2,3].map(i=>loadArt('labels-'+i+'.webp')))
   const set=(id,source)=>renderer.setTexture(id,source)
@@ -44,6 +45,10 @@ export async function makeTextures(renderer,store){
   drawCell(ruckus,0,1,640,360,10,logo,true,'',art)
   set(39,ruckus.canvas)
   set(41,placeSigns())
+  set(44,trinkets())
+  set(45,polaroids(regulars))
+  const board=surface(768,416)
+  let listed=''
   const answers=surface(1024,320),tutor=surface(1120,600)
   let asked='',taught='',handed=null
   drawLesson(tutor,{tag:'',title:'',body:'',stage:-1},logo)
@@ -148,6 +153,8 @@ export async function makeTextures(renderer,store){
       if(touched)set(3,groceries.canvas)
       const question=verdict(s),posed=JSON.stringify(question)+v[S.LEFT]
       if(posed!==asked){asked=posed;drawVerdict(answers,s,question);set(40,answers.canvas)}
+      const plan43=JSON.stringify([duties(s),occasion(s).name,v[S.DAY]])
+      if(plan43!==listed){listed=plan43;redraw(43,clipboard,board,s)}
       pointOfSale(pos,s,logo,notice,warn)
       set(13,pos.canvas)
       const words=chatter(s)

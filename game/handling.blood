@@ -202,13 +202,31 @@ pub fn over_bag(pos: math.Vec3, push: math.Vec3, side: f32) -> bool {
     false
 }
 
+/// Pentatonic, so any run of scans is a tune and never a mistake.
+pub fn rung_rate(n:i32) -> f32 {
+    let scale:[f32;5]=[1.0,1.12246,1.25992,1.49831,1.68179]
+    let i=bound(n,0,14)
+    scale[(i%5).to_u64()]*(1i32<<(i/5)).to_f32()
+}
+pub fn Sim.scanned(s:Sim) -> i32 {
+    let n=0i32
+    for i in 0..s.v[S_LINES].to_u64() { if s.v[O_AMOUNT+i]>0 { n+=s.v[O_SCANNED+i] } }
+    n
+}
+/// Zero for a stick of gum, one for a bag of charcoal.
+pub fn heft(sku:i32) -> f32 { if sku<0 {0.0} else {saturate(P_GRAMS[sku.to_u64()].to_f32()/1300.0)} }
+
 pub fn Belt.swipe(mut b: Belt, mut s: Sim, mut w: bxr.World, i: u64, hand: i32) -> bool {
     if b.items[i].lock > 0.0 || s.v[O_SCANNED+i] == 1 { return false }
     b.items[i].lock = 0.38
     if !s.scan(i.to_i32()) { return false }
     b.items[i].flash = 0.23
     w.haptic(bound(hand,0,1).to_u32(),0.46,44.0)
-    w.sound(C_BEEP.to_u32(),v(0.0,1.0,READER_Z),0.77,1.0+(s.v[S_SCANS]%5).to_f32()*0.012)
+    let at=v(0.0,1.0,READER_Z)
+    w.sound(C_BEEP.to_u32(),at,0.5,1.0)
+    // Every item climbs a step, and a streak starts the next order higher.
+    let rung=std.num.max(0,s.scanned()-1)+std.num.min(4,s.v[S_STREAK])
+    w.sound(C_CHIME.to_u32(),at,0.8,rung_rate(rung))
     true
 }
 
@@ -223,8 +241,11 @@ pub fn Belt.pack(mut b: Belt, mut w: bxr.World, mut s: Sim, i: u64, side: f32) -
     b.phys.lull(a.body)
     tuck(mut w,a,sack(i,side),i)
     w.set_shown(a.shadow,false)
-    w.haptic(bound(a.palm,0,1).to_u32(),0.25,56.0)
-    w.sound(C_BAG.to_u32(),sack(i,side),0.77,1.0+0.024*i.to_f32())
+    let weight=heft(a.sku)
+    w.haptic(bound(a.palm,0,1).to_u32(),0.22+0.4*weight,40.0+50.0*weight)
+    w.sound(C_BAG.to_u32(),sack(i,side),0.77,1.16-0.34*weight)
+    if weight>0.3 { w.sound(C_THUD.to_u32(),sack(i,side),0.22+0.3*weight,1.0-0.2*weight) }
+    if s.next_line(O_BAGGED)<0 { w.sound(C_CHIME.to_u32(),sack(i,side),0.34,rung_rate(s.scanned()+std.num.min(4,s.v[S_STREAK]))) }
     true
 }
 

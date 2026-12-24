@@ -14,6 +14,7 @@ export class Store {
     this.flights=0
     this.page=e.blood_alloc(WORDS*4,16)>>>0
     this.quotePage=e.blood_alloc(24,16)>>>0
+    this.goalPage=e.blood_alloc(36,16)>>>0
     this.storagePage=e.blood_alloc(72,16)>>>0
     this.pointer=e.blood_alloc(64,16)>>>0
     this.read()
@@ -24,6 +25,7 @@ export class Store {
     this.memory=this.x.buffer
     this.v=new Int32Array(this.memory,this.page,WORDS)
     this.rates=new Int32Array(this.memory,this.quotePage,6)
+    this.tasks=new Int32Array(this.memory,this.goalPage,9)
     this.rack=new Int32Array(this.memory,this.storagePage,18)
     this.aim=new Float32Array(this.memory,this.pointer,16)
   }
@@ -31,6 +33,11 @@ export class Store {
     this.e.mart_bins(this.h,this.storagePage,18)
     this.view()
     return this.rack
+  }
+  goals() {
+    const n=this.e.mart_goals(this.h,this.goalPage,9)
+    this.view()
+    return Array.from({length:n},(_,i)=>({kind:this.tasks[i*3],target:this.tasks[i*3+1],value:this.tasks[i*3+2]}))
   }
   read() {
     this.rev=this.e.mart_read(this.h,this.page,WORDS)
@@ -93,6 +100,7 @@ export class Store {
   dispose(){
     this.e.blood_free(this.page,WORDS*4)
     this.e.blood_free(this.quotePage,24)
+    this.e.blood_free(this.goalPage,36)
     this.e.blood_free(this.pointer,64)
     this.x.free()
   }

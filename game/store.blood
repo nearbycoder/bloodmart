@@ -207,6 +207,7 @@ pub fn Sim.reset_day(mut s: Sim) {
     s.v[S_CLOCK] = MODE_SECONDS[mode] * 10
     s.v[S_WEATHER] = if s.v[S_DAY] == 1 { 1 } else { s.roll(3) }
     s.v[S_TIME_OF_DAY] = 22 * 60
+    s.set_scene()
     if s.v[S_MODE] == M_STOCK { s.stock_task() }
     let _ = s.tell(N_NEWSHIFT, C_NONE)
 }

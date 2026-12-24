@@ -73,8 +73,9 @@ pub fn Plan.animate(mut p: Plan, mut w: bxr.World, s: Sim, t: f32, dt: f32, head
     w.set_shown(p.money,(pay && method != PAY_CARD) || (change && s.v[S_GIVEN]>0))
     w.set_shown(p.cc,pay && method == PAY_CARD)
     w.set_shown(p.license,id)
+    let spill = pay && method==PAY_COINS && s.next_line(O_BAGGED)<0 && s.v[S_PROBLEM]<0
     let drawer = w.pos(p.drawer)
-    w.set_pos(p.drawer,v(drawer.x,drawer.y,approach(drawer.z,if change { 0.054 } else { -0.381 },12.45,dt)))
+    w.set_pos(p.drawer,v(drawer.x,drawer.y,approach(drawer.z,if change || spill { 0.054 } else { -0.381 },12.45,dt)))
     let len = approach(w.scale(p.receipt).y,if paper { 0.219 } else { 0.001 },12.0,dt)
     if !paper { p.torn=false }
     w.set_shown(p.receipt,paper && !p.torn)

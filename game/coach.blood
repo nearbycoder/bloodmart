@@ -233,7 +233,7 @@ pub fn Game.next_cue(g:Game,w:bxr.World,head:math.Vec3) -> Cue {
     }
     let action=if s.v[S_TOTAL]==0 {press(Q_FINISH,yes)}
         else if s.v[S_METHOD]==PAY_CARD {carry(Q_SWIPE,tray,v(0.366*d,1.09,-0.235))}
-        else if s.v[S_METHOD]==PAY_COINS {press(Q_COINS,tray)}
+        else if s.v[S_METHOD]==PAY_COINS {carry(Q_COINS,tray,w.pos(g.p.drawer).add(v(0.06*d,0.1,0.05)))}
         else if s.v[S_ACCEPTED]==0 {carry(Q_CASH,tray,v(0.405*d,0.96,-0.16))}
         else if s.v[S_GIVEN]==s.v[S_CHANGE] {press(Q_GIVE,w.pos(g.p.drawer).add(v(0.0,0.029,0.226)))}
         else {

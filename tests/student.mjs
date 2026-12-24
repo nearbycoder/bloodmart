@@ -8,11 +8,20 @@ export function student({Q,S,PH,WORDS}){
     if(!e.bxr_boot)return {exports:e}
     window.costs=[]
     return {exports:{...e,
-      bxr_boot(...a){return (window.game={e,h:e.bxr_boot(...a)}).h},
-      bxr_frame(...a){const t=performance.now();e.bxr_frame(...a);costs.push(performance.now()-t)}
+      bxr_boot(...a){
+        window.game={e,h:e.bxr_boot(...a)}
+        game.spare=e.blood_alloc(WORDS*4,16)>>>0
+        // Leave the heap some room, so staging never moves memory under the host.
+        const room=1<<23
+        e.blood_free(e.blood_alloc(room,16)>>>0,room,16)
+        return game.h
+      },
+      bxr_frame(...a){const t=performance.now();e.bxr_frame(...a);costs.push(performance.now()-t);window.input=Number(a[1])}
     }}
   }
   let page=0,ledger=0
+  // Where the store thinks the player's head is, after any walking.
+  window.where=()=>[...new Float32Array(game.e.memory.buffer,(input>>>0)+32,3)]
   window.cues=new Set()
   window.look=()=>{
     const {e,h}=game
@@ -23,6 +32,13 @@ export function student({Q,S,PH,WORDS}){
     cues.add(id)
     const f=[...new Float32Array(e.memory.buffer,page,9)],v=new Int32Array(e.memory.buffer,ledger,WORDS)
     return {id,from:f.slice(0,3),to:f.slice(3,6),pin:f.slice(6),v}
+  }
+  // Put the store in a particular situation without waiting for luck.
+  window.stage=changes=>{
+    const {e,h,spare}=game,v=look().v
+    for(const [k,x] of Object.entries(changes))v[k]=x
+    new Int32Array(e.memory.buffer,spare,WORDS).set(v)
+    return e.mart_restore(h,spare,WORDS)
   }
   const near=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
   let at=[.2,1.1,-.25],arms=0
@@ -106,7 +122,7 @@ export function student({Q,S,PH,WORDS}){
       }else await steer(()=>to,id)
       offset=[0,1,2].map(k=>at[k]-look().from[k])
       await squeeze(false);await waitViews(22)
-    }else if(is('swipe','cash','receipt','count','stock','showId','mop')){
+    }else if(is('swipe','cash','coins','receipt','count','stock','showId','mop')){
       await pick(from)
       await waitViews(id===Q.stock?34:17)
       if(id===Q.mop){
@@ -122,6 +138,10 @@ export function student({Q,S,PH,WORDS}){
       }
       await waitViews(5)
       await squeeze(false);await waitViews(16)
+    }else if(is('trash')){
+      await pick(from)
+      await glide([at[0],at[1]+.42,at[2]],null,14)
+      await waitViews(6);await squeeze(false);await waitViews(20)
     }else if(is('fit')){
       await pick(from)
       await glide([at[0],at[1]+.05,at[2]],null,10)

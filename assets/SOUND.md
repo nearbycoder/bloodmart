@@ -6,6 +6,12 @@ None of them is a field recording or comes from a sample library. They were
 trimmed, levelled and encoded to MP3 with ffmpeg, and are shipped under the
 same MIT license as the rest of the project.
 
+Everything else you hear is made while the game runs, by original code in
+`web/game/synth.js`: the scan melody, chimes, coins landing in the tip jar, the
+camera shutter, the customers' mumbled voices, the echo of the room and the
+three radio stations (Night Drip, Aisle Five and Tail Lights). Nothing in it is
+sampled or copied from a recording.
+
 ## bag.mp3
 
 Very crisp ASMR studio foley of sliding a package into a thin grocery bag, a sharp paper and plastic crinkle and soft padded thump. One brief movement audible immediately.

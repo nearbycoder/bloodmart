@@ -1,0 +1,164 @@
+/// Loose money in the air: a scoop of pennies poured into the till and a tip
+/// hopping into the jar. The coins are pooled and only fly a few at a time.
+/// The jar itself shows what the shift's tips are worth without a number.
+namespace bloodmart
+
+pub const HOPS:u64=18
+pub const JAR_FILL:u64=26
+
+@derive(Copy)
+pub struct Hop {
+    from:math.Vec3=math.Vec3.ZERO
+    to:math.Vec3=math.Vec3.ZERO
+    age:f32=0.0
+    time:f32=0.0
+    tone:f32=1.0
+    size:f32=0.026
+    kind:f32=20.0
+    tip:bool=false
+    last:bool=false
+}
+
+pub struct Treasure {
+    coins:Vec<bxr.Entity>=[]
+    hops:Vec<Hop>=[]
+    next:u64=0
+    fill:Vec<bxr.Entity>=[]
+    bills:Vec<bxr.Entity>=[]
+    jar:bxr.Entity
+    lump:bxr.Entity
+    level:i32=0
+    shake:f32=0.0
+    /// The shelf tag of whatever was just rung up.
+    tag:bxr.Entity
+    tag_time:f32=0.0
+}
+
+/// On the shoppers' shelf, clear of the bag and in plain sight of both sides.
+pub fn jar_at(side:f32) -> math.Vec3 { v(-0.40*side,0.9455,-1.075) }
+pub const JAR_SIZE:f32=1.42
+
+pub fn tip_jar() -> bxr.geo.Mesh {
+    turned([v(0.0,0.004,0.0),v(0.044,0.004,0.044),v(0.0505,0.012,0.0505),v(0.0505,0.094,0.0505),v(0.046,0.106,0.046),
+        v(0.0425,0.111,0.0425),v(0.0425,0.121,0.0425),v(0.0465,0.123,0.0465),v(0.0465,0.128,0.0465),v(0.041,0.128,0.041),v(0.039,0.112,0.039)],20)
+}
+
+pub fn Treasure.new(mut w:bxr.World,k:Kit,side:f32) -> Treasure {
+    let at=jar_at(side)
+    let _=k.shade(mut w,at.add(v(0.0,0.003,0.0)),0.25,0.25)
+    let jar=k.root(mut w,at)
+    w.set_scale(jar,math.Vec3.splat(JAR_SIZE))
+    let first=w.slots()
+    let t=Treasure {jar,tag:piece(mut w,k.sheet,k.prices,math.Vec3.ZERO,v(0.13,0.055,1.0)),lump:k.root(mut w,v(0.0,-3.0,0.0))}
+    // Coins settle in a loose spiral, each lying a little differently.
+    for i in 0..JAR_FILL {
+        let n=i.to_f32()
+        let a=n*2.39996
+        let spread=0.031*std.f32.sqrt(((i*5)%9).to_f32()/9.0)
+        let e=piece(mut w,k.coin,k.decal,v(std.f32.sin(a)*spread,0.011+n*0.0027,std.f32.cos(a)*spread),math.Vec3.splat(0.0245),WHITE,
+            yaw(a*1.7).mul(pitch(-HALF_PI+0.3*std.f32.sin(n*3.1))),20.0+(i%3).to_f32())
+        t.fill.push(e)
+        w.set_shown(e,false)
+    }
+    for i in 0..4u64 {
+        let q=yaw(0.4+i.to_f32()*1.33).mul(pitch(0.17)).mul(roll(HALF_PI-0.18))
+        let e=piece(mut w,k.note,k.decal,v(0.006-0.007*i.to_f32(),0.088+0.006*i.to_f32(),0.004*i.to_f32()-0.008),v(0.092,0.043,0.09),WHITE,q,19.0-(i/3).to_f32())
+        t.bills.push(e)
+        w.set_shown(e,false)
+    }
+    let _=piece(mut w,k.jar,k.glass,math.Vec3.ZERO,math.Vec3.ONE,0xcfeeff)
+    let _=piece(mut w,k.hoop,k.metal,v(0.0,0.1265,0.0),v(0.098,0.05,0.098),0xd7d2cc)
+    let _=k.round(mut w,v(0.0,0.052,0.0502),v(0.068,0.036,0.0025),0xf6e2b4)
+    let _=piece(mut w,k.sheet,k.trinket,v(0.0,0.052,0.0518),v(0.063,0.0315,1.0),WHITE,math.Quat.IDENTITY,4.0)
+    attach_range(mut w,jar,first)
+    w.set_shown(t.tag,false)
+    for i in 0..HOPS {
+        let e=piece(mut w,k.coin,k.decal,math.Vec3.ZERO,math.Vec3.splat(0.026),WHITE,math.Quat.IDENTITY,20.0)
+        w.set_shown(e,false)
+        t.coins.push(e)
+        t.hops.push(Hop {})
+    }
+    // What a fist full of pennies looks like.
+    let start=w.slots()
+    for i in 0..11u64 {
+        let n=i.to_f32()
+        let a=n*2.39996
+        let far=0.0115*std.f32.sqrt(n)
+        let _=piece(mut w,k.coin,k.decal,v(std.f32.sin(a)*far,0.021-0.0017*n,std.f32.cos(a)*far),math.Vec3.splat(0.027),WHITE,
+            yaw(a).mul(pitch(-HALF_PI+0.42*std.f32.sin(n*2.3))),23.0)
+    }
+    attach_range(mut w,t.lump,start)
+    w.set_shown(t.lump,false)
+    t
+}
+
+/// Sends a run of coins from one place to another. The last to land of a tip
+/// rings the jar.
+pub fn Treasure.toss(mut t:Treasure,from:math.Vec3,to:math.Vec3,n:u64,kind:f32,tip:bool,wait:f32=0.0) {
+    for i in 0..n {
+        let f=i.to_f32()
+        let wobble=v(std.f32.sin(f*4.7),std.f32.cos(f*3.1),std.f32.sin(f*2.2+1.0))
+        t.hops[t.next]=Hop {from:from.add(wobble.scale(0.018)),to:to.add(v(wobble.x*0.016,0.0,wobble.z*0.016)),
+            age: -wait-f*(if tip {0.105f32} else {0.041f32}),time:(if tip {0.42f32} else {0.27f32})+0.02*wobble.y,
+            tone:0.94+0.05*f,size:if kind==23.0 {0.025} else {0.029},kind,tip,last:i+1==n}
+        t.next=(t.next+1)%HOPS
+    }
+}
+
+pub fn Treasure.settle(mut t:Treasure,mut w:bxr.World,cents:i32) {
+    if t.level==cents { return }
+    t.level=cents
+    let coins=bound((cents+24)/25,0,JAR_FILL.to_i32()).to_u64()
+    for i in 0..JAR_FILL { w.set_shown(t.fill[i],i<coins) }
+    for i in 0..4u64 { w.set_shown(t.bills[i],cents>=400+i.to_i32()*350) }
+}
+
+pub fn Treasure.pop(mut t:Treasure,mut w:bxr.World,sku:i32) {
+    t.tag_time=0.95
+    w.set_param(t.tag,sku.to_f32())
+}
+
+pub fn Treasure.fly(mut t:Treasure,mut w:bxr.World,side:f32,cents:i32,dt:f32,eye:math.Vec3) {
+    if t.tag_time>0.0 {
+        t.tag_time-=dt
+        let age=0.95-t.tag_time
+        let grow=fade01(age/0.13)*(1.0+0.22*std.f32.sin(saturate(age/0.26)*PI))*fade01(t.tag_time/0.16)
+        let at=v(0.0,1.17+0.09*fade01(age/0.8),READER_Z-0.12)
+        w.set_shown(t.tag,t.tag_time>0.0)
+        w.set_pos(t.tag,at)
+        w.set_rot(t.tag,facing(at,eye))
+        w.set_scale(t.tag,v(0.166*grow,0.07*grow,1.0))
+    }
+    let flying=false
+    for i in 0..HOPS {
+        let h=t.hops[i]
+        if h.time<=0.0 { continue }
+        h.age+=dt
+        let e=t.coins[i]
+        if h.age>=h.time {
+            t.hops[i]=Hop {}
+            w.set_shown(e,false)
+            if h.tip {
+                t.shake=0.26
+                w.sound(C_PLINK.to_u32(),h.to,0.62,h.tone)
+                if h.last { w.sound(C_BELL.to_u32(),h.to,0.5,1.0) }
+            } else if i%2==0 || h.last { w.sound(C_COIN.to_u32(),h.to,0.36,h.tone*0.93) }
+            continue
+        }
+        if h.tip { flying=true }
+        t.hops[i]=h
+        w.set_shown(e,h.age>0.0)
+        if h.age<=0.0 { continue }
+        let f=h.age/h.time
+        let at=h.from.lerp(h.to,f)
+        at.y+=(if h.tip {0.62f32} else {0.27f32})*f*(1.0-f)
+        w.set_pos(e,at)
+        w.set_scale(e,math.Vec3.splat(h.size))
+        w.set_param(e,h.kind)
+        w.set_rot(e,pitch(h.age*17.0).mul(yaw(h.age*9.0+h.tone*20.0)))
+    }
+    if !flying || cents<t.level { t.settle(mut w,cents) }
+    t.shake=std.f32.max(0.0,t.shake-dt)
+    let wave=t.shake/0.26
+    w.set_rot(t.jar,roll(0.055*wave*std.f32.sin(t.shake*61.0)))
+}

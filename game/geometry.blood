@@ -138,6 +138,11 @@ pub struct Kit {
     grill:bxr.MaterialId
     perforated:bxr.MaterialId
     freezer:bxr.MaterialId
+    jar:bxr.MeshId
+    duties:bxr.MaterialId
+    trinket:bxr.MaterialId
+    stations:bxr.MaterialId
+    portraits:bxr.MaterialId
     steam:bxr.MaterialId
     sky: bxr.MeshId
     eave: bxr.MeshId
@@ -258,6 +263,8 @@ pub fn Kit.new(mut w: bxr.World) -> Kit {
         lane_ui:mat(mut w,14.0,37,1.0,2.0,0.72,0.0,1.0,true),
         desk:mat(mut w,14.0,40,1.0,1.0,0.7,0.0,1.0,true),
         places:mat(mut w,14.0,41,2.0,6.0,0.7,0.0,0.999,true),
+        jar:w.mesh(tip_jar()),duties:mat(mut w,6.0,43,1.0,1.0,0.7),trinket:mat(mut w,6.0,44,4.0,2.0,0.6),
+        stations:mat(mut w,14.0,44,4.0,2.0,0.7,0.0,1.0,true),portraits:mat(mut w,6.0,45,5.0,5.0,0.5),
         lesson:mat(mut w,14.0,42,1.0,1.0,0.7,0.0,0.999,true),
         chevron:w.mesh(chevron()),tunnel:w.mesh(tunnel_mesh()),
         edge:w.material(bxr.Material {shade:bxr.abi.SHADE_GRID,color:math.Vec3.ZERO,layer:15,

@@ -40,6 +40,7 @@ pub fn Sim.random_event(mut s: Sim) {
         if n == 6 { let _ = s.trigger(EV_TRASH) }
         return
     }
+    if s.trouble_tonight() { return }
     let odds: i32 = if m == M_CHAOS { 100 } else if m == M_HORROR || m == M_NIGHT { 72 } else if m == M_HARDCORE { 57 } else { 32 }
     if m == M_HORROR && n % 3 == 1 {
         let _ = s.trigger(if s.roll(2) == 0 { EV_GHOST } else { EV_VISITOR })

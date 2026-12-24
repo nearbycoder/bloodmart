@@ -50,7 +50,7 @@ pub fn Plan.shell(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
     let _ = k.mark(mut w,17,v(p.left+0.06,2.66,-0.72),0.78,0.31,yaw(HALF_PI))
     let _ = k.mark(mut w,1,v(2.43,2.69,2.212),2.0,0.41,yaw(PI))
     let _ = k.mark(mut w,58,v(-3.25,2.69,2.21),1.54,0.38,yaw(PI))
-    for j in 0..4u64 {
+    for j in 0..3u64 {
         let x = -2.81 + j.to_f32()*1.11
         let _ = piece(mut w,k.sheet,k.ad,v(x,1.68,2.18),v(0.87,0.87,1.0),WHITE,yaw(PI),j.to_f32())
     }

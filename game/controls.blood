@@ -26,6 +26,8 @@ pub struct Controls {
     paid_from:math.Vec3=math.Vec3.ZERO
     tender_time:f32=0.0
     tender_serial:i32= -1
+    /// Cents in a fist of pennies.
+    scoop:i32=0
     reader_time:f32=0.0
     reader_origin:math.Vec3
     reader_turn:math.Quat
@@ -113,7 +115,7 @@ pub fn Game.grasp(mut g:Game,mut w:bxr.World,ray:Aim,hit:Target,a:bxr.interact.A
     g.belt.yaw_offset=0.0
     g.belt.last=i.to_i32()
     g.controls.held=hit.key
-    w.haptic(a.hand,0.225,25.0)
+    w.haptic(a.hand,0.17+0.36*heft(parcel.sku),22.0+24.0*heft(parcel.sku))
 }
 
 pub fn Game.hold(mut g:Game,mut w:bxr.World,f:bxr.input.Frame,ray:Aim,hit:Target,a:bxr.interact.Actor,i:u64,lost:bool) {
@@ -204,21 +206,29 @@ pub fn Game.hold(mut g:Game,mut w:bxr.World,f:bxr.input.Frame,ray:Aim,hit:Target
     g.belt.phys.hold(body,target,q,1.0)
 }
 
-priv fn Game.pick_tender(mut g:Game,a:bxr.interact.Actor,ray:Aim) {
+priv fn Game.pick_tender(mut g:Game,mut w:bxr.World,a:bxr.interact.Actor,ray:Aim) {
     g.controls.tender=a.hand.to_i32()
     g.controls.tender_time=g.time
     g.controls.tender_serial=g.s.v[S_SERIAL]
     g.controls.paid_from=if g.vr { a.pinch } else { ray.dir }
     let asks=g.s.v[S_RESTRICTED]!=0 && g.s.v[S_VERIFIED]==0
     if g.vr && asks && g.s.v[S_VIEW_ID]==0 { let _=g.s.act(A_ID,0,0) }
+    if !asks && g.s.v[S_METHOD]==PAY_COINS {
+        // Three good fistfuls empty any pile.
+        let left=g.s.v[S_TOTAL]-g.s.v[S_PENNIES]
+        g.controls.scoop=std.num.min(left,std.num.max(50,(g.s.v[S_TOTAL]+2)/3))
+        g.p.counted(mut w,g.s,g.controls.scoop)
+        w.sound(C_PENNIES.to_u32(),v(0.021*g.p.side,0.98,-0.835),0.42,1.16)
+    }
 }
 priv fn Game.pass_tender(mut g:Game,mut w:bxr.World,f:bxr.input.Frame,a:bxr.interact.Actor,ray:Aim,hit:Target,lost:bool) {
     let card=g.s.v[S_METHOD]==PAY_CARD
     let id=g.s.v[S_RESTRICTED]!=0 && g.s.v[S_VERIFIED]==0
-    let obj=if id { g.p.license } else if card { g.p.cc } else { g.p.money }
+    let coins=!id && g.s.v[S_METHOD]==PAY_COINS
+    let obj=if id { g.p.license } else if card { g.p.cc } else if coins { g.treasure.lump } else { g.p.money }
     let age=g.time-g.controls.tender_time
     let moved=(if g.vr { a.pinch } else { ray.dir }).distance(g.controls.paid_from)
-    let tap=g.assisted() && age<0.38 && moved<0.069
+    let tap=(g.assisted() || coins) && age<0.38 && moved<0.069
     let mut_pos=if g.vr { a.pinch } else { plane(ray,1.073,1.9) }
     if g.vr {
         // It slides off the tray and into the fingers.
@@ -226,10 +236,15 @@ priv fn Game.pass_tender(mut g:Game,mut w:bxr.World,f:bxr.input.Frame,a:bxr.inte
         mut_pos=tray.lerp(a.pinch.add(v(0.0,0.032,0.0)),fade01(saturate(age/0.19)))
     }
     let release=lost || a.active && !a.select.held && !a.grab.held
-    let drop=v(0.405*g.p.side,0.93,-0.17)
+    let drop=if coins {w.pos(g.p.drawer).add(v(0.06*g.p.side,0.1,0.05))} else {v(0.405*g.p.side,0.93,-0.17)}
     let touching=g.vr && !id && age>0.24 && (card && mut_pos.distance(v(0.366*g.p.side,1.035,-0.257))<0.135 || !card && mut_pos.distance(drop)<0.19)
     if !release && !touching && show_cash(g.s) && g.controls.tender_serial==g.s.v[S_SERIAL] {
         w.set_pos(obj,mut_pos)
+        if coins {
+            w.set_shown(obj,true)
+            w.set_rot(obj,if g.vr {yaw(age*0.2)} else {math.Quat.IDENTITY})
+            return
+        }
         // An ID is for reading, so it always turns its face to you.
         w.set_rot(obj,if g.vr && id { facing(mut_pos,f.head.pos) } else if g.vr { facing(mut_pos,f.head.pos).mul(pitch(-0.35)) } else { pitch(-0.76).mul(roll(-0.17)) })
         w.set_scale(g.p.license,if g.vr {v(0.215,0.131,1.0)} else {v(0.172,0.105,1.0)})
@@ -238,9 +253,29 @@ priv fn Game.pass_tender(mut g:Game,mut w:bxr.World,f:bxr.input.Frame,a:bxr.inte
     if touching { w.haptic(a.hand,0.62,90.0) }
     w.set_scale(g.p.license,v(0.172,0.105,1.0))
     g.controls.tender= -1
-    w.set_pos(obj,v(0.021*g.p.side,0.968,-0.835))
-    w.set_rot(obj,pitch(-HALF_PI))
-    if lost || !show_cash(g.s) || g.controls.tender_serial!=g.s.v[S_SERIAL] { return }
+    if !coins {
+        w.set_pos(obj,v(0.021*g.p.side,0.968,-0.835))
+        w.set_rot(obj,pitch(-HALF_PI))
+    }
+    if lost || !show_cash(g.s) || g.controls.tender_serial!=g.s.v[S_SERIAL] {
+        if coins { w.set_shown(obj,false); g.p.counted(mut w,g.s) }
+        return
+    }
+    if coins {
+        w.set_shown(obj,false)
+        w.set_pos(obj,v(0.0,-3.0,0.0))
+        let near=touching || tap || hit.key==HIT_DRAWER || hit.key==HIT_POS || hit.key==HIT_KEYBOARD || mut_pos.distance(drop)<0.42
+        if near {
+            let from=if tap {v(0.021*g.p.side,1.0,-0.835)} else {mut_pos}
+            g.treasure.toss(from,drawer_pile(w.pos(g.p.drawer),7),12,23.0,false)
+            w.sound(C_PENNIES.to_u32(),drop,0.8,0.94+0.05*g.controls.scoop.to_f32()/100.0)
+            g.controls.mark(ray.hand,Target {key:HIT_CASH,option:g.controls.scoop},true)
+        } else {
+            g.p.counted(mut w,g.s)
+            w.sound(C_PENNIES.to_u32(),v(0.021*g.p.side,0.98,-0.835),0.3,0.9)
+        }
+        return
+    }
     if id { if !g.vr { g.controls.mark(ray.hand,Target {key:HIT_ID},true) } }
     else if card {
         let pin=v(0.366*g.p.side,1.019,-0.25)
@@ -497,7 +532,7 @@ pub fn Game.handle(mut g:Game,mut w:bxr.World,f:bxr.input.Frame) {
             g.controls.scanner=id
             g.controls.reader_time=g.time
         } else if hit.key==HIT_CASH {
-            g.pick_tender(a,ray)
+            g.pick_tender(mut w,a,ray)
             if g.vr { w.haptic(a.hand,0.23,28.0) }
         } else if g.vr && hit.key>=COIN_HIT && hit.key<COIN_HIT+8 && g.controls.purse<0 {
             g.controls.purse=id

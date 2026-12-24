@@ -31,6 +31,7 @@ pub struct Person {
     gesture: f32 = 0.0
     grip: f32 = 0.0
     present: f32 = 0.0
+    act:Acting=Acting {}
 }
 
 pub fn Person.new(mut w: bxr.World, k: Kit, role: i32, simple: bool = false) -> Person {
@@ -87,10 +88,12 @@ pub fn Person.animate(mut b: Person, mut w: bxr.World, t: f32, elapsed: f32, ang
     let gait = std.f32.sin(q*8.173)
     let fast = std.f32.sin(q*2.492)
     let vowel = std.f32.sin(elapsed*19.541+0.45*std.f32.sin(elapsed*12.178))
-    let speak = if talk { (0.27+0.251*vowel)*saturate((4.58-elapsed)*3.0) } else { 0.0f32 }
+    let speak = if talk { (0.27+0.251*vowel)*saturate((4.58-elapsed)*3.0) } else { 0.62*b.act.mouth }
     let wary = SHOP_TRAIT[b.id.to_u64()]==T_SUSPECT
     let head = if wary { std.f32.sin(t*2.102)*0.291 } else { 0.067*oscillation }
-    let gesture = if b.role==0 && elapsed<2.23 { std.f32.sin(saturate((elapsed-0.53)/1.70)*PI) } else { 0.0f32 }
+    let gesture = 0.0f32
+    b.act.nod=std.f32.max(0.0,b.act.nod-0.011)
+    let agree=std.f32.sin(b.act.nod/0.3*PI)*0.13
     let hand = if b.role>=3 && b.role<DRIVER { saturate(1.0-walk*1.753)*0.758 } else { b.present }
     let heel = gait.abs()*walk
     b.blink = saturate((std.f32.sin(q*1.861)-0.988)*97.0)
@@ -104,7 +107,7 @@ pub fn Person.animate(mut b: Person, mut w: bxr.World, t: f32, elapsed: f32, ang
     b.pose(0,yaw(walk*gait*0.091).mul(roll(0.018*oscillation)),0.023*heel)
     b.pose(1,pitch(0.032+0.065*anger+0.009*fast+hand*0.084).mul(yaw(gait*walk*(-0.2))).mul(roll(0.02*fast)),0.003*oscillation)
     b.pose(2,pitch(0.022-b.lean*0.413).mul(yaw(b.look*0.328)))
-    b.pose(3,yaw(head+b.look*0.66).mul(pitch(0.033*fast+0.025*speak-b.lean*0.58+0.119*gesture)).mul(roll(0.042*oscillation+0.037*anger)))
+    b.pose(3,yaw(head+b.look*0.66).mul(pitch(0.033*fast+0.025*speak-b.lean*0.58+0.119*gesture+agree)).mul(roll(0.042*oscillation+0.037*anger)))
     for i in 0..2u64 {
         let sign = 1.0-i.to_f32()*2.0
         let swing = sign*gait*walk

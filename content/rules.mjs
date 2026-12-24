@@ -9,16 +9,16 @@ export const fields=`
   SHOPPER SERIAL PATIENCE MAX_WAIT GREETING FAREWELL LINES METHOD TENDER
   TOTAL TAX SUBTOTAL CHANGE GIVEN ACCEPTED PAID DISCOUNT RATE PROBLEM RESPONSE
   AGE CARD_EXPIRED VIEW_ID VERIFIED RESTRICTED PUMP GALLONS FUEL LOTTO
-  PENNIES RECEIPT SPEND DATE_LINE ANGER PROMPT PRICE_LOCK
+  PENNIES RECEIPT SPEND DATE_LINE ANGER NEW_PHOTO PRICE_LOCK
   INCIDENT INCIDENT_TIME KNOCKS TRASH SPILL STORM WEATHER BLACKOUT OUTAGE
   BREAKDOWN SHORTAGE RIVAL FLAGGED CAMERA GHOST_TIME AI_TICKS ASSIST_SALES
   SELECTED STOCK_TASK STOCK_STAGE BOX_ID BOX_QTY DEPARTMENT
   MACHINE PROCESS PROCESS_TIME PROGRESS READY_TIME NEXT_A NEXT_B
   LAST_SKU LAST_QTY LAST_PRICE LAST_BONUS LAST_SALE LAST_TIP LAST_CHANGE
-  PERFECT STARS FAILURES INCOME_SHIFT AID TIME_OF_DAY PENDING NEW_RECORD
+  PERFECT STARS FAILURES INCOME_SHIFT AID TIME_OF_DAY TONIGHT NEW_RECORD
   LANE LANE_PRICE LANE_STAGE LANE_SALES DRIVE DRIVE_PRICE WINDOW_STAGE WINDOW_TIME WINDOW_SALES
-  ZONE UI PAUSE LEFT REACH TURN HEIGHT MOVE SEATED VOLUME QUIET ROTATE
-  SIGNAL CONTROL ARMS HIT_Y HAND HOVER COACH LESSON BASKET
+  ZONE UI PAUSE LEFT REACH TURN HEIGHT MOVE SEATED VOLUME QUIET STATION
+  SIGNAL CONTROL ARMS PHOTOS MEDALS BRISK COACH LESSON BASKET
   SOUND NOTE REV DIRTY LOOKUP CODE SAMPLE RACK
 `.trim().split(/\s+/)
 export const orderFields=['SKU','AMOUNT','SCANNED','BAGGED','COOKED','CENTS','DRAWER']
@@ -41,6 +41,9 @@ export const actions=`
 `.trim().split(/\s+/)
 export const cues=`none beep bag drawer tap coin print door cup mop crate fry buzz glass thud
   pennies oven slush spook power traffic trash till splash`.split(/\s+/)
+// Sounds the browser makes from arithmetic at start-up instead of a file.
+export const tones='chime chord bell plink stamp shutter voice grumble whoosh dial'.split(' ')
+export const goals=['line','brisk','streak','tips','scans','stock','tidy']
 export const notes={
   none:'',sample:'Staff sample collected',open:'Open for business',close:'Shift complete',newshift:'Ready to open',
   scan:'Item scanned',bag:'In the bag',twice:'Already scanned',needscan:'Scan it first',bagged:'Already bagged',
@@ -87,7 +90,7 @@ export const hits = [
   'coffee','fountain','slush','roller','oven','cooler','freezer','camera','mop','basket','kiosk',
   'fuel','trash','box','sign','cash','ticket','receipt','valve','breaker','router','spill','menu',
   'exit','shelf','restock','pump','window','knock','cameraPoster','person','settings','safe','change',
-  'handScanner','terminal','recycle','drip','keyboard','cardSlot','bagRack','door','cart','lights','animal','yes','no','pin','lift'
+  'handScanner','terminal','recycle','drip','keyboard','cardSlot','bagRack','door','cart','lights','animal','yes','no','pin','lift','radio'
 ]
 export const zones=['Register','Aisles','Coolers','Stockroom','Kitchen','Forecourt','Security','Kiosk','Cleaning','Freezer','Drive-through']
 

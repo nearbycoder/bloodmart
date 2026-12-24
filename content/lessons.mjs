@@ -17,7 +17,7 @@ export const prompts={
   cash:{title:'Take the cash',hands:'Pinch the money on the tray and bring it down to the drawer.',pads:'Grab the money on the tray and bring it down to the drawer.'},
   count:{title:'{left} to give back',hands:'Pinch a {coin} in the drawer and drop it on the counter.',pads:'Grab a {coin} in the drawer and drop it on the counter.'},
   give:{title:'That’s exact',hands:'Push the drawer shut to hand it over. The green button works too.',pads:'Push the drawer shut to hand it over. The green button works too.'},
-  coins:{title:'A pile of pennies',hands:'Pinch the pile again and again to count it.',pads:'Grab the pile again and again to count it.'},
+  coins:{title:'A pile of pennies',hands:'Pinch up a fistful and pour it into the drawer. Three trips empties the tray.',pads:'Grab a fistful and pour it into the drawer. Three trips empties the tray.'},
   receipt:{title:'Tear off the receipt',hands:'Pinch the paper at the printer. Hold it out to the customer and let go.',pads:'Grab the paper at the printer. Hold it out to the customer and let go.'},
   showId:{title:'Ask for ID',hands:'{item} is 21 and over. Pinch the ID on the tray and hold it up to read.',pads:'{item} is 21 and over. Grab the ID on the tray and hold it up to read.'},
   judge:{title:'Old enough?',hands:'21 or older and still current? Press green. Anything else, press red.',pads:'21 or older and still current? Press green. Anything else, press red.'},

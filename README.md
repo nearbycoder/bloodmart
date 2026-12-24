@@ -23,6 +23,13 @@ The first time you put a headset on, a short training shift starts. It teaches e
 
 Settings has arm length, grab range, seated or standing, left-handed till, walking comfort and an assisted mode with one-press shortcuts.
 
+## A night at work
+
+Every shift after the first has a twist, such as a full moon, a coach party or coupon day, and three goals on the clipboard beside the till. Quick, careful service fills the tip jar. A perfect order wins over a regular, who leaves a photo for the board behind you. There are 24 to collect. The counter radio has three stations.
+
 ## Testing
+
+`node tests/browser.mjs shift` works a whole shift in the emulated headset, once with controllers and once with bare hands.
+
 
 `npm run verify` compiles, builds and runs everything. `node tests/browser.mjs learn` plays the training shift in an emulated headset with controllers, bare hands and a left-handed till, following only the coach's hints.

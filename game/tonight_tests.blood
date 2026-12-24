@@ -1,0 +1,69 @@
+/// Nights that differ, goals that can be met, tips that notice good service.
+namespace bloodmart
+
+test "no two nights in a row share an excuse" {
+    let s=Sim.new(M_CAREER,41,0,20261224)
+    assert s.tonight(0)
+    let seen=0i32
+    let last=0i32
+    for day in 2..40i32 {
+        s.v[S_DAY]=day
+        s.set_scene()
+        let now=s.v[S_TONIGHT]
+        assert now>0 && now<NIGHTS.to_i32()
+        assert now!=last
+        last=now
+        seen|=bit(now.to_u64())
+    }
+    // Every twist turns up within a few weeks.
+    for i in 1..NIGHTS { assert (seen&bit(i))!=0 }
+}
+
+test "patience and care fill the jar" {
+    let s=Sim.new(M_CAREER,41,0,20261224)
+    s.v[S_MAX_WAIT]=100
+    s.v[S_PATIENCE]=100
+    s.v[S_PERFECT]=1
+    let quick=s.tip(1000)
+    assert s.v[S_BRISK]==1
+    s.v[S_PATIENCE]=10
+    let slow=s.tip(1000)
+    assert s.v[S_BRISK]==1
+    assert quick>slow && slow>0
+    s.v[S_TONIGHT]=NT_PAYDAY
+    assert s.tip(1000)==slow*2
+    s.v[S_PERFECT]=0
+    assert s.tip(1000)==0
+}
+
+test "a regular is photographed once" {
+    let s=Sim.new(M_CAREER,41,0,20261224)
+    s.v[S_SHOPPER]=7
+    s.v[S_TOTAL]=500
+    s.v[S_PERFECT]=0
+    s.befriend()
+    assert s.v[S_PHOTOS]==0
+    s.v[S_PERFECT]=1
+    s.befriend()
+    assert s.v[S_PHOTOS]==bit(7) && s.v[S_NEW_PHOTO]==8
+    s.befriend()
+    assert s.v[S_PHOTOS]==bit(7) && s.v[S_NEW_PHOTO]==0
+}
+
+test "the clipboard pays for what was done" {
+    let s=Sim.new(M_CAREER,41,0,20261224)
+    let (none,_)=s.reward()
+    assert none==0
+    for i in 0..MISSIONS {
+        let (_,target,value)=s.mission(i)
+        assert target>0 && value<target
+    }
+    s.v[S_SERVED]=s.v[S_GOAL]
+    s.v[S_ARRIVALS]=s.v[S_GOAL]
+    s.v[S_BEST_STREAK]=s.v[S_GOAL]
+    s.v[S_TIDIED]=2
+    assert s.missions_done()==7
+    let (cash,xp)=s.reward()
+    assert cash==1500 && xp==26
+    assert s.v[S_MEDALS]==3
+}

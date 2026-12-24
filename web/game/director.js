@@ -10,6 +10,7 @@ import {decode} from './saves.js'
 import {Ledger} from './ledger.js'
 import {HUD} from './hud.js'
 import {verdict,lights} from './coach.js'
+import {duties} from './keepsakes.js'
 
 const suspended=new Set(['settings','audio','modes','pause','help','help2','save','options','confirm','import'])
 const done=new Set([A.open,A.start,A.next,A.recover,A.basket,A.home,A.teleport,A.tap,A.give,A.scan,A.bag,A.pump,A.print,A.lotto,A.check,A.reject,A.respond,A.stop])
@@ -128,6 +129,7 @@ export class Director {
     this.dept=-1
     this.signal=v[S.SIGNAL]
     this.phase=v[S.PHASE]
+    this.marks=undefined
     this.r.audio.signal=this.signal
     this.r.center()
     this.show('')
@@ -285,6 +287,12 @@ export class Director {
         const id=v[S.LAST_SKU]
         if(!this.page&&!r.vr)this.hud.stamp(brand(s,id),note)
       }else if(!quiet.has(note)&&noteNames[note])this.notice(noteNames[note],v[S.SOUND]===C.buzz)
+    }
+    if(this.tallied!==s.rev){
+      this.tallied=s.rev
+      const list=duties(s),mask=list.reduce((n,g,i)=>n|(g.done?1<<i:0),0),fresh=mask&~(this.marks??mask)
+      if(fresh&&v[S.PHASE]!==PH.closed)this.notice('Goal: '+list.find((_,i)=>fresh&(1<<i)).text)
+      this.marks=mask
     }
     if(v[S.PHASE]!==this.phase){
       this.phase=v[S.PHASE]

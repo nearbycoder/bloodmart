@@ -269,6 +269,26 @@ pub fn mart_quote(h:u64, product:i32, mut out:[i32]) {
     close(move lease,move s)
 }
 
+/// Three goals as kind, target and progress. Zero when a mode has none.
+@export("mart_goals")
+pub fn mart_goals(h:u64, mut out:[i32]) -> i32 {
+    let (lease,s) = open(h)
+    let n=0i32
+    if out.len>=9 {
+        for i in 0..MISSIONS {
+            let (kind,target,value)=s.game.s.mission(i)
+            if target<=0 { continue }
+            let j=n.to_u64()*3
+            out[j]=kind
+            out[j+1]=target
+            out[j+2]=value
+            n+=1
+        }
+    }
+    close(move lease,move s)
+    n
+}
+
 /// Merchandising pages can query the exact in-hand mesh and dimensions in
 /// metres and then use the regular Blood XR mesh ABI for vertex data.
 @export("mart_package")

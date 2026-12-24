@@ -28,6 +28,10 @@ pub struct Game {
     stand_panel: bool = false
     narrow: f32 = 0.0
     at_station:i32=0
+    treasure:Treasure
+    desk:Keepsakes
+    heard:i32= -1
+    paid_out:bool=false
 }
 
 pub fn Game.new(mut w: bxr.World, k: Kit, move s: Sim) -> Game {
@@ -54,7 +58,10 @@ pub fn Game.new(mut w: bxr.World, k: Kit, move s: Sim) -> Game {
     let bandit=Bandit.new(mut w,k)
     let controls = Controls.new(mut w,k,p.side)
     let coach = Coach.new(mut w,k,p)
-    Game { s:move s,k,bandit,p:move p,people:move people,leaving:move leaving,belt:move belt,controls:move controls,coach:move coach,panel,bubble,focus }
+    let treasure=Treasure.new(mut w,k,p.side)
+    let desk=Keepsakes.new(mut w,k,mut p)
+    let heard=s.v[S_SIGNAL]
+    Game { s:move s,k,bandit,p:move p,people:move people,leaving:move leaving,belt:move belt,controls:move controls,coach:move coach,treasure:move treasure,desk:move desk,heard,panel,bubble,focus }
 }
 
 pub fn setup(mut w: bxr.World) -> Game {
@@ -104,6 +111,17 @@ pub fn Game.update_line(mut g: Game, mut w: bxr.World, viewer:math.Vec3, dt:f32)
     let busy = g.s.v[S_MODE]==M_RUSH || g.s.v[S_INCIDENT]==EV_RUSH
     let maxwait = g.s.v[S_MAX_WAIT]
     let anger = if maxwait > 0 { saturate(1.0-g.s.v[S_PATIENCE].to_f32()/maxwait.to_f32()) } else { 0.0f32 }
+    let news=g.heard!=g.s.v[S_SIGNAL]
+    let sold=g.s.v[S_PAID]==1 && !g.paid_out
+    g.heard=g.s.v[S_SIGNAL]
+    g.paid_out=g.s.v[S_PAID]==1
+    if news && g.s.v[S_NOTE]==N_SCAN { g.treasure.pop(mut w,g.s.v[S_LAST_SKU]) }
+    if sold && g.s.v[S_PERFECT]==1 && g.s.v[S_TOTAL]>0 { w.sound(C_CHORD.to_u32(),v(0.4*g.p.side,1.0,-0.4),0.42,rung_rate(std.num.min(4,g.s.v[S_STREAK]))) }
+    if sold && g.s.v[S_LAST_TIP]>0 {
+        // From their hand to the jar, a coin for every fifteen cents or so.
+        g.treasure.toss(v(-0.17*g.p.side,1.2,-1.2),jar_at(g.p.side).add(v(0.0,0.1*JAR_SIZE,0.0)),bound(g.s.v[S_LAST_TIP]/18,2,9).to_u64(),20.0,true,0.35)
+    }
+    if sold && g.s.v[S_NEW_PHOTO]>0 { g.desk.snap(mut w,g.s.v[S_NEW_PHOTO]-1,v(-0.1*g.p.side,1.45,-1.2)) }
     let uniform = UNIFORM_COLOR[g.s.v[g.s.here()+L_UNIFORM].to_u64()]
     for b in mut g.people {
         let i = b.role
@@ -122,6 +140,9 @@ pub fn Game.update_line(mut g: Game, mut w: bxr.World, viewer:math.Vec3, dt:f32)
             pos = v(-g.p.side*(0.046+0.916*left),0.0,-1.40-0.666*left)
             amt = saturate(left*3.15)*fade01(elapsed/0.213)
             turn = g.p.side*(0.39*left+0.579*std.f32.sin(left*PI))
+            // Weight moves from foot to foot even when nobody is speaking.
+            pos.x += 0.021*std.f32.sin(t*0.61+n.to_f32())*(1.0-left)
+            turn += 0.055*std.f32.sin(t*0.43+1.7*n.to_f32())*(1.0-left)
         } else if i>0 && i<3 && serving && (remaining>=i || busy) && (i!=2 || busy || g.s.v[S_SITE]!=0) {
             id = if i==1 { g.s.v[S_NEXT_A] } else { g.s.v[S_NEXT_B] }
             let delay = 1.0-fade01(elapsed/1.355)
@@ -150,18 +171,27 @@ pub fn Game.update_line(mut g: Game, mut w: bxr.World, viewer:math.Vec3, dt:f32)
         let target = viewer.sub(pos)
         b.distance = target.sub(v(0.0,b.bind(3).y,0.0)).length()
         if i == 0 {
+            if dt>0.0 { b.direct(g.s,elapsed,anger,news,sold) }
+            b.act.heed=std.f32.max(0.0,b.act.heed-dt)
+            // They follow their groceries across the glass, then look back up.
+            if b.act.heed>0.25 { target=v(0.0,1.03,READER_Z).sub(pos) }
             let gaze = std.f32.atan2(target.x,target.z)
-            let y = b.bind(3).y
+            let y = if b.act.heed>0.25 {b.bind(3).y+0.32} else {b.bind(3).y}
             b.look=approach(b.look,std.f32.clamp(gaze-turn,-0.84,0.84),6.7,dt)
-            b.lean=approach(b.lean,std.f32.clamp((viewer.y-y)/std.f32.max(0.45,b.distance),-0.274,0.315),7.3,dt)
+            b.lean=approach(b.lean,std.f32.clamp((target.y-y)/std.f32.max(0.45,b.distance),-0.274,0.315),7.3,dt)
             b.mood=approach(b.mood,if g.s.v[S_PAID]==1 { 0.96 } else { g.s.v[S_RESPONSE].to_f32() },3.22,dt)
             b.present=approach(b.present,if g.s.v[S_ACCEPTED]==0 && g.s.next_line(O_BAGGED)<0 { 1.0 } else { 0.0 },6.21,dt)
         }
-        b.animate(mut w,t,if i==0 { elapsed } else { 4.0 },if i==0 { anger } else { 0.0 },amt,i==0 && elapsed<4.51)
+        b.animate(mut w,t,if i==0 { elapsed } else { 4.0 },if i==0 { anger } else { 0.0 },amt,false)
         if i==0 {
             b.stride(7.36*fade01(elapsed/1.136),amt)
         } else if i<3 {
             b.stride(6.493*fade01(elapsed/1.355),amt)
+        }
+        if i<3 {
+            if amt<0.1 && dt>0.0 && g.s.v[S_PAID]==0 { b.fidget(if i==0 {anger} else {anger*0.7},i==0,dt) }
+            b.gesture_pose(mut w,pos,turn,dt)
+            b.speak(mut w,pos.add(v(0.0,b.bind(3).y+0.1,0.1)),g.s.v[S_QUIET]==1,dt)
         }
     }
     let show = serving && g.vr && g.s.v[S_UI]==0 && g.s.v[S_QUIET]==0
@@ -324,5 +354,7 @@ pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
         }
     }
     g.instruct(mut w,f.head,dt)
+    g.treasure.fly(mut w,g.p.side,g.s.v[S_TIPS],dt,f.head.pos)
+    g.desk.show(mut w,g.s,f.head,g.p.side,g.time,dt)
     g.bandit.show(mut w,g.p,g.s,g.time,dt,f.head.pos)
 }

@@ -9,6 +9,7 @@ import {products,departments,stations} from '../content/catalog.mjs'
 import {denominations,zones} from '../content/rules.mjs'
 import {money,timeText} from './ink.js'
 import {cameraNames} from './screens.js'
+import {duties,occasion} from './keepsakes.js'
 
 const item=(label,cmd=null,sub='',style='',icon='')=>({label,cmd,sub,style,icon})
 const link=(text,id,sub='',icon='')=>item(text,['ui',id],sub,'',icon)
@@ -56,13 +57,14 @@ export function page(d){
   const price=s.local(I.PRICE,id),promo=s.local(I.PROMO,id)
   const pump=s.local(L.PUMPS),fuel=s.local(L.PRICE_GAS)
   const old=()=>stale(s)
+  const aims=duties(s),aim=aims.length?aims.filter(g=>g.done).length+' of '+aims.length+' goals done':goal.description
   const goto=(opt,step)=>['set',opt,d[opt]+step]
   switch(d.page){
   case 'home':
     if(s.hands)return ui('Shift book',modes[mode].name+'   /   '+rank.name+'   /   '+funds,
       [mode===M.training&&phase!==PH.report?act('Back to training',['close']):launch.cmd[0]===A.open?close('Back to the counter'):launch],
       [item('What do I do?',['nudge'],'The coach will point','','help'),mode===M.training?item('Skip training',['graduate'],'','','right'):item('Training',['train'],'Learn it by hand','','star')],
-      [link('Office','manager',isOwner?'Owner':'Prices, staff & upgrades','chart'),link('Shift goal','challenge',goal.description,'star')],
+      [link('Office','manager',isOwner?'Owner':'Prices, staff & upgrades','chart'),link('Tonight','challenge',aim,'star')],
       [link('How to play','help'),link('Game modes','modes')],
       [link('Take a break','pause'),link('Settings','settings')])
     return ui('Shift book',modes[mode].name+'   /   '+rank.name+'   /   '+funds,
@@ -70,7 +72,7 @@ export function page(d){
       [link('Register','sale',person?.name||'No customer','register'),link('Stockroom','stock',plural(old(),'expired unit'),'box')],
       [link('Office','manager',isOwner?'Owner':'Manage store','chart'),link('Kitchen','kitchen','Drinks & food','cup')],
       [link('Fuel pumps','fuel',plural(pump,'pump'),'pump'),link('Security','camera','Camera '+(v[S.CAMERA]),'camera')],
-      [link('Chores','chores',v[S.TRASH]+' / 6 trash','broom'),event?link(event.name,'incident','Incident','bolt'):link('Shift goal','challenge',goal.description,'star')],
+      [link('Chores','chores',v[S.TRASH]+' / 6 trash','broom'),event?link(event.name,'incident','Incident','bolt'):link('Tonight','challenge',aim,'star')],
       [link('How to play','help'),link('Modes','modes'),link('Pause','pause'),link('Settings','settings')])
   case 'sale': {
     const alert=request(s),order=cart(s)
@@ -255,14 +257,14 @@ function office(d,ctx) {
       [link('Suppliers','contract','Set terms','box'),link('Pricing','stock','Price & promote','tag')],
       [link('Interior','style','Signs & uniforms','paint'),link('Floor plan','layout','Arrange aisles','map')],
       [link('Self-checkout','kiosk'),link('Drive-through','drive'),link('Fuel','fuel'),link('Private label','labels')],
-      [sandbox?link('Trigger incident','events'):link('Shift goal','challenge'),launch])
+      [sandbox?link('Trigger incident','events'):link('Tonight','challenge'),launch])
   case 'career':
     return ui('Career ledger',rank.name+'   /   '+v[S.XP]+' XP',
       [metric('Balance',funds),metric('Reputation',v[S.REPUTATION]+'%'),metric('Shops',v[S.SITES]+' / 12')],
       [metric('Sales',money(v[S.SALES])),metric('Tips',money(v[S.TIPS])),metric('Streak',v[S.STREAK])],
       [tip(next?'Next up • '+next.name:'Convenience Store Mogul',next?(v[S.RANK]===4?'Buy the Maple & Third deed for $250 between shifts.':next.xp+' XP'+(v[S.RANK]===5?' and two stores':v[S.RANK]===6?' and four stores':'')):'You have outlasted every supervisor.')],
       [tip(isOwner?'Owner earnings • net store income':'Wage • '+money(rank.wage)+' per hour','Close a shift to bank earnings, tips and bonuses.')],
-      [link('Locations','locations'),link('Shift goal','challenge'),here?link('Report','report'):close()])
+      [link('Locations','locations'),link('Tonight','challenge'),here?link('Report','report'):close()])
   case 'locations': {
     const location=locations[d.place]
     const base=HEAD+d.place*SPAN
@@ -318,24 +320,32 @@ function office(d,ctx) {
       [tip(description(s,id),'Reduce unit costs by 12% and get a demand boost. One featured product per location.')],
       ...pairs(labels.map((name,i)=>choose(name,[A.label,id,i],s.local(L.LABEL)===id+1&&s.local(L.LABEL_NAME)===i))),
       [link('Pick a product','stock'),link('View item','stockItem')])
-  case 'challenge':
+  case 'challenge': {
+    const marks=duties(s),night=occasion(s)
+    if(marks.length)return ui(night.name,night.detail,
+      ...marks.map(g=>[tip((g.done?'✓  ':'')+g.text,g.count)]),
+      [link('Chores','chores'),link('Stock','stock'),launch])
     return ui('Shift goal',modes[mode].name,
       [tip(goal.name,goal.description)],
       [metric('Progress',goal.stat===4?money(goal.value):goal.value),metric('Target',goal.stat===4?money(goal.target):goal.target),metric('Bonus','$2.50')],
       [tip(goal.done?'Goal reached!':'In progress',goal.done?'Finish your shift to claim the bonus.':'This is an optional goal. Serve the line to finish work.')],
       [link('Chores','chores'),link('Stock','stock'),launch])
+  }
   case 'report': {
     if(mode===M.stock)return ui('Shift '+shiftNumber(v)+' report','★'.repeat(v[S.STARS])+'   /   '+shop.name+'   /   Stockroom',
       [metric('Items stocked',v[S.STOCKED],'good'),metric('Case orders',v[S.ORDERS]),metric('Tidy-ups',v[S.TIDIED])],
       [tip('Fully stocked', 'Last item   /   '+description(s,v[S.LAST_SKU]))],
       [metric('Wages',money(v[S.WAGES])),metric('Goal bonus',money(v[S.BONUS])),metric('Bank',funds)],
       [link('Stockroom','stock'),link('Modes','modes')],[act('Next shift',[A.start])])
-    const promotion=v[S.RANK]>v[S.LAST_RANK]
+    const promotion=v[S.RANK]>v[S.LAST_RANK],marks=duties(s)
+    let friends=0
+    for(let i=0;i<people.length;i++)friends+=v[S.PHOTOS]>>i&1
     return ui('Shift '+shiftNumber(v)+' report','★'.repeat(v[S.STARS])+'   /   '+shop.name+'   /   '+v[S.SERVED]+' served',
-      [metric('Gross sales',money(v[S.SALES])),metric('Cost of sales',money(v[S.COSTS])),metric('Rent & staff',money(v[S.OVERHEAD]))],
-      [metric('Losses',money(v[S.REFUNDS]+v[S.LOST])),metric('Profit',money(v[S.PROFIT])),metric('Other stores',money(v[S.PASSIVE]))],
+      isOwner?[metric('Sales',money(v[S.SALES])),metric('Profit',money(v[S.PROFIT])),metric('Other stores',money(v[S.PASSIVE]))]:
+        [metric('Served',v[S.SERVED]+' / '+v[S.ARRIVALS]),metric('Best streak',v[S.BEST_STREAK]),metric('With time to spare',v[S.BRISK])],
+      ...marks.length?[marks.map(g=>metric(g.brief,g.done?'✓ '+g.count.split(' ')[0]:g.count,g.done?'good':''))]:[],
       [metric('Wages',money(v[S.WAGES])),metric('Bonus',money(v[S.BONUS])),metric('Tips',money(v[S.TIPS]))],
-      [tip(promotion?'Promoted to '+rank.name:rank.name+'   /   '+v[S.XP]+' XP',funds+' in the bank   •   '+(v[S.TROPHY]?'Goal reached!':'Best streak '+v[S.BEST_STREAK]))],
+      [tip(promotion?'Promoted to '+rank.name:rank.name+'   /   '+v[S.XP]+' XP',funds+' in the bank   •   '+'Regulars won over '+friends+' of '+people.length)],
       [link('Office','manager'),link('Locations','locations'),link('Modes','modes')],
       [act('Next shift',[A.start])])
   }

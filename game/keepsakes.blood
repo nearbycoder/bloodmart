@@ -1,0 +1,132 @@
+/// The clerk's own things: a clipboard with tonight's goals, a counter radio
+/// and a corkboard of regulars. They are where the score lives, so nobody has
+/// to open a menu to know how the night is going.
+namespace bloodmart
+
+pub struct Keepsakes {
+    sheet:bxr.Entity
+    pulse:f32=0.0
+    done:i32=0
+    ready:bool=false
+    dial:bxr.Entity
+    set:bxr.Entity
+    /// One frame per regular, blank until they have been won over.
+    frames:Vec<bxr.Entity>=[]
+    known:i32= -1
+    hero:bxr.Entity
+    guest:i32= -1
+    age:f32=0.0
+    from:math.Vec3=math.Vec3.ZERO
+    pinned:bool=true
+}
+
+pub fn radio_at(side:f32) -> math.Vec3 { v(1.44*side,1.03,-0.345) }
+priv fn photo_spot(id:u64) -> math.Vec3 { v(1.36-0.232*(id%6).to_f32(),1.985-0.256*(id/6).to_f32(),2.178) }
+priv fn crooked(id:u64) -> f32 { 0.07*std.f32.sin(id.to_f32()*2.71+0.4) }
+
+pub fn Keepsakes.new(mut w:bxr.World,k:Kit,mut p:Plan) -> Keepsakes {
+    let d=p.side
+    let lie=pitch(-0.93)
+    let at=v(-0.585*d,0.99,-0.152)
+    let _=k.shade(mut w,v(at.x,0.943,at.z-0.01),0.36,0.2)
+    let _=k.round(mut w,at,v(0.292,0.17,0.009),0x7a4a26,lie)
+    let _=k.round(mut w,at.sub(lie.mul_vec3(v(0.0,0.055,0.024))),v(0.21,0.02,0.045),0x3a2417,lie)
+    let _=k.round(mut w,at.add(lie.mul_vec3(v(0.0,0.079,0.009))),v(0.092,0.021,0.013),0xb9b6bd,lie)
+    let _=piece(mut w,k.hoop,k.metal,at.add(lie.mul_vec3(v(0.0,0.088,0.008))),v(0.03,0.05,0.03),CHROME,lie.mul(pitch(HALF_PI)))
+    let sheet=piece(mut w,k.sheet,k.duties,at.add(lie.mul_vec3(v(0.0,-0.004,0.0062))),v(0.276,0.1495,1.0),WHITE,lie)
+    // A little red transistor set with a real handle.
+    let base=radio_at(d)
+    let turn=yaw(-0.93*d)
+    let _=k.shade(mut w,v(base.x,0.944,base.z),0.36,0.27)
+    let set=k.root(mut w,base,turn)
+    let first=w.slots()
+    let _=piece(mut w,k.cushion,k.plastic,math.Vec3.ZERO,v(0.272,0.158,0.085),0xb3202f)
+    let _=k.round(mut w,v(0.0,0.0,0.036),v(0.256,0.142,0.018),0xf0dfba)
+    let _=piece(mut w,k.sheet,k.trinket,v(-0.058,-0.004,0.0456),v(0.119,0.119,1.0),WHITE,math.Quat.IDENTITY,5.0)
+    let dial=piece(mut w,k.sheet,k.stations,v(0.064,0.032,0.0457),v(0.107,0.0535,1.0))
+    for x in [0.034f32,0.094f32] {
+        let _=piece(mut w,k.rod,k.metal,v(x,-0.034,0.049),v(0.034,0.016,0.034),0xd9d3cd,pitch(HALF_PI))
+        let _=k.box(mut w,v(x,-0.026,0.0575),v(0.003,0.011,0.002),RED)
+    }
+    let _=k.strut(mut w,v(-0.11,0.074,-0.01),v(-0.11,0.112,-0.01),0.008,CHROME)
+    let _=k.strut(mut w,v(0.11,0.074,-0.01),v(0.11,0.112,-0.01),0.008,CHROME)
+    let _=k.round(mut w,v(0.0,0.114,-0.01),v(0.236,0.017,0.019),0x3b2630)
+    let _=k.strut(mut w,v(0.118,0.07,-0.03),v(0.191,0.29,-0.055),0.005,CHROME)
+    let _=piece(mut w,k.bead,k.metal,v(0.191,0.29,-0.055),math.Vec3.splat(0.011),CHROME)
+    attach_range(mut w,set,first)
+    p.spot(HIT_RADIO,base,v(0.29,0.19,0.12),turn)
+    // The wall of regulars, behind the till and under its own lamp.
+    let back=yaw(PI)
+    let _=k.round(mut w,v(0.78,1.60,2.205),v(1.55,1.16,0.032),0x4d3021)
+    let _=k.box(mut w,v(0.78,1.60,2.19),v(1.48,1.09,0.012),0xb98555)
+    let _=piece(mut w,k.sheet,k.trinket,v(0.78,2.345,2.2),v(0.31,0.155,1.0),WHITE,back,6.0)
+    let _=k.round(mut w,v(0.78,2.232,2.13),v(1.1,0.034,0.09),0x2a2533)
+    let _=k.bulb(mut w,v(0.78,2.212,2.125),v(1.04,0.008,0.05),0xffe3ad)
+    let c=Keepsakes {sheet,dial,set,hero:piece(mut w,k.sheet,k.portraits,math.Vec3.ZERO,v(0.206,0.236,1.0))}
+    w.set_shown(c.hero,false)
+    for id in 0..PEOPLE {
+        c.frames.push(piece(mut w,k.sheet,k.portraits,photo_spot(id),v(0.206,0.236,1.0),WHITE,back.mul(roll(crooked(id))),24.0))
+    }
+    c
+}
+
+pub fn Keepsakes.show(mut c:Keepsakes,mut w:bxr.World,s:Sim,head:bxr.input.Pose,side:f32,t:f32,dt:f32) {
+    w.set_param(c.dial,s.v[S_STATION].to_f32())
+    // A set that is playing cannot keep perfectly still.
+    let base=radio_at(side)
+    let thump=if s.v[S_STATION]==STATIONS.to_i32()-1 {0.0f32} else {std.f32.max(0.0,std.f32.sin(t*8.4))}
+    w.set_pos(c.set,base.add(v(0.0,0.0016*thump*thump*thump,0.0)))
+    let mask=s.missions_done()
+    if !c.ready { c.done=mask; c.ready=true }
+    if (mask&~c.done)!=0 && s.v[S_PHASE]!=PH_CLOSED {
+        c.pulse=0.55
+        w.sound(C_STAMP.to_u32(),w.pos(c.sheet),0.8,1.0)
+        w.sound(C_CHORD.to_u32(),w.pos(c.sheet),0.55,1.0)
+        w.haptic(0u32,0.34,70.0)
+        w.haptic(1u32,0.34,70.0)
+    }
+    c.done=mask
+    c.pulse=std.f32.max(0.0,c.pulse-dt)
+    let hop=1.0+0.13*std.f32.sin(c.pulse/0.55*PI)
+    w.set_scale(c.sheet,v(0.276*hop,0.1495*hop,1.0))
+    let held=if c.pinned || c.guest<0 {0i32} else {bit(c.guest.to_u64())}
+    let known=s.v[S_PHOTOS]&~held
+    if known!=c.known {
+        c.known=known
+        for i in 0..PEOPLE { w.set_param(c.frames[i],if (known&bit(i))!=0 {i.to_f32()} else {24.0}) }
+    }
+    if c.pinned { return }
+    c.age+=dt
+    let a=c.age
+    // Out of the camera, up to be admired, then over the shoulder to the wall.
+    let q=yaw(bxr.input.heading(head))
+    let near=head.pos.add(q.mul_vec3(v(-0.27*side,-0.02,-0.6)))
+    let spot=photo_spot(c.guest.to_u64())
+    let up=fade01(a/0.55)
+    let away=fade01((a-1.9)/0.8)
+    let at=c.from.lerp(near,up)
+    at.y+=0.12*std.f32.sin(up*PI)
+    at=at.lerp(spot,away)
+    at.y+=0.3*std.f32.sin(away*PI)
+    let turn=facing(at,head.pos).mul(roll(0.05*std.f32.sin(a*2.1)+5.7*(1.0-up)))
+    w.set_shown(c.hero,true)
+    w.set_pos(c.hero,at)
+    w.set_rot(c.hero,turn.slerp(yaw(PI),away))
+    let size=0.3+0.5*up+0.2*away
+    w.set_scale(c.hero,v(0.206*size,0.236*size,1.0))
+    if a>=2.7 {
+        c.pinned=true
+        w.set_shown(c.hero,false)
+        w.sound(C_STAMP.to_u32(),spot,0.75,1.15)
+    }
+}
+
+/// Starts a new photograph on its way from the customer.
+pub fn Keepsakes.snap(mut c:Keepsakes,mut w:bxr.World,id:i32,from:math.Vec3) {
+    c.guest=id
+    c.age=0.0
+    c.pinned=false
+    c.from=from
+    w.set_param(c.hero,id.to_f32())
+    w.sound(C_SHUTTER.to_u32(),from,0.75,1.0)
+}

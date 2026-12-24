@@ -50,6 +50,8 @@ pub fn valid_save(v: [i32]) -> bool {
     }
     if !valid(v[S_RACK],PRODUCTS) {return false}
     if !valid(v[S_SAMPLE],PRODUCTS+1) {return false}
+    if !valid(v[S_TONIGHT],NIGHTS) || !valid(v[S_STATION],STATIONS) || !valid(v[S_NEW_PHOTO],PEOPLE+1) {return false}
+    if !valid(v[S_PHOTOS],bit(PEOPLE).to_u64()) || !valid(v[S_MEDALS],1000000) || !valid(v[S_BRISK],1000000) {return false}
     if v[S_SAMPLE]>0 {
         if v[S_MODE]!=M_SANDBOX && v[S_MODE]!=M_ASMR {return false}
         if v[S_MACHINE]<3 || P_STATION[(v[S_SAMPLE]-1).to_u64()]!=v[S_MACHINE] {return false}

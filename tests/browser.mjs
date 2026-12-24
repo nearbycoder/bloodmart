@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {environment,errors} from './support.mjs'
 import {headset} from './xr.mjs'
 import {tutorial} from './tutorial.mjs'
+import {shift,fuel} from './shift.mjs'
 import {A,S,PH,M,I,HEAD} from '../dist/game/ids.js'
 import {Cartridge} from './cartridge.mjs'
 import {encode,decode} from '../dist/game/saves.js'
@@ -165,6 +166,10 @@ try{
   // Three pages at once. They share nothing but the static server.
   const learners={pads:[false],hands:[true],left:[true,true]}
   await Promise.all(Object.entries(learners).map(([key,args])=>(run('learn')||pick.includes(key))&&tutorial(env,...args)))
+  if(run('shift')){
+    await Promise.all([fuel(env,false),fuel(env,true)])
+    await Promise.all([shift(env,false),shift(env,true,{mode:'night'})])
+  }
   if(run('xr')){
     await headset(env,false)
     await headset(env,true)

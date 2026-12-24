@@ -33,7 +33,6 @@ pub fn Plan.register(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
     for d in [-1.0f32,1.0f32] {
         let _ = piece(mut w,k.soft,k.metal,v(-0.523*hand,0.961,-0.524+0.286*d),v(0.679,0.025,0.019),CHROME)
     }
-    let _ = k.mark(mut w,45,v(-0.55*hand,0.942,-0.172),0.292,0.067,pitch(-HALF_PI))
     // Recessed reader. Cross bars and the window glow separately when scanned.
     let _ = piece(mut w,k.soft,k.metal,v(0.0,0.951,READER_Z),v(0.357,0.022,0.377),0xaaa8ad)
     let _ = k.round(mut w,v(0.0,0.966,READER_Z),v(0.314,0.017,0.311),0x221d2c)

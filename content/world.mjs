@@ -58,6 +58,18 @@ export const events = [
   ['trash','Overflow','Last shift packed the bin like a suitcase. Take out the garbage.','Empty trash','One bag down. A lifetime to go.']
 ].map(([key,name,description,action,result],id)=>({id,key,name,description,action,result,paranormal:['ghost','visitor'].includes(key)}))
 
+// One of these colours each night after the first. Order is saved.
+export const nights = [
+  ['quiet','Quiet night','Nothing on the calendar. Enjoy it.'],
+  ['payday','Payday','Everyone is buying extra, and tipping double.'],
+  ['moon','Full moon','The unusual regulars all had the same idea.'],
+  ['storm','Rainstorm','Wet shoes, slick floor. Nobody is in a hurry to leave.'],
+  ['bus','Bus breakdown','Two extra customers with a bus to catch. Big tippers.'],
+  ['cash','Card network down','Cash only tonight. Count carefully.'],
+  ['critters','Raccoon season','Deputy Crumbs has told his friends.'],
+  ['coupons','Coupon day','Check the dates. Half of these expired last week.']
+].map(([key,name,detail],id)=>({id,key,name,detail}))
+
 export const upgrades = [
   ['Express scanner',4200,'Wider read area and faster assisted swipes.'],
   ['Extra aisle',9600,'A wider store with another aisle and space for six extra units per facing.'],

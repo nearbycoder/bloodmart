@@ -9,7 +9,7 @@ import {keyLabel,keyAction} from './keycaps.js'
 import {posClick} from './screens.js'
 import {verdict} from './coach.js'
 
-const titles=['','Register','Shift book','ID checker','Bag groceries','Stockroom','Scanner','Cash drawer','Office','Print receipt','Card reader','Lucky Lung','Coffee','Fountain','Slush machine','Roller','Microwave','Refrigerator','Freezer','Cameras','Mop','Shopping basket','Self-checkout','Fuel register','Empty trash','Unpack case','Store sign','Payment','Ticket','Receipt','Shut valve','Breaker','Router','Mop spill','Shift book','Exit','Shelf','Stock','Pump','Drive-through','Knock','Security','Customer','Settings','Safe','Change tray','Hand scanner','Register','Recycling','Coffee','Keypad','Tap card','Bags','Door','Shopping cart','Lights','Offer Ruckus to Deputy Crumbs','Yes','No','Go here','Counter height']
+const titles=['','Register','Shift book','ID checker','Bag groceries','Stockroom','Scanner','Cash drawer','Office','Print receipt','Card reader','Lucky Lung','Coffee','Fountain','Slush machine','Roller','Microwave','Refrigerator','Freezer','Cameras','Mop','Shopping basket','Self-checkout','Fuel register','Empty trash','Unpack case','Store sign','Payment','Ticket','Receipt','Shut valve','Breaker','Router','Mop spill','Shift book','Exit','Shelf','Stock','Pump','Drive-through','Knock','Security','Customer','Settings','Safe','Change tray','Hand scanner','Register','Recycling','Coffee','Keypad','Tap card','Bags','Door','Shopping cart','Lights','Offer Ruckus to Deputy Crumbs','Yes','No','Go here','Counter height','Change station']
 const hardware=[HIT.spill,HIT.breaker,HIT.cooler,HIT.scanner,HIT.sign,HIT.stock,HIT.door,HIT.basket,HIT.pos,HIT.router,HIT.person,HIT.manage,HIT.mop,HIT.camera,HIT.freezer,HIT.valve,HIT.trash]
 export function hitLabel(s,key,option){
   const {v}=s
@@ -62,7 +62,7 @@ export function hitAction(s,key,option,u,y){
   if(!cmd||!s.hands)return cmd
   if(key===HIT.camera&&cmd[0]==='ui')return [A.feed,(s.v[S.CAMERA]+1)%4]
   if(cmd[0]==='ui')return books.has(cmd[1])?cmd:['nudge']
-  if([HIT.scanner,HIT.bag,HIT.card,HIT.print].includes(key)&&[A.scan,A.bag,A.tap,A.next].includes(cmd[0]))return ['nudge']
+  if([HIT.scanner,HIT.bag,HIT.card,HIT.print,HIT.keyboard].includes(key)&&[A.scan,A.bag,A.tap,A.next,A.cash,A.give].includes(cmd[0]))return ['nudge']
   if(cmd[0]===A.stock&&key!==104)return ['nudge']
   return cmd
 }
@@ -73,6 +73,7 @@ function press(s,key,option,u,y) {
   if(key===104)return current>=0?[A.stock,current,Math.min(2,products[current].station)===products[current].station?products[current].station:0]:['ui','stock']
   if(key===HIT.animal&&ev===EV.animal)return [A.fix,ev]
   if(key===HIT.menu)return ['toggle']
+  if(key===HIT.radio)return [A.settings,10,(v[S.STATION]+1)%4]
   if(key===HIT.terminal)return ['ui','sale']
   if(key===HIT.pos)return posClick(s,u,y)
   if(ev>=0&&key===hardware[ev]&&(key!==HIT.camera||v[S.CAMERA]===3)&&ev!==EV.inspection)return [A.fix,ev]
@@ -85,12 +86,15 @@ function press(s,key,option,u,y) {
     const line=cart(s).find(l=>l.scanned&&!l.bagged&&!l.flying)
     return line?[A.bag,line.row]:['ui','sale']
   }
+  // Every key on the till, the card pad and the fuel desk does what it says.
+  const cap=keyAction(s,key,option,task)
+  if(cap)return cap
   if(key===HIT.id)return task.kind==='id'?[A.id]:['ui','sale']
   if(key===HIT.sign)return phase===PH.closed?[A.open]:phase===PH.report?['ui','report']:[A.close]
   if(key===HIT.receipt)return [A.next]
   if(key===HIT.print)return phase===PH.receipt&&v[S.RECEIPT]!==0?[A.next]:[A.print]
   if(key===HIT.card||key===HIT.cardSlot)return [A.tap]
-  if(key===HIT.cash)return task.kind==='coins'?[A.pennies,50]:task.kind==='id'?[A.id]:[A.cash]
+  if(key===HIT.cash)return task.kind==='coins'?[A.pennies,option||50]:task.kind==='id'?[A.id]:[A.cash]
   if(key===HIT.drawer||key===HIT.change)return v[S.ACCEPTED]&&phase===PH.open?
     (task.kind==='give'?[A.give]:['ui','change']):task.kind==='cash'?[A.cash]:['ui','sale']
   if(key===HIT.lotto)return task.kind==='lotto'?[A.lotto]:['ui','lottery']

@@ -174,13 +174,13 @@ pub fn Sim.finish_sale(mut s: Sim) -> bool {
         }
     }
     s.v[S_COSTS] = safe_add(s.v[S_COSTS], cost)
-    let tip = 0i32
     if s.v[S_PERFECT] == 1 {
         s.v[S_STREAK] += 1
         s.v[S_BEST_STREAK] = std.num.max(s.v[S_BEST_STREAK], s.v[S_STREAK])
         s.rep(1)
-        if total > 0 { tip = 20 + std.num.min(10, s.v[S_STREAK]) * 10 }
     }
+    let tip = s.tip(total)
+    s.befriend()
     s.v[S_TIPS] = safe_add(s.v[S_TIPS], tip)
     s.v[S_LAST_TIP] = tip
     s.v[S_TRASH] = std.num.min(6, s.v[S_TRASH] + 1)
@@ -203,7 +203,8 @@ pub fn Sim.pay(mut s: Sim, action: i32, x: i32) -> bool {
     }
     if s.v[S_METHOD] == PAY_COINS {
         if action != A_PENNIES { return s.no(N_WRONG) }
-        let amount = if x == 1 { 1 } else { 50 }
+        // A fist holds more than fifty. The hand decides how much it scooped.
+        let amount = if x == 1 { 1 } else { bound(x, 50, 500) }
         s.v[S_PENNIES] = std.num.min(s.v[S_TOTAL], s.v[S_PENNIES] + amount)
         if s.v[S_PENNIES] == s.v[S_TOTAL] { return s.finish_sale() }
         return s.tell(N_COIN, C_PENNIES)

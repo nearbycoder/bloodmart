@@ -178,6 +178,8 @@ pub fn Sim.settle(mut s: Sim) -> bool {
     let profit = s.v[S_SALES] - s.v[S_COSTS] - s.v[S_OVERHEAD] - s.v[S_REFUNDS] - s.v[S_LOST]
     s.v[S_PROFIT] = profit
     let bonus = s.v[S_BEST_STREAK] * 60 + s.v[S_ALERTS] * 40 + if daily { 250 } else { 0 }
+    let (prize,merit) = if worked { s.reward() } else { (0i32,0i32) }
+    bonus += prize
     if s.owner() {
         // Each inactive branch closes a remote shift. Its manager buys the next
         // day's stock from sales. The player gets the transfer after wages and rent.
@@ -212,7 +214,7 @@ pub fn Sim.settle(mut s: Sim) -> bool {
         s.v[h + L_TILL] = std.num.max(15000, s.v[h + L_TILL])
     }
     if s.career() && worked {
-        let xp = n * 13 + std.num.min(10, s.v[S_STOCKED]) * 2 + s.v[S_ALERTS] * 4 + s.v[S_BEST_STREAK] * 2
+        let xp = n * 13 + std.num.min(10, s.v[S_STOCKED]) * 2 + s.v[S_ALERTS] * 4 + s.v[S_BEST_STREAK] * 2 + merit
         s.v[S_XP] = safe_add(s.v[S_XP], xp)
         s.promote()
     }

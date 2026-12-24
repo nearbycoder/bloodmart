@@ -1,0 +1,125 @@
+/// What makes this shift different from the last one. Each night after the
+/// first has a twist that changes who comes in and what they want, and three
+/// goals for the clipboard. Neither consumes a roll of the shared seed: both
+/// follow from the date and the day, so a saved shift reopens unchanged.
+namespace bloodmart
+
+pub const MISSIONS:u64=3
+/// Two and a half stations and an off switch.
+pub const STATIONS:u64=4
+
+pub fn Sim.tonight(s:Sim,which:i32) -> bool { s.v[S_TONIGHT]==which }
+
+pub fn Sim.themed(s:Sim) -> bool { s.career() && s.v[S_DAY]>1 || s.v[S_MODE]==M_NIGHT }
+
+priv fn twist(date:i32,day:i32) -> i32 {
+    let kinds=(NIGHTS-1).to_i32()
+    let pick=(bxr.geo.hash2(7741,date,day)%kinds.to_u32()).to_i32()
+    let past=(bxr.geo.hash2(7741,date,day-1)%kinds.to_u32()).to_i32()
+    // Never the same excuse two nights running.
+    1+if pick==past {(pick+1+day%3)%kinds} else {pick}
+}
+
+pub fn Sim.set_scene(mut s:Sim) {
+    s.v[S_BRISK]=0
+    if !s.themed() { return }
+    s.v[S_TONIGHT]=twist(s.v[S_DATE],s.v[S_DAY])
+    if s.tonight(NT_BUS) { s.v[S_GOAL]+=2 }
+    if s.tonight(NT_STORM) { s.v[S_WEATHER]=2 }
+}
+
+/// The twist's opinion on who is next, or nobody in particular.
+pub fn Sim.crowd(mut s:Sim,n:i32,previous:i32) -> i32 {
+    if s.tonight(NT_MOON) && n%2==0 {
+        let odd:[i32;4]=[11,23,7,6]
+        let who=odd[((n/2+s.v[S_DAY])%4).to_u64()]
+        if who!=previous { return who }
+    }
+    -1
+}
+
+/// Called once an ordinary order has been written up.
+pub fn Sim.bend(mut s:Sim) {
+    if s.tonight(NT_CASH) && s.v[S_METHOD]==PAY_CARD { s.v[S_METHOD]=PAY_CASH }
+    if s.tonight(NT_COUPONS) && s.v[S_PROBLEM]<0 && s.roll(3)>0 { s.v[S_PROBLEM]=if s.roll(3)==0 {T_EXPIRED} else {T_COUPON} }
+    if s.v[S_MAX_WAIT]>0 {
+        let share:i32=if s.tonight(NT_BUS) {84} else if s.tonight(NT_STORM) {118} else {100}
+        s.v[S_MAX_WAIT]=s.v[S_MAX_WAIT]*share/100
+        s.v[S_PATIENCE]=s.v[S_MAX_WAIT]
+    }
+}
+
+pub fn Sim.trouble_tonight(mut s:Sim) -> bool {
+    let n=s.v[S_ARRIVALS]
+    if s.tonight(NT_CRITTERS) && n%3==2 { return s.trigger(EV_ANIMAL) }
+    if s.tonight(NT_STORM) && n%3==2 { return s.trigger(EV_SPILL) }
+    if s.tonight(NT_BUS) && n==2 { return s.trigger(EV_TRASH) }
+    false
+}
+
+/// Good service is a perfect order. Quick service is one with patience to
+/// spare. Both show up in the jar.
+pub fn Sim.tip(mut s:Sim,total:i32) -> i32 {
+    let wait=s.v[S_MAX_WAIT]
+    let left=if wait>0 {bound(s.v[S_PATIENCE]*100/wait,0,100)} else {60}
+    if left>=50 { s.v[S_BRISK]+=1 }
+    if total<=0 || s.v[S_PERFECT]!=1 { return 0 }
+    let tip=20+std.num.min(10,s.v[S_STREAK])*10+left*7/10
+    if s.tonight(NT_PAYDAY) {tip*2} else if s.tonight(NT_BUS) {tip*3/2} else {tip}
+}
+
+pub fn Sim.has_missions(s:Sim) -> bool {
+    let m=s.v[S_MODE]
+    s.v[S_GOAL]>0 && m!=M_TRAINING && m!=M_STOCK
+}
+
+/// The kind of goal in one row of the clipboard, how much of it is asked for
+/// and how much is done.
+pub fn Sim.mission(s:Sim,row:u64) -> (i32,i32,i32) {
+    if !s.has_missions() { return (0,0,0) }
+    let day=s.v[S_DAY]
+    let first=day==1
+    let pick=bxr.geo.hash2(1931+row.to_u32()*77,s.v[S_DATE],day)
+    let goal=s.v[S_GOAL]
+    if row==0 {
+        if first || pick%2==0 { return (G_LINE,goal,if s.v[S_ANGER]!=0 || s.v[S_SERVED]<s.v[S_ARRIVALS]-1 {0} else {s.v[S_SERVED]}) }
+        return (G_BRISK,goal/2+1,s.v[S_BRISK])
+    }
+    if row==1 {
+        if first || pick%2==0 { return (G_STREAK,bound(goal/2+day/4,2,goal-1),s.v[S_BEST_STREAK]) }
+        return (G_TIPS,bound(goal*70+day*10,300,goal*130),s.v[S_TIPS])
+    }
+    let chores=s.v[S_MODE]!=M_CASHIER
+    if first && chores { return (G_TIDY,1,s.v[S_TIDIED]) }
+    if chores && pick%3==1 { return (G_STOCK,4,s.v[S_STOCKED]) }
+    if chores && pick%3==2 { return (G_TIDY,2,s.v[S_TIDIED]) }
+    (G_SCANS,goal*3/2,s.v[S_SCANS])
+}
+
+pub fn Sim.missions_done(s:Sim) -> i32 {
+    let mask=0i32
+    for i in 0..MISSIONS {
+        let (_,target,value)=s.mission(i)
+        if target>0 && value>=target { mask+=bit(i) }
+    }
+    mask
+}
+
+/// Cash and experience for the clipboard, paid with the wages.
+pub fn Sim.reward(mut s:Sim) -> (i32,i32) {
+    let mask=s.missions_done()
+    let n=0i32
+    for i in 0..MISSIONS { if (mask&bit(i))!=0 { n+=1 } }
+    s.v[S_MEDALS]=bound(s.v[S_MEDALS]+n,0,999999)
+    (n*300+if n==3 {600} else {0},n*6+if n==3 {8} else {0})
+}
+
+/// The first perfect order from each regular earns their photograph.
+pub fn Sim.befriend(mut s:Sim) {
+    s.v[S_NEW_PHOTO]=0
+    if s.v[S_PERFECT]!=1 || s.v[S_TOTAL]<=0 || s.training() || !valid(s.v[S_SHOPPER],PEOPLE) { return }
+    let mark=bit(s.v[S_SHOPPER].to_u64())
+    if (s.v[S_PHOTOS]&mark)!=0 { return }
+    s.v[S_PHOTOS]|=mark
+    s.v[S_NEW_PHOTO]=s.v[S_SHOPPER]+1
+}
