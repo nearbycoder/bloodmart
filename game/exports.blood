@@ -226,3 +226,19 @@ pub fn mart_quote(h:u64, product:i32, mut out:[i32]) {
     }
     close(move lease,move s)
 }
+
+/// Merchandising pages can query the exact in-hand mesh and dimensions in
+/// metres and then use the regular Blood XR mesh ABI for vertex data.
+@export("mart_package")
+pub fn mart_package(h:u64, product:i32, mut out:[f32]) -> i32 {
+    if !valid(product,PRODUCTS) || out.len<3 { return -1 }
+    let (lease,s) = open(h)
+    let id = product.to_u64()
+    let size = dimensions(id)
+    out[0]=size.x
+    out[1]=size.y
+    out[2]=size.z
+    let index=s.game.k.checkout_mesh(id).raw.to_i32()
+    close(move lease,move s)
+    index
+}

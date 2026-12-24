@@ -1,0 +1,267 @@
+import {surface,grid,polygon,panel,dot,type,random,milk,red,dark,yellow,aqua,display,slab,condensed,mono} from './ink.js'
+export function details(logo){
+  return grid(4,8,384,202,32,(c,i,w,h)=>{
+    const mid=w/2
+    const line=(words,y,size,color=milk,font=display,width=w-35)=>type(c,words,mid,y,size,color,font,width)
+    const fill=color=>{c.fillStyle=color;c.fillRect(0,0,w,h)}
+    if(i===0){
+      fill('#e4d5a7')
+      panel(c,13,11,358,181,14,milk,'#571b2a',6)
+      line('BELLWETHER',37,29,'#bd1e32',slab)
+      line('N T  •  1 0 4',102,78,'#182946')
+      line('THE LATE STATE',169,24,'#bd1e32',condensed)
+      for(const x of [32,352])for(const y of [29,175])dot(c,x,y,7,'#51403a')
+    }
+    if(i===1||i===2) {
+      fill('#efe9d4')
+      if(i===1){
+        for(let j=0;j<9;j++) {
+          const x=j*60-62
+          const y=137+(j%3)*19
+          polygon(c,[[x-55,h],[x+22,y],[x+62,h]],'#84c3dc')
+          polygon(c,[[x-7,y+22],[x+22,y],[x+43,y+29],[x+26,y+23],[x+19,y+34]],'#f1ffff')
+        }
+        polygon(c,[[0,182],[39,155],[117,178],[178,151],[243,179],[340,163],[384,181],[384,202],[0,202]],'#47769f')
+        c.save();c.translate(185,80);c.transform(1,0,-.19,1,0,0)
+        type(c,'ICE',3,4,140,'#82b4cc',slab,283)
+        type(c,'ICE',0,0,139,'#254e88',slab,283)
+        c.restore()
+        line('PURIFIED   •   10 LB BAGS',136,17,'#2e5791',condensed)
+      }else{
+        for(let x=19;x<375;x+=22)for(let row=0;row<2;row++){
+          panel(c,x,26+row*84,10,63,5,'#fff8d9')
+          panel(c,x,22+row*84,10,63,5,'#473a36')
+        }
+      }
+      const r=random(1741+i)
+      for(let j=0;j<620;j++){
+        const x=r()*w,y=r()>.78?r()*h:j%2?r()*12:h-r()*24
+        dot(c,x,y,r()*3.3,'#913e2344',r()*4)
+      }
+      grit(c,24,r,i*w,0,w,h)
+    }
+    if(i===3){
+      fill('#243044')
+      panel(c,5,5,374,192,11,'','#fff6d6',5)
+      line('OPEN',76,123,'#ffd061',display)
+      line('24 HOURS  •  7 DAYS',158,46,milk,condensed)
+    }
+    if(i===4){
+      fill('#b91f33')
+      line('AUTOMATIC DOOR',64,71,milk,condensed)
+      line('KEEP CLEAR',138,58,milk,slab)
+      for(const y of [11,184]){c.fillStyle=yellow;c.fillRect(9,y,366,7)}
+    }
+    if(i===5){
+      fill('#f5eac9')
+      line('NO SMOKING',61,89,'#b82539',display)
+      line('SHUT OFF ENGINE',125,46,dark,slab)
+      line('KEEP NOZZLE ATTENDED',170,29,dark,condensed)
+    }
+    if(i===6){
+      fill('#16352e')
+      line('24 HR',78,124,milk,display)
+      line('FUEL SERVICE',165,43,yellow,slab)
+    }
+    if(i===7){
+      fill('#c92335')
+      c.drawImage(logo,12,8,143,169)
+      type(c,'RED',246,67,107,'#fff0bd',slab,189)
+      type(c,'LINE',246,141,87,'#fff0bd',slab,194)
+      c.fillStyle='#fac346';c.fillRect(0,179,w,10)
+    }
+    if(i===8){
+      fill('#241f28')
+      line('UNLEADED',47,62,milk,condensed)
+      panel(c,23,88,338,94,8,'#f5be38','#ffe8a7',4)
+      type(c,'87',108,132,76,'#171927',slab,116)
+      type(c,'REGULAR',261,119,31,'#212433',slab,137)
+      type(c,'OCTANE RATING',261,153,23,'#212433',condensed,142)
+    }
+    if(i===9){
+      fill('#e9d7b2')
+      panel(c,7,7,370,188,8,'',dark,5)
+      line('SNAPSHOT',52,60,dark,slab)
+      line('FASTER THAN COFFEE',116,45,'#aa1631',condensed)
+      line('NEWS • SPORTS • LOCAL CRYPTIDS',166,20,dark,mono)
+    }
+    if(i===10){
+      fill('#ecdbc3')
+      c.fillStyle='#b6192c';c.fillRect(0,0,384,77)
+      line('NIGHT BEAT',37,67,milk,condensed)
+      type(c,'MAYOR',101,111,49,dark,display,164)
+      type(c,'STILL MISSING',101,162,40,dark,display,164)
+      c.fillStyle='#473e43';c.fillRect(198,94,166,90)
+      c.drawImage(logo,241,91,81,90)
+      for(const y of [22,36,50])for(const x of [10,340]){c.fillStyle=milk;c.fillRect(x,y,34,5)}
+    }
+    if(i===11){
+      fill('#343641')
+      for(let j=0;j<7;j++){
+        const y=14+j*26
+        panel(c,13,y,358,12,4,'#13141b')
+        panel(c,12,y+9,359,6,3,'#716963')
+      }
+    }
+  }).canvas
+}
+
+// Low-frequency sign and window colors for the pavement's reflection.
+// The road shader projects this once per fragment and perturbs the footprint.
+export function reflectedFacade(logo,site,tint){
+  const canvas=document.createElement('canvas')
+  canvas.width=1024;canvas.height=384
+  const c=canvas.getContext('2d'),r=random(site+186)
+  const bar=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
+  bar(0,0,1024,384,'#0f1425')
+  bar(0,52,1024,79,tint)
+  bar(0,103,1024,5,'#fff4bf')
+  bar(0,114,1024,4,'#faa642')
+  bar(0,131,1024,11,'#71141d')
+  bar(0,142,1024,183,'#ce8859')
+  for(let i=0;i<23;i++){
+    const x=46*i
+    const cold=i<9
+    bar(x,169,45,147,cold?'#82bde2':'#693849')
+    bar(x+8,146,24,7,milk)
+    bar(x+4,172,17+r()*23,7+r()*5,cold?'#f0ffff':'#ffd79d')
+    for(let j=0;j<4;j++)for(let k=0;k<3;k++){
+      bar(x+k*13,199+j*30,11,23,['#fb1a39','#f7bd39','#ba9fce','#194061','#2d183a'][Math.floor(r()*5)])
+      bar(x+k*13,214+j*30,13,3,milk)
+    }
+    if(i%3===0)bar(x,137,8,200,'#142033')
+  }
+  const x=580
+  bar(x,170,163,201,'#281b27');bar(x+10,177,144,177,'#f9b87c')
+  bar(x+71,175,12,180,dark);bar(x,271,168,6,dark)
+  c.drawImage(logo,202,19,100,116)
+  c.transform(1,0,-.205,1,0,0)
+  type(c,'BLOODMART',568,75,75,'#fffae8',slab,526)
+  return canvas
+}
+
+// Channel letters and separate prismatic case logo. Empty acrylic is cut out
+// by the sign shader, keeping the fluting visible through the counterforms.
+export function channelLetters(logo){
+  const c=surface(1536,294)
+  c.shadowBlur=8;c.shadowColor='#370d22'
+  c.drawImage(logo,14,6,246,280)
+  c.translate(880,149);c.transform(1,0,-.262,1,0,0)
+  for(let i=16;i>=0;i-=2) {
+    type(c,'BLOODMART',i,i*.78,235,i?'#7f152b':'#fff5c3',slab,1183,'center',
+      i?'#391327':'#e63b26',i?12:6)
+  }
+  return c.canvas
+}
+
+// Stretcher bond, staggered end joints, chips in the glaze and the narrow
+// occluded line below each lip. The repeat is 1.20 m across and .80 m tall.
+export function brickwork(){
+  const c=surface(512,384),r=random(1283)
+  c.fillStyle='#4c353b';c.fillRect(0,0,512,384)
+  for(let j=0;j<8;j++)for(let i=-1;i<5;i++){
+    const x=i*104-(j%2)*51,y=j*48
+    const width=100+r()*2.8
+    c.fillStyle='#34202c';c.fillRect(x+1,y+2,width,46)
+    const tint=r()
+    c.fillStyle='hsl('+(4+10*r())+' 39% '+(29+tint*13)+'%)'
+    c.fillRect(x+1,y+1,width,44)
+    c.fillStyle='#fdb18186';c.fillRect(x+2,y+1,width,2);c.fillRect(x+1,y+3,2,42)
+    c.fillStyle='#4210246c';c.fillRect(x+3,y+42,width-2,3);c.fillRect(x+width-2,y+3,2,41)
+    for(let k=0;k<41;k++) {
+      const px=x+4+r()*93,py=y+4+r()*37
+      dot(c,px,py,r()*9,k%2?'#5014212e':'#ffd59b1b',.3+r()*3)
+    }
+  }
+  grit(c,31,r)
+  return c.canvas
+}
+
+function grit(c,amount,r,x=0,y=0,w=c.canvas.width,h=c.canvas.height){
+  const data=c.getImageData(x,y,w,h)
+  for(let j=0;j<data.data.length;j+=4) {
+    const g=(r()-.5)*amount
+    for(let a=0;a<3;a++)data.data[j+a]+=g
+  }
+  c.putImageData(data,x,y)
+}
+export function sidewalk(){
+  const c=surface(512),r=random(15640)
+  c.fillStyle='#8b837b';c.fillRect(0,0,512,512)
+  for(const x of [0,256])for(const y of [0,256]){
+    panel(c,x,y,256,256,4,'#42363a')
+    panel(c,x+2,y+2,253,253,2,'#c4b7a1')
+    panel(c,x+5,y+4,249,250,3,r()<.5?'#918b86':'#9d948c')
+    for(let i=0;i<220;i++) {
+      const px=x+9+237*r(),py=y+9+237*r()
+      dot(c,px,py,.3+r()*5,i%5?'#542a290e':'#eee0b327',.44+r()*2)
+    }
+  }
+  for(let i=0;i<112;i++){
+    const x=512*r(),y=512*r(),size=4+r()*49
+    const shade=c.createRadialGradient(x,y,0,x,y,size)
+    shade.addColorStop(0,'#3921301b');shade.addColorStop(1,'#39213000')
+    dot(c,x,y,size,shade)
+  }
+  grit(c,51,r)
+  return c.canvas
+}
+
+export function pumpMeters(price,pump,gallons,fuel,authorized,darkened){
+  return grid(3,4,320,184,12,(c,index,w,h)=>{
+    const number=index%6+1
+    const busy=number===pump
+    const active=busy&&authorized
+    const light=active?aqua:busy?yellow:milk
+    c.fillStyle=index<6?'#181d21':busy?'#9e1431':'#193537';c.fillRect(0,0,w,h)
+    if(index>=6){
+      panel(c,6,6,w-12,h-12,14,'',light,6)
+      type(c,String(number),w*.5,91,151,light,slab,w-13)
+      return
+    }
+    if(darkened)return
+    panel(c,10,8,300,42,3,'#374539')
+    type(c,'0'+number,20,29,34,light,display,42,'left')
+    type(c,active?'AUTHORIZED':busy?'SEE CASHIER':'READY',77,29,27,light,condensed,114,'left')
+    type(c,'$'+((busy&&gallons?fuel/gallons:price)/100).toFixed(2),297,29,28,light,mono,98,'right')
+    for(let i=0;i<2;i++){
+      const y=85+i*58
+      panel(c,12,y-26,296,52,2,active?'#c9f3bd':'#c6c5a3')
+      type(c,i?'GAL':'SALE',21,y,22,'#304235',slab,64,'left')
+      const value=i?gallons:fuel/100
+      type(c,(active?value:0).toFixed(i?3:2),294,y-1,47,'#14251e',mono,194,'right')
+    }
+  }).canvas
+}
+
+export function pegboard(){
+  const c=surface(256)
+  c.fillStyle='#f0edeb';c.fillRect(0,0,256,256)
+  for(let i=0;i<16;i++)for(let j=0;j<16;j++){
+    const x=i*16+8,y=j*16+8
+    dot(c,x,y+1,3.02,'#fffefa')
+    dot(c,x,y,2.51,'#8c806d')
+    dot(c,x,y-.64,2.09,'#453641')
+  }
+  return c.canvas
+}
+
+export function tagSheet(products,s,custom){
+  const {local}=custom
+  return grid(20,18,128,54,products.length,(c,id,w,h)=>{
+    const item=products[id]
+    const {price}=s.quote(id)
+    const sale=s.local(local.PROMO,id)>0||custom.rival
+    c.fillStyle=sale?'#ffd451':'#f6eccd'
+    c.fillRect(0,0,w,h)
+    c.fillStyle=sale?'#ae1d29':'#272439';c.fillRect(0,0,128,16)
+    const sku=custom.brandId===id?custom.brand:item.brand
+    type(c,(sale?'SALE • ':'')+sku.toUpperCase(),64,8,13,milk,condensed,118)
+    type(c,'$'+(price/100).toFixed(2),44,35,27,sale?'#9a1428':'#241c2c',display,76)
+    const rng=random(id*811)
+    for(let i=86;i<121;i+=1+rng()*3){
+      c.fillStyle=dark;c.fillRect(i,21,.5+rng(),13)
+    }
+    type(c,String(id+1).padStart(4,'0'),104,43,10,dark,mono,31)
+  }).canvas
+}

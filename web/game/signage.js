@@ -4,7 +4,7 @@ const blue='#006d99',pine='#07635e'
 export function fascia(logo){
   return grid(4,16,384,104,signs.length,(c,i,w,h)=>{
     const s=signs[i]
-    const isBrand=i===0||i===56, price=i>=32&&i<=39
+    const isBrand=i===0||i===56, price=i>=32&&i<=39&&i!==34
     const ocean=[2,3,6,10,11,16,25,38,44,49,58,59].includes(i)
     const green=[5,17,21,24,27,29,42,47,52,53,55].includes(i)
     const banner=[1,20,23,28,31,45,51,54,61,63].includes(i)

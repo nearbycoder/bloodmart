@@ -63,8 +63,8 @@ export function material(kind){
   return c.canvas
 }
 
-export function skyline(site,time,weather){
-  const c=surface(1536,448),r=random(site+1561)
+function horizonBand(site,time,weather,part){
+  const c=surface(1536,448),r=random(site+1561+part*5747)
   const city=[2,6,8,9].includes(site),farm=site===1||site===5,beach=site===4,desert=site===10
   const dawn=time>270&&time<370,day=time>=370&&time<1060,dusk=time>=1060&&time<1230
   const g=c.createLinearGradient(0,0,0,417)
@@ -73,9 +73,22 @@ export function skyline(site,time,weather){
   g.addColorStop(0,top);g.addColorStop(1,rim);c.fillStyle=g;c.fillRect(0,0,1536,448)
   if(!day&&weather!==2){
     for(let j=0;j<206;j++)dot(c,r()*1536,r()*290,r()+.19,'#ffeabfb4')
-    const x=370+site*73
-    dot(c,x,113,44,'#fff8cd24');dot(c,x,113,32,'#ffeac7')
+    if(part===0){
+      const x=798+site*34
+      const bloom=c.createRadialGradient(x,114,7,x,114,128)
+      bloom.addColorStop(0,'#fff0c84b');bloom.addColorStop(1,'#fcf4c300')
+      dot(c,x,114,128,bloom);dot(c,x,114,23,'#ffeac7',25)
+    }
   }
+  // Distant cloud bands with soft, broken edges above the horizon.
+  c.globalAlpha=.058
+  for(let j=0;j<116;j++){
+    const x=r()*1536,y=90+r()*222,d=14+r()*48
+    const haze=c.createRadialGradient(x,y,0,x,y,d)
+    haze.addColorStop(0,day?'#ffffff':'#7d87eb');haze.addColorStop(1,'#c8cbf000')
+    c.save();c.translate(x,y);c.scale(3.71,1);c.translate(-x,-y);dot(c,x,y,d,haze);c.restore()
+  }
+  c.globalAlpha=1
   for(let layer=0;layer<3;layer++){
     const ink=day?['#849aac','#697393','#304261'][layer]:['#211d42','#161934','#090e24'][layer]
     for(let i=-60;i<1560;i+=15+Math.round(r()*26)){
@@ -119,12 +132,38 @@ export function skyline(site,time,weather){
       c.beginPath();c.moveTo(x+d,205);c.quadraticCurveTo(x+112+d,256,223+x+d,205);c.stroke()
     }
     if(j%2===1){
+      c.fillStyle='#100e1d';c.fillRect(x,286,24,3);c.fillRect(x+11,287,16,5)
       dot(c,x+18,292,28,'#ff896928');dot(c,x+18,292,6,milk)
     }
   }
-  if(farm||site===11) {
+  if(part===0&&(farm||site===11)) {
     c.fillStyle='#101022';c.fillRect(912,161,172,263)
     type(c,site===11?'KEEP GOING':'CORN',996,212,43,yellow,display,160)
   }
+  return c.canvas
+}
+
+
+// A single wrap is important for panoramic views. Extend each band by a
+// short overlap, and dissolve across the seam behind the road.
+export function skyline(site,time,weather){
+  const c=surface(4096,512)
+  const fog=surface(1440,448)
+  const fade=fog.createLinearGradient(0,0,1440,0)
+  for(const [t,a] of [[0,0],[.05,1],[1,1]])fade.addColorStop(t,'rgba(0,0,0,'+a+')')
+  for(let i=0;i<4;i++){
+    fog.globalCompositeOperation='copy'
+    fog.drawImage(horizonBand(site,time,weather,i%3),0,0,1440,448)
+    fog.globalCompositeOperation='destination-in'
+    fog.fillStyle=fade
+    fog.fillRect(0,0,1440,448)
+    const start=i*4096/3-72
+    c.drawImage(fog.canvas,start,0,4096/3+72,512)
+  }
+  const top=c.getImageData(1000,0,1,1).data
+  const tint='rgb('+top[0]+','+top[1]+','+top[2]+')'
+  const sky=c.createLinearGradient(0,0,0,80)
+  sky.addColorStop(0,tint);sky.addColorStop(1,'transparent')
+  c.fillStyle=sky;c.fillRect(0,0,4096,80)
   return c.canvas
 }

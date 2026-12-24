@@ -109,6 +109,23 @@ pub fn dimensions(id: u64) -> math.Vec3 {
 
 @derive(Copy)
 pub struct Kit {
+    sky: bxr.MeshId
+    eave: bxr.MeshId
+    hose: bxr.MeshId
+    digits: bxr.MaterialId
+    prices: bxr.MaterialId
+    holes: bxr.MaterialId
+    letters: bxr.MaterialId
+    enamel: bxr.MaterialId
+    brick: bxr.MaterialId
+    concrete: bxr.MaterialId
+    coach: bxr.MeshId
+    roofline: bxr.MeshId
+    tire: bxr.MeshId
+    rim: bxr.MeshId
+    paint: bxr.MaterialId
+    glazing: bxr.MaterialId
+    prints: bxr.MaterialId
     cube: bxr.MeshId
     soft: bxr.MeshId
     cushion: bxr.MeshId
@@ -189,6 +206,16 @@ pub fn Kit.new(mut w: bxr.World) -> Kit {
         w.loaded(bxr.abi.LOAD_MESH,mesh.raw,2.117,0)
     }
     Kit {
+        sky:w.mesh(horizon()),eave:w.mesh(canopy()),
+        hose:w.mesh(rubber_hose()),digits:mat(mut w,14.0,26,3.0,4.0,0.83,0.0,1.0,true),
+        prices:mat(mut w,6.0,27,20.0,18.0,0.63),holes:mat(mut w,23.0,28),
+        letters:mat(mut w,20.0,24,1.0,1.0,0.7,0.0,1.0,true),
+        enamel:mat(mut w,21.0,0,1.0,1.0,0.37),
+        brick:mat(mut w,19.0,23,1.0,1.0,0.86),
+        concrete:mat(mut w,22.0,25,1.0,1.0,0.781),
+        coach:w.mesh(wagon_shell()),roofline:w.mesh(wagon_glass()),tire:w.mesh(wagon_rubber()),rim:w.mesh(wagon_rim()),
+        prints:mat(mut w,6.0,21,4.0,8.0,0.52),
+        paint:mat(mut w,17.0,0,1.0,1.0,0.22,0.48),glazing:mat(mut w,18.0,0,1.0,1.0,0.12,0.35),
         cube, soft: w.mesh(bxr.geo.rounded_box(math.Vec3.ONE,0.065)), cushion: w.mesh(bxr.geo.rounded_box(math.Vec3.ONE,0.21)),
         ball: w.mesh(bxr.geo.sphere(0.5,16,10)), bead: w.mesh(bxr.geo.sphere(0.5,9,6)),
         coin: w.mesh(mint()), note: w.mesh(banknote()),
@@ -270,4 +297,8 @@ pub fn attach_range(mut w: bxr.World, parent: bxr.Entity, start: u64) {
             if w.parent_of(e).is_none() { w.set_parent(e,.Some(parent)) }
         }
     }
+}
+
+pub fn Kit.feature(k:Kit,mut w:bxr.World,index:i32,at:math.Vec3,width:f32,height:f32,q:math.Quat=math.Quat.IDENTITY) -> bxr.Entity {
+    piece(mut w,k.sheet,k.prints,at,v(width,height,1.0),WHITE,q,index.to_f32())
 }

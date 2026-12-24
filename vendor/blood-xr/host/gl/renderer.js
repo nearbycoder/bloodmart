@@ -127,6 +127,10 @@ export class GLRenderer {
       gl.bufferData(gl.UNIFORM_BUFFER, FRAME_FLOATS * 4, gl.DYNAMIC_DRAW);
       return buffer;
     });
+    this.roadData ??= new Float32Array([-5,10,0.7,0,1,.07,.05,0]);
+    this.road = gl.createBuffer();
+    gl.bindBuffer(gl.UNIFORM_BUFFER, this.road);
+    gl.bufferData(gl.UNIFORM_BUFFER, this.roadData, gl.DYNAMIC_DRAW);
     this.skeleton = gl.createBuffer();
     gl.bindBuffer(gl.UNIFORM_BUFFER, this.skeleton);
     gl.bufferData(gl.UNIFORM_BUFFER, POSE_WORDS * 4, gl.DYNAMIC_DRAW);
@@ -272,6 +276,14 @@ export class GLRenderer {
 
   /** Makes what any world may turn out to need, at a moment when no frame waits for it. */
   stock() { this.textures.needNoise(); }
+
+  setNeighborhood(left,depth,wet,day,theme,branch) {
+    const {gl,roadData:d}=this;
+    d[0]=left;d[1]=depth;d[2]=wet;d[3]=day;
+    d[4]=((theme>>16)&255)/255;d[5]=((theme>>8)&255)/255;d[6]=(theme&255)/255;d[7]=branch;
+    gl.bindBuffer(gl.UNIFORM_BUFFER,this.road);
+    gl.bufferSubData(gl.UNIFORM_BUFFER,0,d);
+  }
 
   setOccluders(boxes) {
     this.occlusion.reset(this.gl);
@@ -455,6 +467,9 @@ export class GLRenderer {
     gl.colorMask(true, true, true, true);
     gl.cullFace(gl.BACK);
     gl.frontFace(gl.CCW);
+    gl.bindBufferBase(gl.UNIFORM_BUFFER, 4, this.road);
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, this.textures.get(22));
     this.occlusion.bind(gl);
     this.textures.bindNoise();
     gl.activeTexture(gl.TEXTURE0);

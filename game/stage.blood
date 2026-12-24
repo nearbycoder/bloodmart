@@ -173,6 +173,7 @@ pub fn Game.action(mut g: Game, mut w: bxr.World, a: i32, x: i32, y: i32) -> boo
     let ok = g.s.act(a,x,y)
     if !ok { return false }
     if a==A_OPEN || a==A_NEXT || a==A_START || a==A_CLOSE || a==A_DISCARD || a==A_STOCK || a==A_KIOSK { g.refresh=true }
+    if a==A_STOCK { g.p.locate_stock(mut g.s,x,y,math.Vec3.ZERO,false) }
     if a==A_START { g.warp=0 }
     if a==A_DENOM && valid(x,8) {
         g.controls.count_time=0.315

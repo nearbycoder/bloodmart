@@ -67,18 +67,21 @@ pub fn Plan.fridges(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
     let _ = k.box(mut w,v(0.0,1.18,z),v(span+0.12,2.36,0.78),0x252630)
     let _ = k.shade(mut w,v(0.0,0.007,z+0.29),span*1.21,1.44)
     p.wall(v(0.0,1.18,z),v(span+0.12,2.36,0.82))
-    let mut_index = 0u64
     for d in 0..doors {
         let x = start + 1.02*d.to_f32()
         let freezer = d + 2 >= doors
         let group: i32 = if freezer { 2 } else { 1 }
+        let section:u64 = if freezer {6} else if d+3==doors {5} else if d==0 || (doors>=9 && d==1) {4} else {3}
         let key = if freezer { HIT_FREEZER } else { HIT_COOLER }
         let ice: u32 = if freezer { 0x9bcfff } else { 0xc4f6ff }
         // Dark alcove with a light backplane and edge strips.
-        let _ = k.box(mut w,v(x,1.16,z+0.410),v(0.987,1.98,0.043),0x52637c)
+        let _ = piece(mut w,k.cube,k.holes,v(x,1.16,z+0.410),v(0.987,1.98,0.043),0x475771)
+        let _ = k.box(mut w,v(x,0.114,z+0.518),v(1.012,0.22,0.34),0x32303b)
+        let _ = k.feature(mut w,11,v(x,0.108,z+0.694),0.934,0.143)
+        let _ = k.box(mut w,v(x,0.044,z+0.694),v(1.012,0.073,0.051),INK)
         let _ = k.bulb(mut w,v(x,2.19,z+0.548),v(0.898,0.044,0.22),ice)
         let _ = k.box(mut w,v(x,2.247,z+0.51),v(1.014,0.159,0.35),COAL)
-        let _ = k.mark(mut w,if freezer { 59 } else if d%3 == 0 { 6 } else { 2 },v(x,2.247,z+0.697),0.943,0.141)
+        let _ = k.mark(mut w,if freezer {59} else if section==4 {5} else if section==5 {30} else {2},v(x,2.247,z+0.697),0.943,0.141)
         for side in [-0.472f32,0.472f32] {
             p.light(mut w,k,v(x+side,1.202,z+0.524),v(0.022,1.95,0.08),ice)
         }
@@ -86,12 +89,11 @@ pub fn Plan.fridges(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
             let height = 0.238+j.to_f32()*0.372
             let _ = k.box(mut w,v(x,height,z+0.544),v(0.96,0.032,0.234),IVORY)
             let _ = k.box(mut w,v(x,height-0.014,z+0.642),v(0.96,0.05,0.043),COAL)
-            let num: u64 = if freezer { 5 } else { 7 }
+            let _ = piece(mut w,k.cube,k.metal,v(x,height+0.039,z+0.656),v(0.949,0.009,0.009),CHROME)
+            let num: u64 = if freezer || section==4 {5} else {7}
             for ix in 0..num {
                 let dx = (ix.to_f32() - (num.to_f32()-1.0)*0.5)*0.914/num.to_f32()
-                p.facing(mut w,k,v(x+dx,height+0.016,z+0.551),group,mut_index/2,0,0.0,if freezer { 1.10 } else { 1.23 })
-                if ix % 3 == 1 { let _ = k.mark(mut w,33 + (ix%4).to_i32(),v(x+dx,height-0.015,z+0.665),0.119,0.048) }
-                mut_index += 1
+                p.facing(mut w,k,v(x+dx,height+0.016,z+0.559),group,section,0.0,if freezer {1.1} else {1.25},0.914/num.to_f32(),0.107)
             }
         }
         let door = k.root(mut w,v(x,1.18,z+0.707))
@@ -102,10 +104,16 @@ pub fn Plan.fridges(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
             let _ = piece(mut w,k.cube,k.metal,v(0.0,side*0.98,0.0),v(0.999,0.048,0.044),0x484652)
         }
         let handle = if d%2 == 0 { 0.417f32 } else { -0.417f32 }
-        let _ = k.round(mut w,v(handle,-0.063,0.06),v(0.04,0.506,0.053),INK)
-        if d%3 == 1 { let _ = k.detail(mut w,4,v(-0.225,0.56,0.036),0.242,0.242) }
+        for y in [-0.431f32,0.307f32] {
+            let _ = k.round(mut w,v(handle,y,0.066),v(0.036,0.057,0.116),COAL)
+            let _ = k.round(mut w,v(handle,y,0.026),v(0.054,0.094,0.04),INK)
+        }
+        let _ = k.strut(mut w,v(handle,-0.475,0.11),v(handle,0.351,0.11),0.041,0x51464a,true)
+        let _ = k.strut(mut w,v(handle,-0.402,0.11),v(handle,0.274,0.11),0.046,INK)
+        if d%3 == 1 { let _ = k.detail(mut w,if freezer {14} else if section==5 {1} else {5},v(-0.241,0.568,0.036),0.194,0.194) }
         attach_range(mut w,door,first)
-        p.slide(w,door,key,v(if d%2 == 0 { -0.79 } else { 0.79 },0.0,0.0))
+        let shift=if d%2==0 && d+1<doors {0.849f32} else {-0.849f32}
+        p.slide(w,door,key,v(shift,0.0,0.156))
         p.spot(key,v(x,1.18,z+0.732),v(1.0,2.05,0.166),math.Quat.IDENTITY,d.to_i32())
     }
     for end in [-1.0f32,1.0f32] {
@@ -119,41 +127,47 @@ pub fn Plan.aisle(mut p: Plan, mut w: bxr.World, k: Kit, at: math.Vec3, angle: f
     let rot = yaw(angle)
     let along = rot.mul_vec3(math.Vec3.X)
     let normal = rot.mul_vec3(math.Vec3.Z)
-    let tag = 4 + (index%4).to_i32()
+    let tag:i32=if index==0 {4} else if index==1 {34} else if index==2 {7} else {5}
     let _ = piece(mut w,k.floor,k.soft_shadow,at.add(v(0.0,0.006,0.0)),v(length*1.48,1.0,1.56),0x210e24,rot)
     let _ = k.box(mut w,at.add(v(0.0,0.125,0.0)),v(length,0.24,0.72),0x4e4142,rot)
-    let _ = k.box(mut w,at.add(v(0.0,0.822,0.0)),v(length,1.23,0.088),0x725c50,rot)
+    let _ = piece(mut w,k.cube,k.holes,at.add(v(0.0,0.822,0.0)),v(length,1.23,0.088),0x948377,rot)
     p.wall(at.add(v(0.0,0.78,0.0)),v(length,1.56,0.735).scale(if angle == 0.0 { 1.0 } else { 0.0 }).add(if angle == 0.0 { math.Vec3.ZERO } else { v(0.735,1.56,length) }))
     let count = (length/0.181).to_u64()
     for side in 0..2u64 {
         let sign: f32 = if side == 0 { 1.0 } else { -1.0 }
         let face = if side == 0 { rot } else { yaw(angle+PI) }
         let base = at.add(normal.scale(sign*0.205))
+        let section:u64 = if p.rows==1 {0} else if index==0 {0} else if index==2 || (p.rows==2 && side==1 && index==1) {2} else {1}
+        for n in [-1.0f32,0.0f32,1.0f32] {
+            let support=at.add(along.scale(n*(length*0.5-0.042))).add(normal.scale(sign*0.055))
+            let _=piece(mut w,k.cube,k.metal,support.add(v(0.0,0.852,0.0)),v(0.037,1.35,0.041),0x67585b,rot)
+        }
         p.spot(HIT_SHELF,base.add(v(0.0,0.80,0.0)),v(length,1.34,0.35),rot,index.to_i32())
         for level in 0..4u64 {
             let y = 0.26 + level.to_f32()*0.30
             let _ = k.box(mut w,base.add(v(0.0,y,0.0)),v(length,0.032,0.338),0xbcab94,rot)
             let lip = base.add(normal.scale(sign*0.171)).add(v(0.0,y-0.006,0.0))
             let _ = k.box(mut w,lip,v(length,0.064,0.031),if level%2 == 0 { p.brand } else { INK },rot)
+            let _ = piece(mut w,k.cube,k.metal,lip.add(v(0.0,0.032,0.0)),v(length,0.009,0.039),0x8a858c,rot)
+            let _ = k.box(mut w,lip.add(v(0.0,-0.031,0.0)),v(length,0.013,0.038),0x352b33,rot)
             for j in 0..count {
                 let dx = (j.to_f32()-(count.to_f32()-1.0)*0.5)*0.18
                 let point = base.add(along.scale(dx)).add(v(0.0,y+0.017,0.0))
-                let sku = (index*75 + side*46 + level*14 + j/2)
-                p.facing(mut w,k,point.add(normal.scale(sign*0.075)),0,sku,0,angle+side.to_f32()*PI,1.0)
-                if j%3 == 1 {
-                    let _ = k.mark(mut w,33+((level+j)%4).to_i32(),lip.add(along.scale(dx)).add(normal.scale(sign*0.018)),0.146,0.058,face)
-                }
+                p.facing(mut w,k,point.add(normal.scale(sign*0.075)),0,section,angle+side.to_f32()*PI,1.06,0.18,0.114)
             }
         }
         for u in [-1.0f32,1.0f32] {
             let end = at.add(along.scale(u*(length*0.5)))
-            let _ = k.box(mut w,end.add(v(0.0,0.798,0.0)),v(0.06,1.345,0.717),0xaca196,rot)
             if side == 0 {
+                let _ = k.box(mut w,end.add(v(0.0,0.798,0.0)),v(0.06,1.345,0.717),0x997f67,rot)
+                for a in [-0.359f32,0.359f32] {
+                    let _=piece(mut w,k.cube,k.metal,end.add(v(0.0,0.796,0.0)).add(normal.scale(a)),v(0.077,1.362,0.036),0x736563,rot)
+                }
                 let out = end.add(along.scale(u*0.032))
                 let facing = yaw(angle+u*HALF_PI)
                 let _ = k.mark(mut w,tag,out.add(v(0.0,1.329,0.0)),0.69,0.175,facing)
                 let _ = piece(mut w,k.sheet,k.ad,out.add(v(0.0,0.857,0.0)),v(0.695,0.695,1.0),WHITE,facing,((index+if u>0.0 { 1 } else { 0 })%4).to_f32())
-                let _ = k.mark(mut w,32,out.add(v(0.0,0.365,0.0)),0.687,0.203,facing)
+                let _ = k.mark(mut w,if index%2==0 {32} else {39},out.add(v(0.0,0.365,0.0)),0.687,0.203,facing)
             }
         }
         let top = at.add(normal.scale(0.054*sign)).add(v(0.0,1.49,0.0))

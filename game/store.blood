@@ -135,13 +135,15 @@ pub fn Sim.init_store(mut s: Sim, site: i32) {
         s.v[h + L_OWNED] = 1
         s.v[S_SITES] += 1
     }
-    // Each branch starts with two local facings per brand and a universal best seller.
+    // Every branch normally opens with the best seller, two local picks
+    // and a seasonal flavor. Hardcore starts with a smaller, leaner lot.
     for id in 0..PRODUCTS {
         let k = id.to_i32()
         s.v[h + I_PRICE + id] = (P_PRICE[id] * LOC_INDEX[j] + 50) / 100
         let stocked = k % 10 == 0 || (k + site) % 10 == 1 || (k + site + k / 10) % 10 == 3
-        if stocked || s.freeplay() {
-            let amount = if s.v[S_MODE] == M_STOCK { 0 } else if s.v[S_MODE] == M_HARDCORE { 2 } else { 4 + k % 3 }
+        let seasonal=s.v[S_MODE]!=M_HARDCORE && (k+site*3)%10==6
+        if stocked || seasonal || s.freeplay() {
+            let amount = if s.v[S_MODE] == M_STOCK { 0 } else if s.v[S_MODE] == M_HARDCORE { 2 } else { 6 + k % 2 }
             s.v[h + I_SHELF + id] = amount
             s.v[h + I_BACK + id] = if s.v[S_MODE] == M_HARDCORE { 1 } else { 4 }
             s.v[h + I_EXPIRES + id] = s.v[S_DAY] + P_LIFE[id]

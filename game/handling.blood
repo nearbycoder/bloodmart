@@ -87,8 +87,7 @@ pub fn Belt.load(mut b: Belt, mut w: bxr.World, k: Kit, i: u64, sku: i32, place:
     w.set_shown(a.shadow,active && !packed)
     w.set_pos(a.e,place)
     w.set_scale(a.e,size)
-    let shape = if P_STATION[id]==4 || P_STATION[id]==5 { 9 } else { P_SHAPE[id] }
-    w.set_mesh(a.e,if P_STATION[id]==6 { k.frank } else { k.near[shape.to_u64()] })
+    w.set_mesh(a.e,k.checkout_mesh(id))
     w.set_color(a.e,color(WHITE))
     w.set_rot(a.e,math.Quat.IDENTITY)
 }

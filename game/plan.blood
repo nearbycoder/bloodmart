@@ -15,8 +15,10 @@ pub struct Spot {
 pub struct Facing {
     entity: bxr.Entity
     station: i32
-    rank: i32
-    index: u64
+    marker: bxr.Entity
+    rear: bxr.Entity
+    section: u64
+    width: f32
     center: math.Vec3
     turn: math.Quat
     height: f32
@@ -67,6 +69,7 @@ pub struct Plan {
     old_rev: i32 = -1
     old_signal: i32 = -1
     open_for: f32 = 0.0
+    switch_at:f32=0.0
     activity: i32 = 0
     flash: f32 = 0.0
     glow: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
@@ -88,6 +91,7 @@ pub struct Plan {
     steam: Vec<bxr.Entity> = []
     stream: Vec<bxr.Entity> = []
     beverages: Vec<bxr.Entity> = []
+    nozzles: Vec<bxr.Entity> = []
     neighbors: Vec<bxr.Entity> = []
 }
 
@@ -106,7 +110,7 @@ pub fn Plan.new(s: Sim) -> Plan {
         side: if s.v[S_LEFT] == 1 { -1.0 } else { 1.0 }
     }
     p.floor.push(bxr.interact.Ground { center: v(0.0,0.0,2.25 - depth * 0.5), half: math.Vec2.new(width * 0.5 - 0.25,depth * 0.5 - 0.25) })
-    p.floor.push(bxr.interact.Ground { center: v(p.left - 3.3,0.0,-2.75), half: math.Vec2.new(3.85,4.3) })
+    p.floor.push(bxr.interact.Ground { center: v(p.left - 3.3,0.0,-4.85), half: math.Vec2.new(3.85,6.43) })
     p.zone(0,v(0.0,0.0,0.19),0.0)
     p.zone(1,v(0.05,0.0,-2.24),0.0)
     p.zone(2,v(0.0,0.0,p.rear + 1.53),0.0)
@@ -136,37 +140,4 @@ pub fn Plan.slide(mut p: Plan, w: bxr.World, e: bxr.Entity, key: i32, delta: mat
 pub fn Plan.light(mut p: Plan, mut w: bxr.World, k: Kit, at: math.Vec3, size: math.Vec3, rgb: u32,
     q: math.Quat = math.Quat.IDENTITY) {
     p.lamps.push(k.bulb(mut w,at,size,rgb,q))
-}
-pub fn Plan.refresh_stock(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
-    // Stable sorting by product number. FRONT/TOP tags don't reshuffle when a
-    // customer picks an item, and a newly ordered SKU gets its own facing.
-    let h = s.here()
-    let table: [[i32; 512]; 3] = [[0; 512]; 3]
-    let len: [u64; 3] = [0;3]
-    for id in 0..PRODUCTS {
-        if !s.listed(id) || !s.fresh(id) || s.v[h + I_SHELF + id] <= 0 { continue }
-        let group = if P_STATION[id] <= 2 { P_STATION[id].to_u64() } else { 0u64 }
-        if len[group] >= 512 { continue }
-        table[group][len[group]] = id.to_i32()
-        len[group] += 1
-    }
-    for f in mut p.faces {
-        let g = f.station.to_u64()
-        if len[g] == 0 { w.set_shown(f.entity,false); continue }
-        let id = table[g][f.index % len[g]].to_u64()
-        let e = f.entity
-        w.set_shown(e,s.v[h + I_SHELF + id] > f.rank)
-        if f.sku == id.to_i32() { continue }
-        let size = dimensions(id).scale(f.scale)
-        w.set_pos(e,v(f.center.x,f.height + size.y*0.5,f.center.z))
-        w.set_param(e,id.to_f32())
-        w.set_mesh(e,k.shapes[P_SHAPE[id].to_u64()])
-        w.set_scale(e,size)
-        f.sku = id.to_i32()
-    }
-}
-pub fn Plan.facing(mut p: Plan, mut w: bxr.World, k: Kit, at: math.Vec3, station: i32, index: u64, rank: i32, angle: f32, scale: f32) {
-    let q = yaw(angle)
-    let e = k.pack(mut w,0,at,1.0,q)
-    p.faces.push(Facing { entity:e, station,index,rank,center:at,height:at.y,turn:q,scale })
 }

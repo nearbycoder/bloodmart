@@ -56,6 +56,7 @@ pub fn Sim.management(mut s: Sim, a: i32, x: i32, y: i32) -> bool {
         if s.has(id) { return s.no(N_ALREADY) }
         if !s.charge(UP_COST[id]) { return false }
         s.v[h + L_UPGRADES] |= bit(id)
+        if id==1 { s.reset_aisles() }
         return s.tell(N_UPGRADE, C_TILL)
     }
     if a == A_HIRE && valid(x, STAFF) {
@@ -91,6 +92,7 @@ pub fn Sim.management(mut s: Sim, a: i32, x: i32, y: i32) -> bool {
         if !between { return s.no(N_LATER) }
         if !s.charge(1500) { return false }
         s.v[h + L_FLOOR] = x
+        s.reset_aisles()
         return s.tell(N_AISLE, C_THUD)
     }
     s.no(N_RANGE)

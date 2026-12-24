@@ -26,7 +26,7 @@ export const localFields=`
   LABEL LABEL_NAME LABEL_COLOR REVENUE TILL QUALITY OPENED SURPLUS
   LAST_DAY RESERVE SHELF_LIMIT FIXTURES FLOOR AISLE_THEME
 `.trim().split(/\s+/)
-export const stockFields=['SHELF','BACK','EXPIRES','PRICE','PROMO','SHIPPED','SOLD','FOUND']
+export const stockFields=['SHELF','BACK','EXPIRES','PRICE','PROMO','SHIPPED','SOLD','FOUND','ANCHOR']
 export const phases=['closed','open','receipt','close','report','empty']
 export const methods=['cash','card','coins']
 export const modes=['career','cashier','night','sandbox','rush','stock','gas','hardcore','asmr','chaos','daily','horror']

@@ -708,6 +708,7 @@ void main() {
 #if SHADE == UNLIT
   if (m_params.w == 73.0) {
     float style = m_params.z;
+    if (style == 20.0 && alpha < .52) discard;
     if (style == 3.0) c *= 5.6;
     if (style == 10.0) c *= 0.82;
     if (style == 11.0) c *= 0.5;

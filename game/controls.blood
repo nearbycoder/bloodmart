@@ -108,7 +108,12 @@ pub fn Game.hold(mut g:Game,mut w:bxr.World,f:bxr.input.Frame,ray:Aim,hit:Target
         if i==CASE_ROW {
             let station:i32=if hit.key==HIT_COOLER { 1 } else if hit.key==HIT_FREEZER { 2 } else if hit.key==HIT_SHELF { 0 } else { -1 }
             if station>=0 {
-                if g.s.act(A_STOCK,item.sku,station) { g.refresh=true; g.p.operate(hit.key); w.haptic(a.hand,0.47,66.0) }
+                if g.s.act(A_STOCK,item.sku,station) {
+                    g.p.locate_stock(mut g.s,item.sku,station,hit.point,true)
+                    g.refresh=true
+                    g.p.operate(hit.key,hit.point.x)
+                    w.haptic(a.hand,0.47,66.0)
+                }
             } else if tap { g.controls.mark(ray.hand,Target {key:PRODUCT_HIT+4},true) }
             else { g.belt.reset(i) }
             return
@@ -314,7 +319,7 @@ pub fn Game.handle(mut g:Game,mut w:bxr.World,f:bxr.input.Frame) {
             g.pick_tender(a,ray)
         } else {
             g.controls.mark(h,hit,true)
-            if hit.key!=HIT_PANEL && hit.key!=HIT_POS { g.p.operate(hit.key) }
+            if hit.key!=HIT_PANEL && hit.key!=HIT_POS { g.p.operate(hit.key,hit.point.x) }
             w.haptic(a.hand,if hit.touch { 0.318 } else { 0.198 },30.0)
         }
     }

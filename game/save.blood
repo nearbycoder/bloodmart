@@ -59,6 +59,7 @@ pub fn valid_save(v: [i32]) -> bool {
         if !valid(v[h + L_LABEL],PRODUCTS + 1) || !valid(v[h + L_LABEL_NAME],LABELS) { return false }
         if !valid(v[h + L_CONTRACT],26) || !valid(v[h + L_PRICE_GAS],700) { return false }
         for i in 0..PRODUCTS {
+            if !valid(v[h+I_ANCHOR+i],8193) { return false }
             if !valid(v[h + I_SHELF + i],15) || !valid(v[h + I_BACK + i],105) { return false }
             if !valid(v[h+I_EXPIRES+i],2000000) || !valid(v[h+I_FOUND+i],2) { return false }
             if !valid(v[h+I_SHIPPED+i],1000000000) || !valid(v[h+I_SOLD+i],1000000000) { return false }

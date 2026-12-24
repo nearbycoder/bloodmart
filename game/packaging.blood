@@ -200,3 +200,8 @@ pub fn deli() -> bxr.geo.Mesh {
     }
     boat
 }
+
+pub fn Kit.checkout_mesh(k: Kit, id: u64) -> bxr.MeshId {
+    let shape = if P_STATION[id]==4 || P_STATION[id]==5 { 9 } else { P_SHAPE[id] }
+    if P_STATION[id]==6 { k.frank } else { k.near[shape.to_u64()] }
+}

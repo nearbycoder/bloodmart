@@ -1,0 +1,165 @@
+/// Stock on the sales floor. A facing is a single position in the front row.
+/// A second item may sit behind it. Empty shelves stay empty. Cashier and
+/// stocking modes share the exact same counts and places.
+namespace bloodmart
+
+pub fn display_section(id:u64) -> u64 {
+    let dept=P_DEPT[id]
+    let station=P_STATION[id]
+    if station==2 { return 6 }
+    if station==1 {
+        if P_AGE[id]>0 { return 5 }
+        if dept==6 || P_SHAPE[id]==7 { return 4 }
+        return 3
+    }
+    if dept==1 || dept==0 || dept==12 { return 0 }
+    if dept==10 || dept==11 || dept==14 || dept==13 { return 2 }
+    1
+}
+
+pub fn Sim.reset_aisles(mut s:Sim) {
+    let first=s.here()+I_ANCHOR
+    for i in 0..PRODUCTS { s.v[first+i]=0 }
+}
+
+pub fn Plan.facing(mut p:Plan,mut w:bxr.World,k:Kit,at:math.Vec3,station:i32,section:u64,
+                   angle:f32,scale:f32,width:f32,edge:f32) {
+    let q=yaw(angle)
+    let e=k.pack(mut w,0,at,1.0,q)
+    let back=k.pack(mut w,0,at,1.0,q)
+    let center=at.add(q.mul_vec3(v(0.0,-0.023,edge)))
+    let marker=piece(mut w,k.sheet,k.prices,center,v(width*0.78,if station==0 {0.051} else {0.045},1.0),WHITE,q)
+    w.set_shown(back,false)
+    p.faces.push(Facing {entity:e,station,section,marker,rear:back,width,center:at,height:at.y,turn:q,scale})
+}
+
+/// A grip release reserves the actual facing at the point of contact. When
+/// stocked through the ledger we prefer an existing display, then an empty
+/// space in that department. Slots are persisted separately in every store.
+pub fn Plan.locate_stock(p:Plan,mut s:Sim,sku:i32,station:i32,point:math.Vec3,physical:bool) {
+    if !valid(sku,PRODUCTS) { return }
+    let first=s.here()+I_ANCHOR
+    let id=sku.to_u64()
+    if !physical && s.v[first+id]!=0 { return }
+    let chosen=-1i32
+    let best=990000.0f32
+    for i in 0..p.faces.len() {
+        let f=p.faces[i]
+        if f.station!=station { continue }
+        let score=0.0f32
+        if physical { score=f.center.add(v(0.0,0.119,0.0)).sub(point).length_sq() }
+        else if f.sku!=sku {
+            score=if f.sku<0 {1.0} else {3.0}
+            if f.section!=display_section(id) { score+=1.0 }
+        }
+        if score<best {
+            best=score
+            chosen=(i+1).to_i32()
+        }
+    }
+    if chosen<1 { return }
+    for i in 0..PRODUCTS {
+        if s.v[first+i]==chosen { s.v[first+i]=0 }
+    }
+    s.v[first+id]=chosen
+}
+
+priv fn Facing.update(mut f:Facing,mut w:bxr.World,k:Kit,sku:i32,second:bool,slot:u64) {
+    let live=sku>=0
+    w.set_shown(f.marker,live)
+    w.set_shown(f.entity,live)
+    w.set_shown(f.rear,live && second)
+    if !live || f.sku==sku {
+        f.sku=sku
+        return
+    }
+    f.sku=sku
+    let id=sku.to_u64()
+    let d=dimensions(id)
+    let scale=std.f32.min(f.scale,(f.width-0.006)/d.x)
+    let size=d.scale(scale)
+    let j=bxr.geo.hash2(361,sku,slot.to_i32())
+    let offset=(bxr.geo.unit(j)-0.5)*0.018
+    let swing=0.211*(bxr.geo.unit(bxr.geo.hash2(j,1,0))-0.5)
+    let turn=f.turn.mul(yaw(swing))
+    let at=f.center.add(f.turn.mul_vec3(v(0.0,size.y*0.50,offset)))
+    w.set_param(f.marker,sku.to_f32())
+    for e in [f.entity,f.rear] {
+        w.set_param(e,sku.to_f32())
+        w.set_mesh(e,k.shapes[P_SHAPE[id].to_u64()])
+        w.set_scale(e,size)
+        w.set_rot(e,turn)
+    }
+    w.set_pos(f.entity,at)
+    w.set_pos(f.rear,at.sub(f.turn.mul_vec3(v(0.0,0.0,size.z+0.012))))
+}
+
+pub fn Plan.refresh_stock(mut p:Plan,mut w:bxr.World,k:Kit,s:Sim) {
+    let h=s.here()
+    let count=p.faces.len()
+    let table=Vec.filled(PRODUCTS*7,0u64)
+    let units=Vec.filled(PRODUCTS,0i32)
+    let placed=Vec.filled(count,-1i32)
+    let lengths=[0u64;7]
+    let capacity=[0u64;7]
+    let shown=[0u64;7]
+    let quantity=[0u64;7]
+    let used: [u64;7]=[0;7]
+    for f in p.faces { capacity[f.section]+=1 }
+    for id in 0..PRODUCTS {
+        let n=s.v[h+I_SHELF+id]
+        if n<=0 || !s.listed(id) || !s.fresh(id) { continue }
+        let section=display_section(id)
+        if capacity[section]==0 && section<3 { section=0 }
+        let anchor=s.v[h+I_ANCHOR+id]
+        let actual=if P_STATION[id]<=2 {P_STATION[id]} else {0i32}
+        if anchor>0 && anchor.to_u64()<=count {
+            let at=(anchor-1).to_u64()
+            if p.faces[at].station==actual && placed[at]<0 {
+                placed[at]=id.to_i32()
+                n-=1
+                used[p.faces[at].section]+=1
+            }
+        }
+        if n>0 {
+            table[section*PRODUCTS+lengths[section]]=id
+            lengths[section]+=1
+            units[id]=n
+            quantity[section]+=n.to_u64()
+        }
+    }
+    // Lay out contiguous runs of a flavor. Exhausted varieties leave gaps
+    // instead of painting a single can across the whole wall of a store.
+    for i in 0..count {
+        if placed[i]>=0 { continue }
+        let section=p.faces[i].section
+        let len=lengths[section]
+        let room=capacity[section]-used[section]
+        if len==0 || room==0 { continue }
+        let cursor=shown[section]
+        shown[section]+=1
+        let remaining=quantity[section]
+        if remaining<room && cursor*remaining/room==(cursor+1)*remaining/room { continue }
+        let start=cursor*len/room
+        for j in 0..len {
+            let id=table[section*PRODUCTS+(start+j)%len]
+            if units[id]>0 {
+                placed[i]=id.to_i32()
+                units[id]-=1
+                break
+            }
+        }
+    }
+    for i in 0..count {
+        let sku=placed[i]
+        let second=false
+        if sku>=0 {
+            let id=sku.to_u64()
+            if units[id]>0 && p.faces[i].station==0 {
+                units[id]-=1
+                second=true
+            }
+        }
+        p.faces[i].update(mut w,k,sku,second,i)
+    }
+}

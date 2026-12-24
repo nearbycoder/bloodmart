@@ -1,0 +1,223 @@
+/// The night crew's old wagon. The body is a set of pressed sections over
+/// circular wheel wells. The cabin has its own tapered, chamfered glass shell.
+namespace bloodmart
+
+pub fn skin_quad(mut m:bxr.geo.Mesh, a:math.Vec3,b:math.Vec3,c:math.Vec3,d:math.Vec3,hint:math.Vec3) {
+    let n=b.sub(a).cross(d.sub(a)).normalize_or_zero()
+    let reverse=n.dot(hint)<0.0
+    if reverse { n=n.scale(-1.0) }
+    let p=m.vertex(a,n,0.0,0.0)
+    let _=m.vertex(b,n,1.0,0.0)
+    let _=m.vertex(c,n,1.0,1.0)
+    let _=m.vertex(d,n,0.0,1.0)
+    if reverse {
+        m.triangle(p,p+2,p+1)
+        m.triangle(p,p+3,p+2)
+    } else {
+        m.triangle(p,p+1,p+2)
+        m.triangle(p,p+2,p+3)
+    }
+}
+
+pub fn Kit.strut(k:Kit,mut w:bxr.World,a:math.Vec3,b:math.Vec3,d:f32,shade:u32,shiny:bool=false) -> bxr.Entity {
+    let delta=b.sub(a)
+    let q=math.Quat.from_rotation_arc(math.Vec3.Y,delta.normalize_or_zero())
+    piece(mut w,k.rod,if shiny { k.metal } else { k.plastic },a.lerp(b,0.5),v(d,delta.length(),d),shade,q)
+}
+
+priv fn arch(z:f32) -> f32 {
+    let r=z.abs()-1.356
+    if r.abs()>0.373 { return 0.254 }
+    0.337+std.f32.sqrt(0.373*0.373-r*r)
+}
+priv fn coach_section(z:f32,s:f32) -> [math.Vec3;9] {
+    let over=std.f32.max(0.0,z.abs()-1.99)
+    let slim=over*over*4.10
+    let x=0.908-slim
+    let bonnet=std.f32.max(0.0,z-0.94)
+    let y=0.941-bonnet*0.037-over*over*1.45
+    let low=arch(z)
+    let edge=(y-0.075-low)
+    let flare=std.f32.max(0.0,0.06-(z.abs()-1.356).abs()*0.12)
+    [
+        v((x-0.063)*s,low,z),v((x-0.016+flare*0.7)*s,low+edge*0.14,z),
+        v((x+flare*0.24)*s,low+edge*0.42,z),v(x*s,low+edge*0.85,z),
+        v((x-0.014)*s,y-0.075,z),v((x-0.047)*s,y-0.036,z),
+        v((x-0.123)*s,y-0.014,z),v((x-0.344)*s,y,z),v(0.0,y+0.012,z)
+    ]
+}
+
+pub fn wagon_shell() -> bxr.geo.Mesh {
+    let m=bxr.geo.Mesh.new()
+    let end=2.164f32
+    let stations=Vec<f32>.new()
+    stations.push(-end)
+    stations.push(-2.13)
+    stations.push(-2.055)
+    stations.push(-1.986)
+    for s in [-1.0f32,1.0f32] {
+        let offset=1.356*s
+        stations.push(offset-0.451)
+        stations.push(offset-0.383)
+        for i in 0..=16u64 {
+            stations.push(offset-0.37298*std.f32.cos(PI*i.to_f32()/16.0))
+        }
+        stations.push(offset+0.383)
+        stations.push(offset+0.451)
+    }
+    stations.push(1.986)
+    stations.push(2.055)
+    stations.push(2.13)
+    stations.push(end)
+    for side in [-1.0f32,1.0f32] {
+        for i in 1..stations.len() {
+            let a=coach_section(stations[i-1],side)
+            let b=coach_section(stations[i],side)
+            for j in 0..8u64 {
+                skin_quad(mut m,a[j],a[j+1],b[j+1],b[j],v(side,0.62,0.0))
+            }
+        }
+    }
+    for side in [-1.0f32,1.0f32] {
+        let a=coach_section(end*side,1.0)
+        let b=coach_section(end*side,-1.0)
+        for i in 0..6u64 { skin_quad(mut m,a[i],b[i],b[i+1],a[i+1],v(0.0,0.0,side)) }
+        skin_quad(mut m,a[6],b[6],b[7],a[7],v(0.0,0.0,side))
+    }
+    m.recompute_normals(1.32)
+    m
+}
+
+priv fn windshield(y:f32) -> [math.Vec3;8] {
+    let t=(y-0.91)/0.505
+    let x=0.826-0.151*t
+    let z=0.97-0.596*t
+    let a= -1.99+0.272*t
+    [v(x,y,z-0.074),v(x-0.093,y,z),v(-x+0.093,y,z),v(-x,y,z-0.074),
+     v(-x,y,a+0.073),v(-x+0.067,y,a),v(x-0.067,y,a),v(x,y,a+0.073)]
+}
+
+pub fn wagon_glass() -> bxr.geo.Mesh {
+    let m=bxr.geo.Mesh.new()
+    let a=windshield(0.904)
+    let b=windshield(1.417)
+    for j in 0..8u64 {
+        let k=(j+1)%8
+        skin_quad(mut m,a[j],b[j],b[k],a[k],a[j].add(a[k]).sub(v(0.0,1.81,-1.02)))
+    }
+    m
+}
+
+pub fn wagon_rubber() -> bxr.geo.Mesh {
+    turned([v(0.184,-0.089,0.184),v(0.267,-0.107,0.267),v(0.308,-0.102,0.308),v(0.326,-0.074,0.326),
+        v(0.329,-0.028,0.329),v(0.324,-0.018,0.324),v(0.329,-0.012,0.329),
+        v(0.329,0.067,0.329),v(0.321,0.087,0.321),v(0.296,0.101,0.296),v(0.269,0.112,0.269),
+        v(0.215,0.109,0.215),v(0.2,0.104,0.2),v(0.178,0.072,0.178)],28)
+}
+
+pub fn wagon_rim() -> bxr.geo.Mesh {
+    let m=turned([v(0.203,-0.067,0.203),v(0.201,0.107,0.201),v(0.19,0.111,0.19),
+        v(0.18,0.082,0.18),v(0.156,0.076,0.156),v(0.154,0.064,0.154)],24)
+    for i in 0..9u64 {
+        let a=i.to_f32()*PI*2.0/9.0
+        let b=a+0.311
+        let p=0.046f32
+        let r=0.174f32
+        skin_quad(mut m,v(std.f32.sin(a)*p,0.115,std.f32.cos(a)*p),
+            v(std.f32.sin(b+0.18)*p,0.115,std.f32.cos(b+0.18)*p),v(std.f32.sin(b)*r,0.075,std.f32.cos(b)*r),
+            v(std.f32.sin(a)*r,0.075,std.f32.cos(a)*r),math.Vec3.Y)
+    }
+    m
+}
+
+pub fn Plan.car(mut p:Plan,mut w:bxr.World,k:Kit,at:math.Vec3,paint:u32,detail:bool) {
+    let root=k.root(mut w,at,yaw(if detail { HALF_PI+0.024 } else { PI }))
+    let start=w.slots()
+    let _=k.shade(mut w,v(0.0,-0.007,0.0),3.34,6.43)
+    let _=k.shade(mut w,v(0.0,-0.005,0.0),2.64,5.053)
+    let _=k.box(mut w,v(0.0,0.38,0.0),v(1.482,0.369,3.98),BLACK)
+    let _=piece(mut w,k.coach,k.paint,math.Vec3.ZERO,math.Vec3.ONE,paint)
+    let _=piece(mut w,k.roofline,k.glazing,math.Vec3.ZERO,math.Vec3.ONE,0x1a2131)
+    let _=piece(mut w,k.cushion,k.paint,v(0.0,1.421,-0.67),v(1.405,0.086,2.16),paint)
+    for side in [-1.0f32,1.0f32] {
+        let sign=yaw(if side<0.0 { PI } else { 0.0 })
+        let edge=side*0.904
+        let q=roll(-side*HALF_PI)
+        let _=piece(mut w,k.rod,k.plain,v(0.0,0.041,side*1.35),v(0.42,1.6,0.04),0x1e202a,roll(HALF_PI))
+        for z in [-1.356f32,1.356f32] {
+            let pos=v(0.827*side,0.317,z)
+            let _=piece(mut w,k.rod,k.plain,v(0.777*side,0.34,z),v(0.744,0.135,0.738),0x0c101a,q)
+            let _=piece(mut w,k.tire,k.plain,pos,math.Vec3.ONE,0x1e1c28,q)
+            let _=piece(mut w,k.rim,k.metal,pos,math.Vec3.ONE,0xcec7b8,q)
+            let _=piece(mut w,k.rod,k.plain,v(0.892*side,0.317,z),v(0.39,0.012,0.39),COAL,q)
+            let _=piece(mut w,k.rod,k.metal,v(0.942*side,0.317,z),v(0.137,0.027,0.137),CHROME,q)
+            if detail {
+                let _=piece(mut w,k.rod,k.plastic,v(0.958*side,0.317,z),v(0.073,0.011,0.073),INK,q)
+                let _=piece(mut w,k.hoop,k.metal,v(0.938*side,0.317,z),v(0.421,0.137,0.421),0xe0dbd9,q)
+                let _=k.shade(mut w,v(0.868*side,-0.002,z),0.811,1.1)
+                let _=k.box(mut w,v(0.838*side,0.222,z-0.373),v(0.176,0.244,0.023),INK,pitch(-0.14))
+            }
+        }
+        let _=k.strut(mut w,v(0.799*side,0.906,0.936),v(0.634*side,1.427,0.338),0.093,paint)
+        let _=k.strut(mut w,v(0.8*side,0.904,-1.969),v(0.666*side,1.422,-1.692),0.128,paint)
+        let _=k.strut(mut w,v(0.789*side,0.910,0.904),v(0.629*side,1.428,0.278),0.019,CHROME,true)
+        let _=k.strut(mut w,v(0.677*side,1.419,-1.695),v(0.677*side,1.419,0.351),0.029,CHROME,true)
+        for z in [-0.165f32,-1.11f32] {
+            let _=k.box(mut w,v(0.754*side,1.163,z),v(0.03,0.537,0.082),INK,roll(0.289*side))
+            if detail {
+                let _=k.box(mut w,v(0.773*side,1.163,z-0.031),v(0.023,0.526,0.014),CHROME,roll(0.289*side))
+                let _=k.round(mut w,v(edge,0.832,z+0.178),v(0.047,0.035,0.17),0xb7b3ab)
+                let _=k.box(mut w,v(edge,0.811,z+0.178),v(0.036,0.014,0.15),BLACK)
+            }
+        }
+        let _=k.round(mut w,v(edge,0.623,0.0),v(0.053,0.213,1.73),0x9d623d)
+        for z in [-1.94f32,1.94f32] {
+            let _=k.round(mut w,v(0.898*side,0.63,z),v(0.051,0.184,0.269),0x9d623d)
+            let _=k.bulb(mut w,v(0.914*side,0.829,z),v(0.026,0.062,0.138),if z>0.0 { 0xff9630 } else { 0xfa1632 })
+        }
+        for y in [0.773f32,0.901f32] {
+            let _=piece(mut w,k.soft,k.metal,v((if y>0.8 { 0.857 } else { 0.921 })*side,y,-0.034),v(0.033,0.017,3.96),CHROME)
+        }
+        let _=k.box(mut w,v(edge,0.485,0.0),v(0.06,0.053,1.755),INK)
+        if detail {
+            for z in [0.823f32,-0.149f32,-0.857f32] {
+                let _=k.box(mut w,v(0.927*side,0.651,z),v(0.009,0.38,0.012),0x302127)
+            }
+            for y in [0.54f32,0.576f32,0.633f32,0.703f32] {
+                let _=k.box(mut w,v(0.932*side,y,0.0),v(0.004,0.006,1.61),0x734025)
+            }
+            let _=k.strut(mut w,v(0.795*side,0.903,0.721),v(0.951*side,1.02,0.68),0.052,INK)
+            let _=piece(mut w,k.cushion,k.paint,v(0.983*side,1.045,0.684),v(0.207,0.132,0.097),paint)
+            let _=piece(mut w,k.cushion,k.glazing,v(0.992*side,1.047,0.637),v(0.18,0.112,0.013),0x8499b9)
+            for z in [-1.44f32,-0.626f32,0.082f32] {
+                let _=k.round(mut w,v(0.503*side,1.498,z),v(0.071,0.114,0.124),BLACK)
+                let _=piece(mut w,k.rod,k.metal,v(0.0,1.537,z),v(0.035,0.99,0.035),CHROME,q)
+            }
+            let _=k.strut(mut w,v(0.513*side,1.521,-1.528),v(0.513*side,1.521,0.133),0.044,CHROME,true)
+        }
+        let z=2.163*side
+        let _=piece(mut w,k.soft,k.metal,v(0.0,0.394,z),v(1.764,0.17,0.174),0xcbc3bc)
+        let _=k.round(mut w,v(0.0,0.386,2.24*side),v(1.69,0.07,0.061),INK)
+        let _=k.round(mut w,v(0.0,0.654,2.168*side),v(1.531,0.29,0.048),BLACK)
+        let _=k.round(mut w,v(0.0,0.628,2.205*side),v(0.47,0.217,0.026),0xe0d5ac)
+        if detail { let _=k.feature(mut w,0,v(0.0,0.628,2.219*side),0.446,0.20,sign) }
+        for i in [-1.0f32,1.0f32] {
+            let beam=if side>0.0 { 0xffedc3 } else { 0xf61f1a }
+            let _=piece(mut w,k.soft,k.metal,v(0.548*i,0.679,2.195*side),v(0.434,0.207,0.032),CHROME)
+            for j in 0..2u64 {
+                let x=(0.449+0.196*j.to_f32())*i
+                let _=piece(mut w,k.soft,k.light,v(x,0.687,2.213*side),v(0.178,0.128,0.022),beam)
+            }
+            let _=k.bulb(mut w,v(0.579*i,0.573,2.211*side),v(0.34,0.046,0.026),if side>0.0 { 0xff9d23 } else { IVORY })
+            let _=piece(mut w,k.sheet,k.halo,v(0.55*i,0.693,2.246*side),v(0.87,0.563,1.0),beam,sign)
+        }
+        let _=k.round(mut w,v(0.0,0.82,2.163*side),v(1.41,0.042,0.069),CHROME)
+        if detail {
+            for j in 0..5u64 {
+                let _=k.box(mut w,v(0.0,0.536+0.048*j.to_f32(),2.195*side),v(0.66,0.01,0.012),0x757281)
+            }
+        }
+    }
+    attach_range(mut w,root,start)
+    p.neighbors.push(root)
+}

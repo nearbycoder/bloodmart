@@ -1,11 +1,12 @@
-import {S,L,O} from './ids.js'
+import {S,L,O,I} from './ids.js'
 import {products} from '../content/catalog.mjs'
-import {labels} from '../content/world.mjs'
+import {labels,locations,decorations} from '../content/world.mjs'
 import {loadArt,surface} from './ink.js'
 import {drawCell} from './wrappers.js'
 import {fascia,stamps} from './signage.js'
 import {falloff,glazing,material,skyline} from './surfaces.js'
 import {pointOfSale,talk,idCard,printReceipt,camera} from './screens.js'
+import {details,reflectedFacade,brickwork,sidewalk,channelLetters,pumpMeters,pegboard,tagSheet} from './details.js'
 import {chatter} from './guide.js'
 
 export async function makeTextures(renderer,store){
@@ -22,6 +23,11 @@ export async function makeTextures(renderer,store){
   set(4,fascia(logo))
   set(5,stamps(logo))
   set(6,ads)
+  set(21,details(logo))
+  set(23,brickwork())
+  set(24,channelLetters(logo))
+  set(25,sidewalk())
+  set(28,pegboard())
   set(7,falloff())
   set(8,glazing())
   for(let i=9;i<=12;i++)set(i,material(i))
@@ -30,16 +36,18 @@ export async function makeTextures(renderer,store){
   const redraw=(index,fn,c,s,arg=logo)=>{fn(c,s,arg);set(index,c.canvas)}
   const ids=[-2,-2,-2,-2,-2]
   let last=-1,motion=-1,weather=-1,clock=-1,person=-1,tid=-1,text=null,serial=-1,priv=-1,name='',cam=-1,screen=-1
-  let layout=-1,epoch=-1,notice='',warn=false
+  const costs=new Int32Array(products.length*2)
+  let pricePlace=-1,rival=-1,meter=null,exterior=-1,layout=-1,epoch=-1,notice='',warn=false
   const api={
     logo,menu,live,pos,art,card,tape,
     notice(message,alert=false){notice=message;warn=alert;last=-1},
     updateMenu:()=>set(15,menu.canvas),
     update(s,t){
-      const {v}=s
+      s.view()
       if(s.epoch!==epoch){last=-1;epoch=s.epoch;tid=serial=-1}
-      const plan=((v[S.SITE]*4+s.local(L.FLOOR))*2+v[S.LEFT])*16+(s.local(L.UPGRADES)&15)
+      const plan=((s.v[S.SITE]*4+s.local(L.FLOOR))*2+s.v[S.LEFT])*16+(s.local(L.UPGRADES)&15)
       if(plan!==layout){s.bake(renderer);layout=plan}
+      const {v}=s // baking may have grown the Wasm heap
       const relay=Math.floor(t*4)
       if(cam!==v[S.CAMERA]||relay!==screen) {
         cam=v[S.CAMERA];screen=relay
@@ -49,13 +57,40 @@ export async function makeTextures(renderer,store){
       last=s.rev;motion=s.flights
       const time=v[S.TIME_OF_DAY],minute=time<270?0:time<370?1:time<1060?2:time<1230?3:0
       const city=v[S.SITE]*4+minute
+      const street=(city*16+s.local(L.DECOR))*2+Number(s.has(1))
+      if(weather!==v[S.WEATHER]||exterior!==street){
+        const site=locations[v[S.SITE]],decor=s.local(L.DECOR)
+        const tint=decor?decorations[decor][2]:site.color
+        if(street!==exterior)set(22,reflectedFacade(logo,site.id,tint))
+        renderer.setNeighborhood(-site.plan[0]/2-Number(s.has(1)),site.plan[1],[.06,.77,1][v[S.WEATHER]],minute===2?1:minute===0?0:.39,parseInt(tint.slice(1),16),site.id)
+        exterior=street
+      }
       if(weather!==v[S.WEATHER]||clock!==city){
         weather=v[S.WEATHER];clock=city
         set(19,skyline(v[S.SITE],time,weather))
       }
+      if(s.local(L.PUMPS)>0) {
+        const meters=[s.local(L.PRICE_GAS),v[S.PUMP],v[S.GALLONS],v[S.FUEL],v[S.PRICE_LOCK],v[S.BLACKOUT]]
+        if(!meter||meters.some((item,index)=>item!==meter[index])) {
+          meter=meters
+          set(26,pumpMeters(...meter))
+        }
+      }
       let touched=false
       const sku=s.local(L.LABEL)-1,brand=labels[s.local(L.LABEL_NAME)]
-      if(priv!==sku||sku>=0&&brand!==name){
+      const changed=priv!==sku||sku>=0&&brand!==name
+      let priced=changed||pricePlace!==v[S.SITE]||rival!==v[S.RIVAL]
+      const offset=s.base
+      for(let i=0;i<products.length;i++){
+        if(costs[i]!==v[offset+I.PRICE+i]||costs[i+products.length]!==v[offset+I.PROMO+i]){priced=true;break}
+      }
+      if(priced){
+        costs.set(v.subarray(offset+I.PRICE,offset+I.PRICE+products.length))
+        costs.set(v.subarray(offset+I.PROMO,offset+I.PROMO+products.length),products.length)
+        pricePlace=v[S.SITE];rival=v[S.RIVAL]
+        set(27,tagSheet(products,s,{local:I,brandId:sku,brand,rival}))
+      }
+      if(changed){
         if(priv>=0)paint(priv,'')
         priv=sku;name=brand
         if(priv>=0)paint(priv,name)

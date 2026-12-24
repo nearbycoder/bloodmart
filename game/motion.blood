@@ -48,7 +48,8 @@ pub fn Plan.guests(mut p: Plan, mut w: bxr.World, k: Kit) {
     w.set_shown(ghost,false)
 }
 
-pub fn Plan.operate(mut p: Plan, hit: i32) {
+pub fn Plan.operate(mut p: Plan, hit: i32,x:f32=0.0) {
+    p.switch_at=x
     p.open_for = if hit == HIT_OVEN { 0.72 } else if hit == HIT_DOOR { 2.0 } else { 2.9 }
     p.activity = hit
 }
@@ -119,10 +120,20 @@ pub fn Plan.animate(mut p: Plan, mut w: bxr.World, s: Sim, t: f32, dt: f32, head
     let size = 0.46+0.18*s.v[S_SPILL].to_f32()
     w.set_scale(p.puddle,v(size,1.0,size))
     for i in 0..p.bin.len() { w.set_shown(p.bin[i],i.to_i32() < s.v[S_TRASH]) }
+    for i in 0..p.nozzles.len() {
+        let e=p.nozzles[i]
+        let active=p.nozzles.len().to_i32()-i.to_i32()==s.v[S_PUMP] && s.v[S_PRICE_LOCK]==1 && open
+        let hinge=v(0.0,-0.166,0.061)
+        let pose=pitch(if active {0.762} else {0.0})
+        let q=w.rot(e).slerp(pose,1.0-std.f32.exp(-6.34*dt))
+        w.set_pos(e,v(-0.477,1.07,0.236).add(hinge).sub(q.mul_vec3(hinge)))
+        w.set_rot(e,q)
+    }
     let hot = s.v[S_MACHINE]
     let progress = s.v[S_PROGRESS].to_f32()/std.f32.max(1.0,s.v[S_PROCESS_TIME].to_f32())
     for m in mut p.moves {
         let active = p.activity == m.key && p.open_for > 0.0
+        if m.key==HIT_COOLER || m.key==HIT_FREEZER { active=active && (m.origin.x-p.switch_at).abs()<=0.51 }
         if m.key == HIT_BOX { active = s.v[S_BOX_QTY] > 0 }
         if m.key == HIT_BREAKER { active = dark }
         if m.key >= HIT_COFFEE && m.key < HIT_OVEN { active = hot == 3+m.key-HIT_COFFEE && progress < 1.0 }

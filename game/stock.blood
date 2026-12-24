@@ -30,6 +30,7 @@ pub fn Sim.discard(mut s: Sim, id: u64) -> i32 {
     s.v[h + I_SHELF + id] = 0
     s.v[h + I_BACK + id] = 0
     s.v[h + I_EXPIRES + id] = 0
+    s.v[h + I_ANCHOR + id] = 0
     if s.v[S_BOX_ID] == id.to_i32() {
         s.v[S_BOX_ID] = -1
         s.v[S_BOX_QTY] = 0

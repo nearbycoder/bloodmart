@@ -1,0 +1,24 @@
+/// Continuous 360-degree scenery. The final courses close above the viewer
+/// so looking straight up never exposes the end of a billboard.
+namespace bloodmart
+pub fn horizon() -> bxr.geo.Mesh {
+    let dome=bxr.geo.Mesh.new()
+    let rows=[v(23.5,-0.55,0.0),v(23.5,8.9,0.548),v(23.5,16.9,0.995),v(20.1,21.2,0.998),v(0.0,22.7,0.9999)]
+    let seg=72u64
+    for i in 0..5u64 {
+        let row=rows[i]
+        for j in 0..=seg {
+            let u=j.to_f32()/seg.to_f32()
+            let (sn,cs)=std.f32.sin_cos((2.0*u-1.0)*PI)
+            let n=v(-sn,0.0,-cs)
+            let _=dome.vertex(v(sn*row.x,row.y,cs*row.x),n,1.0-u,row.z)
+            if i>0 && j>0 {
+                let a=((i-1)*(seg+1)+j-1).to_u32()
+                let b=a+seg.to_u32()+1
+                dome.triangle(a,b+1,a+1)
+                dome.triangle(a,b,b+1)
+            }
+        }
+    }
+    dome
+}

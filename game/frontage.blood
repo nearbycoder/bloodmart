@@ -1,0 +1,127 @@
+/// Rounded pressed canopy, the pair of light tubes and the header use the
+/// same section. The long dimension follows the length of this location.
+namespace bloodmart
+
+pub fn canopy() -> bxr.geo.Mesh {
+    let m=bxr.geo.Mesh.new()
+    let outline=[math.Vec3.ZERO;24]
+    for i in 0..11u64 {
+        let angle=i.to_f32()*(HALF_PI/10.0)
+        let (s,c)=std.f32.sin_cos(angle)
+        outline[i]=v(-0.145-0.355*c,0.0,0.447+0.053*s)
+        outline[23-i]=v(-0.145-0.355*c,0.0,-0.447-0.053*s)
+    }
+    outline[11]=v(0.5,0.0,0.5)
+    outline[12]=v(0.5,0.0,-0.5)
+    for i in 0..24u64 {
+        let a=outline[i]
+        let b=outline[(i+1)%24]
+        let up=v(0.0,0.5,0.0)
+        skin_quad(mut m,a.sub(up),b.sub(up),b.add(up),a.add(up),a)
+        for side in [-1.0f32,1.0f32] {
+            let d=up.scale(side)
+            let n=math.Vec3.Y.scale(side)
+            let p=m.vertex(a.add(d),n,0.0,0.0)
+            let _=m.vertex(b.add(d),n,0.0,1.0)
+            let _=m.vertex(d,n,1.0,1.0)
+            if a.cross(b).dot(n)>0.0 { m.triangle(p,p+1,p+2) }
+            else { m.triangle(p,p+2,p+1) }
+        }
+    }
+    m
+}
+
+pub fn Plan.canopy(mut p:Plan,mut w:bxr.World,k:Kit) {
+    let front=p.left
+    let middle=2.25-p.depth*0.5
+    let span=p.depth+0.87
+    let q=yaw(-HALF_PI)
+    // Outside, light hits painted metal louvers with a lip along both edges.
+    let x=front-0.756
+    let _=piece(mut w,k.eave,k.metal,v(x,3.535,middle),v(1.504,0.086,span+0.027),0x332633)
+    let _=piece(mut w,k.eave,k.enamel,v(x,3.087,middle),v(1.48,0.831,span),p.brand)
+    let _=piece(mut w,k.eave,k.plain,v(x,2.617,middle),v(1.47,0.104,span),0x3b2630)
+    let _=piece(mut w,k.eave,k.metal,v(x,2.645,middle),v(1.509,0.048,span+0.035),0x89564e)
+    for y in [2.757f32,2.824f32] {
+        p.lamps.push(piece(mut w,k.eave,k.light,v(x,y,middle),v(1.514,0.031,span+0.035),0xff8b27))
+    }
+    let _=piece(mut w,k.sheet,k.halo,v(front-1.55,2.795,middle),v(span*1.4,0.627,1.0),0xff600e,q)
+    let count=(p.depth/1.87+0.64).to_u64()
+    let pitch_z=(p.depth-0.40)/count.to_f32()
+    for j in 0..count {
+        let z=p.rear+0.20+(j.to_f32()+0.5)*pitch_z
+        let _=k.box(mut w,v(front-0.777,2.549,z),v(1.293,0.044,pitch_z-0.022),0xb09f8c)
+        let _=k.round(mut w,v(front-0.773,2.515,z),v(0.354,0.072,1.292),0x5c4438)
+        p.light(mut w,k,v(front-0.773,2.468,z),v(0.269,0.041,1.209),0xffdda9)
+        for side in [-1.0f32,1.0f32] {
+            let _=k.box(mut w,v(front-0.773+side*0.165,2.474,z),v(0.025,0.058,1.22),0x594044)
+        }
+        p.lamps.push(piece(mut w,k.floor,k.halo,v(front-0.773,2.442,z),v(1.5,1.0,2.22),0xffb55e,pitch(PI)))
+        let _=k.shade(mut w,v(front-0.176,0.009,z),0.64,2.76)
+    }
+    let _=piece(mut w,k.sheet,k.halo,v(front-1.523,3.151,middle),v(7.034,1.854,1.0),0xff2807,q)
+    let _=piece(mut w,k.sheet,k.letters,v(front-1.592,3.139,middle),v(4.99,0.954,1.0),WHITE,q)
+    // Narrow courses and stone sill, rounded corner guards.
+    for a in [p.rear,2.25f32] {
+        let _=piece(mut w,k.cube,k.brick,v(front,1.294,a),v(0.365,2.607,0.306))
+        let _=k.box(mut w,v(front,0.078,a),v(0.41,0.146,0.343),0x352731)
+        let _=k.box(mut w,v(front-0.203,1.74,a),v(0.072,0.354,0.141),INK)
+        p.light(mut w,k,v(front-0.26,1.74,a),v(0.069,0.297,0.094),0xffba70)
+    }
+    for sign in [-1.0f32,1.0f32] {
+        let z=-0.72+sign*0.887
+        let _=k.box(mut w,v(front,1.176,z),v(0.208,2.351,0.092),0x332832)
+        let _=piece(mut w,k.cube,k.metal,v(front-0.108,1.178,z),v(0.02,2.317,0.026),0x7c7368)
+    }
+    let _=k.box(mut w,v(front,2.369,-0.72),v(0.262,0.199,1.881),0x332b32)
+    let _=k.round(mut w,v(front-0.142,2.379,-0.72),v(0.092,0.142,0.314),INK)
+    let _=k.bulb(mut w,v(front-0.192,2.361,-0.72),v(0.021,0.017,0.028),0x61ffd3)
+    let _=k.mark(mut w,18,v(front-0.132,1.921,-2.56),1.069,0.374,q)
+    let _=piece(mut w,k.sheet,k.halo,v(front-0.154,1.921,-2.56),v(1.63,1.021,1.0),0xff1b12,q)
+    let _=k.box(mut w,v(front-0.085,1.921,-2.56),v(0.08,0.41,1.11),INK)
+    for z in [-3.01f32,-2.11f32] {let _=k.box(mut w,v(front-0.085,2.216,z),v(0.014,0.34,0.012),COAL)}
+}
+
+pub fn Plan.ice(mut p:Plan,mut w:bxr.World,k:Kit) {
+    let q=yaw(-HALF_PI)
+    let cold:u32=0xf2e6d1
+    let at=v(p.left-0.637,0.0,1.206)
+    let chest=k.root(mut w,at,q)
+    let from=w.slots()
+    let _=k.shade(mut w,v(0.0,0.009,0.0),2.35,1.43)
+    let _=k.box(mut w,v(0.0,0.073,0.0),v(1.374,0.138,0.729),0x64443d)
+    let _=k.round(mut w,v(0.0,0.483,0.0),v(1.42,0.801,0.798),cold)
+    let _=k.feature(mut w,1,v(0.0,0.478,0.402),1.324,0.718)
+    let _=k.box(mut w,v(0.0,1.062,-0.258),v(1.418,0.484,0.287),cold)
+    for side in [-1.0f32,1.0f32] {
+        let turn=yaw(side*HALF_PI)
+        let _=k.feature(mut w,2,v(0.716*side,0.515,0.015),0.525,0.274,turn)
+        let _=k.round(mut w,v(0.707*side,1.075,-0.002),v(0.048,0.102,0.938),cold,pitch(0.555))
+        let _=k.round(mut w,v(0.709*side,0.931,0.026),v(0.045,0.352,0.484),cold,pitch(0.53))
+        let turn2=pitch(-1.016)
+        let x=side*0.338
+        let _=k.round(mut w,v(x,1.044,0.018),v(0.646,0.893,0.034),0x765345,turn2)
+        let _=k.round(mut w,v(x,1.064,0.041),v(0.613,0.861,0.054),0xe2d7c5,turn2)
+        for offset in [-0.19f32,0.19f32]{
+            let _=piece(mut w,k.soft,k.metal,v(x+offset,1.318,-0.287),v(0.084,0.053,0.086),0x91867b,turn2)
+        }
+        let _=k.round(mut w,v(x,0.944,0.333),v(0.223,0.068,0.066),0x413339,turn2)
+        let _=k.round(mut w,v(x,0.968,0.353),v(0.214,0.048,0.051),CHROME,turn2)
+    }
+    let _=k.round(mut w,v(0.0,1.31,-0.367),v(1.482,0.054,0.116),0xb6ac9a)
+    let _=k.box(mut w,v(0.0,0.851,0.413),v(1.466,0.047,0.053),0x977467)
+    attach_range(mut w,chest,from)
+    p.wall(v(at.x,0.66,at.z),v(0.829,1.32,1.492))
+    for x in [-0.821f32,0.821f32] {
+        k.guard(mut w,v(p.left-1.233,0.0,at.z+x))
+    }
+}
+
+pub fn Kit.guard(k:Kit,mut w:bxr.World,at:math.Vec3) {
+    let _=piece(mut w,k.rod,k.metal,at.add(v(0.0,0.035,0.0)),v(0.166,0.07,0.166),0x735131)
+    let _=piece(mut w,k.rod,k.plastic,at.add(v(0.0,0.422,0.0)),v(0.105,0.84,0.105),0xed991a)
+    let _=k.oval(mut w,at.add(v(0.0,0.842,0.0)),v(0.106,0.064,0.106),0xed991a)
+    for y in [0.672f32,0.781f32] {
+        let _=piece(mut w,k.rod,k.plastic,at.add(v(0.0,y,0.0)),v(0.11,0.052,0.11),0xffedbe)
+    }
+}
