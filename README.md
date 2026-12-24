@@ -1,8 +1,10 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# Store VR
+# Bloodmart
 
-Created in [T3 Code](https://t3.codes).
+A convenience store sim for Meta Quest, Android XR, desktop and phones, written in Blood with Blood XR. [Play it in your browser](https://nearbycoder.github.io/bloodmart/play.html) or [see the site](https://nearbycoder.github.io/bloodmart/).
+
+Built in [T3 Code](https://t3.codes). MIT licensed. Art, cast and sound sources are listed in `assets/`.
 
 ## Playing in a headset
 
