@@ -1,0 +1,141 @@
+/// Deputy Crumbs has nineteen thousand opinions and sixteen bones. Bind
+/// landmarks come from the same surface generator as the skinned mesh.
+namespace bloodmart
+
+pub const CRUMBS:u64=12
+
+pub struct Bandit {
+    root:bxr.Entity
+    mesh:bxr.Entity
+    treats:bxr.Entity
+    shade:bxr.Entity
+    enabled:bool=false
+    fed:bool=false
+    start:f32=0.0
+    blink:f32=0.0
+    look:f32=0.0
+    lean:f32=0.0
+    distance:f32=0.0
+    rot:[math.Quat;16]=[math.Quat.IDENTITY;16]
+    delta:[math.Vec3;16]=[math.Vec3.ZERO;16]
+}
+
+pub fn Bandit.new(mut w:bxr.World,k:Kit) -> Bandit {
+    let root=k.root(mut w,math.Vec3.ZERO)
+    let e=piece(mut w,k.actors[CRUMBS],k.wardrobe,math.Vec3.ZERO,math.Vec3.ONE,WHITE,math.Quat.IDENTITY,CRUMBS.to_f32())
+    w.set_parent(e,.Some(root))
+    let snack=piece(mut w,k.near[3],k.ruckus,math.Vec3.ZERO,dimensions(10).scale(0.729))
+    w.set_parent(snack,.Some(root))
+    let shade=k.shade(mut w,math.Vec3.ZERO,0.47,0.366)
+    w.set_shown(root,false)
+    w.set_shown(shade,false)
+    Bandit {root,mesh:e,treats:snack,shade}
+}
+
+priv fn Bandit.pose(mut a:Bandit,j:u64,local:math.Quat) {
+    let i=j*3
+    let p=v(CRUMB_BIND[i],CRUMB_BIND[i+1],CRUMB_BIND[i+2])
+    let at=p
+    let q=local
+    if j>0 {
+        let parent=CRUMB_PARENTS[j].to_u64()
+        at=a.rot[parent].mul_vec3(p).add(a.delta[parent])
+        q=a.rot[parent].mul(local)
+    }
+    a.rot[j]=q
+    a.delta[j]=at.sub(q.mul_vec3(p))
+}
+
+pub fn Bandit.show(mut a:Bandit,mut w:bxr.World,p:Plan,s:Sim,t:f32,dt:f32,viewer:math.Vec3) {
+    let active=s.v[S_INCIDENT]==EV_ANIMAL
+    if active && (!a.enabled || a.fed) {
+        a.enabled=true
+        a.fed=false
+        a.start=t
+        w.set_shown(a.root,true)
+    }
+    if !a.enabled {return}
+    if !active && !a.fed {
+        a.fed=true
+        a.start=t
+    }
+    let elapsed=t-a.start
+    if !active && elapsed>2.804 {
+        a.enabled=false
+        w.set_shown(a.root,false)
+        w.set_shown(a.shade,false)
+        return
+    }
+    let feast=if active {0.0f32} else {fade01((elapsed-0.259)/0.204)}
+    let jump=if active {1.0-fade01(elapsed/0.583)} else {fade01((elapsed-2.03)/0.698)}
+    let lift=std.f32.sin(jump*PI)*0.206
+    let d=p.side
+    let perch=v(-0.624*d,0.947,-1.112)
+    let spot=perch.add(v(-0.844*d*jump,lift-jump*jump*1.698,-0.758*jump))
+    let turn=0.283*d+0.042*std.f32.sin(t*2.748)-1.415*d*jump
+    let q=yaw(turn)
+    w.set_pos(a.root,spot)
+    w.set_rot(a.root,q)
+    let relative=viewer.sub(spot.add(v(0.0,0.5,0.069)))
+    a.distance=relative.length()
+    let side=std.f32.atan2(relative.x,relative.z)
+    let eat=feast*std.f32.sin(elapsed*14.174)
+    a.look=approach(a.look,std.f32.clamp(side-turn,-0.68,0.68)*(1.0-feast*0.92),8.774,dt)
+    a.lean=approach(a.lean,std.f32.clamp(relative.y/std.f32.max(0.3,a.distance),-0.34,0.31),5.172,dt)
+    a.blink=saturate((std.f32.cos(t*2.154+1.751)-0.991)*128.0)
+    let breathe=std.f32.sin(t*4.824)
+    let curious=std.f32.sin(t*2.138+0.63)
+    let twitch=std.f32.sin(t*9.334)
+    a.pose(0,pitch(jump*0.32))
+    a.pose(1,roll(0.037*curious).mul(pitch(0.026*breathe+0.058*feast)))
+    a.pose(2,pitch(0.026*twitch).mul(yaw(a.look*0.263)))
+    a.pose(3,yaw(0.781*a.look+0.104*curious).mul(pitch(-a.lean+0.049*breathe+0.321*feast+0.047*eat)).mul(roll(0.199*curious+0.077*twitch)))
+    for i in 0..2u64 {
+        let sign=1.0-i.to_f32()*2.0
+        let arm=4+i*3
+        a.pose(arm,roll(sign*(0.052*curious+0.164*(1.0-feast))).mul(pitch(0.062*breathe-0.14*feast)))
+        a.pose(arm+1,pitch(0.27*(1.0-feast)+0.086*eat).mul(yaw(0.116*sign*(1.0-feast))))
+        a.pose(arm+2,roll(-sign*0.264*(1.0-feast)).mul(yaw(sign*0.243*twitch)))
+    }
+    a.pose(10,pitch(0.022+feast*(0.179+0.16*eat)))
+    a.pose(11,roll(0.264*saturate(twitch*2.18-1.0)*saturate(curious)).mul(pitch(0.053*breathe)))
+    a.pose(12,roll(-0.19*saturate(-twitch*1.854-0.96)).mul(pitch(-0.052*breathe)))
+    a.pose(13,yaw(0.127*curious))
+    a.pose(14,yaw(0.154*breathe).mul(roll(-0.159*curious)))
+    a.pose(15,roll(0.249*breathe).mul(pitch(0.135*twitch)))
+    w.set_shown(a.shade,jump<0.09)
+    w.set_pos(a.shade,perch)
+    w.set_shown(a.treats,!active)
+    if !active {
+        let toss=fade01(elapsed/0.406)
+        let hug=0.316-0.015*eat
+        let dest=v(0.0,hug,0.177)
+        let staff=q.conjugate().mul_vec3(v(-0.076*d,1.064,-0.444).sub(spot))
+        let point=staff.lerp(dest,toss)
+        point.y+=std.f32.sin(PI*toss)*0.199
+        w.set_pos(a.treats,point)
+        w.set_rot(a.treats,yaw(0.077*breathe).mul(roll(-0.514+0.517*toss+0.05*twitch)))
+        w.set_scale(a.treats,dimensions(10).scale(0.738-0.021*eat))
+    }
+}
+
+pub fn Bandit.write(a:Bandit,mesh:u32,mut out:[f32]) {
+    let at=CRUMBS*POSE_FLOATS
+    out[at+132]=if a.enabled {102.0} else {-1.0}
+    out[at+133]=mesh.to_f32()
+    out[at+134]=a.distance*1.19
+    if !a.enabled {return}
+    for j in 0..16u64 {
+        let k=at+j*8
+        let q=a.rot[j]
+        let p=a.delta[j]
+        out[k]=q.x
+        out[k+1]=q.y
+        out[k+2]=q.z
+        out[k+3]=q.w
+        out[k+4]=p.x
+        out[k+5]=p.y
+        out[k+6]=p.z
+    }
+    out[at+128]=a.blink
+}

@@ -14,7 +14,7 @@ pub fn valid_save(v: [i32]) -> bool {
     if !absent_or(v[S_MACHINE],8) || !valid(v[S_PROCESS],4) || !valid(v[S_METHOD],3) { return false }
     if v[S_DAY] < 1 || v[S_DAY] > 1000000 || !valid(v[S_ZONE],11) || !valid(v[S_WEATHER],3) { return false }
     if v[S_ELAPSED] < 0 || v[S_ELAPSED] > 4000000 || v[S_GIVEN] < 0 || v[S_GIVEN] > 1000000 { return false }
-    if v[S_REACH] < 0 || v[S_REACH] > 3 || v[S_HEIGHT] < -20 || v[S_HEIGHT] > 20 { return false }
+    if v[S_REACH] < 0 || v[S_REACH] > 3 || v[S_HEIGHT] < -TALLEST || v[S_HEIGHT] > TALLEST { return false }
     for i in 0..O_SKU {
         if i == S_SEED {
             if v[i] < 0 { return false }
@@ -25,7 +25,8 @@ pub fn valid_save(v: [i32]) -> bool {
     if !valid(v[S_DATE],100000000) || !valid(v[S_SITES],SITES+1) || !valid(v[S_LAST_RANK],8) { return false }
     if !valid(v[S_REPUTATION],101) || !valid(v[S_GOAL],1000) || !valid(v[S_TIME_OF_DAY],1440) { return false }
     if !valid(v[S_LOOKUP],6) || !valid(v[S_CODE],10000) { return false }
-    if !valid(v[S_VOLUME],101) || !valid(v[S_TURN],3) || !valid(v[S_MOVE],2) || !valid(v[S_SEATED],2) { return false }
+    if !valid(v[S_VOLUME],101) || !valid(v[S_TURN],3) || !valid(v[S_MOVE],3) || !valid(v[S_SEATED],2) { return false }
+    if !valid(v[S_COACH],3) || !valid(v[S_LESSON],(LS_DONE+1).to_u64()) || !valid(v[S_ARMS],81) { return false }
     if !valid(v[S_LEFT],2) || !valid(v[S_QUIET],2) || !valid(v[S_PARANORMAL],2) { return false }
     if !valid(v[S_CAMERA],4) || !valid(v[S_RATE],101) || !valid(v[S_PUMP],7) || !valid(v[S_GALLONS],19) { return false }
     if !valid(v[S_RESTRICTED],2) || !valid(v[S_VIEW_ID],2) || !valid(v[S_VERIFIED],3) || !valid(v[S_LOTTO],3) { return false }

@@ -13,6 +13,7 @@ import {falloff,glazing,material,skyline} from './surfaces.js'
 import {pointOfSale,talk,idCard,printReceipt,lotteryTicket} from './screens.js'
 import {details,reflectedFacade,brickwork,sidewalk,channelLetters,pumpMeters,pegboard,tagSheet,kraft,grilled,sevenSegment} from './details.js'
 import {chatter} from './guide.js'
+import {verdict,lesson,drawVerdict,drawLesson,placeSigns} from './coach.js'
 
 export async function makeTextures(renderer,store){
   const [logo,ads]=await Promise.all([loadArt('drop.svg'),loadArt('ads.webp'),
@@ -39,6 +40,14 @@ export async function makeTextures(renderer,store){
   set(34,sevenSegment())
   set(35,cardboard())
   set(38,workGlove(logo))
+  const ruckus=surface(640,360)
+  drawCell(ruckus,0,1,640,360,10,logo,true,'',art)
+  set(39,ruckus.canvas)
+  set(41,placeSigns())
+  const answers=surface(1024,320),tutor=surface(1120,600)
+  let asked='',taught='',handed=null
+  drawLesson(tutor,{tag:'',title:'',body:'',stage:-1},logo)
+  set(42,tutor.canvas)
   const devices=surface(352,544),ticket=surface(336,476)
   let deviceState=null
   set(7,falloff())
@@ -59,6 +68,9 @@ export async function makeTextures(renderer,store){
     updateMenu:()=>set(15,menu.canvas),
     update(s,t){
       s.view()
+      const hint=lesson(s),words42=hint?JSON.stringify(hint):''
+      if(hint&&words42!==taught){taught=words42;drawLesson(tutor,hint,logo);set(42,tutor.canvas)}
+      if(handed!==s.hands){handed=s.hands;last=-1}
       if(s.epoch!==epoch){last=-1;epoch=s.epoch;tid=serial=-1}
       const plan=((s.v[S.SITE]*4+s.local(L.FLOOR))*2+s.v[S.LEFT])*16+(s.local(L.UPGRADES)&15)
       if(plan!==layout){s.bake(renderer);layout=plan}
@@ -134,6 +146,8 @@ export async function makeTextures(renderer,store){
         }
       }
       if(touched)set(3,groceries.canvas)
+      const question=verdict(s),posed=JSON.stringify(question)+v[S.LEFT]
+      if(posed!==asked){asked=posed;drawVerdict(answers,s,question);set(40,answers.canvas)}
       pointOfSale(pos,s,logo,notice,warn)
       set(13,pos.canvas)
       const words=chatter(s)

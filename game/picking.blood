@@ -7,6 +7,7 @@ pub struct Aim {
     origin: math.Vec3
     dir: math.Vec3
     tip: math.Vec3
+    palm: math.Vec3
     hand: u64
     close: bool
     limit: f32
@@ -30,17 +31,29 @@ pub fn get_ray(f:bxr.input.Frame, a:bxr.interact.Actor, reach:i32) -> Aim {
         let dir=if lens.x_axis.x>0.0 && lens.y_axis.y>0.0 {
             f.head.rot.mul_vec3(v(cursor.x/lens.x_axis.x,cursor.y/lens.y_axis.y,-1.0)).normalize_or_zero()
         } else { f.head.forward() }
-        return Aim {origin:f.head.pos,dir,tip:f.head.pos,hand:1,close:false,limit:14.5}
+        return Aim {origin:f.head.pos,dir,tip:f.head.pos,palm:f.head.pos,hand:1,close:false,limit:14.5}
     }
     let range:f32=if reach==0 { 0.46 } else if reach==1 { 1.28 } else if reach==2 { 4.20 } else { 13.0 }
-    Aim { origin:a.aim.pos,dir:a.aim.forward(),tip:a.tip,hand:a.hand.to_u64(),close:true,limit:range }
+    Aim { origin:a.aim.pos,dir:a.aim.forward(),tip:if f.has_joints(a.hand.to_u64()) { a.tip } else { controller_tip(a,a.hand.to_u64()) },palm:a.pinch,hand:a.hand.to_u64(),close:true,limit:range }
 }
 
-priv fn consider(mut best:Target, ray:Aim, sp:Spot) {
+/// Objects a hand closes around, rather than surfaces a finger presses.
+pub fn loose(key:i32) -> bool {
+    key>=PRODUCT_HIT && key<PRODUCT_HIT+5 || key>=COIN_HIT && key<COIN_HIT+8 ||
+    key==HIT_CASH || key==HIT_RECEIPT || key==HIT_HANDSCANNER || key==HIT_MOP || key==HIT_LIFT
+}
+
+pub fn consider(mut best:Target, ray:Aim, sp:Spot) {
     let pose=bxr.input.Pose {pos:sp.p,rot:sp.q}
     let shape:bxr.interact.Shape=.Box {half:sp.half}
     let near=if ray.close { shape.distance(pose,math.Vec3.ONE,ray.tip) } else { 100.0f32 }
-    let touch=near<0.026
+    let limit:f32=0.026
+    if ray.close && loose(sp.key) {
+        // Things you pick up reach for an open hand. Switches never do.
+        near=std.f32.min(near,shape.distance(pose,math.Vec3.ONE,ray.palm))
+        limit=0.062
+    }
+    let touch=near<limit
     if best.touch && !touch { return }
     let d=if touch { near } else { shape.raycast(pose,math.Vec3.ONE,ray.origin,ray.dir) ?? 10000.0 }
     if d>ray.limit || d>=best.distance && (best.touch || !touch) { return }
@@ -60,6 +73,15 @@ pub fn drawer_pile(place:math.Vec3,i:u64) -> math.Vec3 {
 
 pub fn nearest(g:Game,w:bxr.World,ray:Aim) -> Target {
     let hit=Target {}
+    if g.vr && g.s.v[S_UI]==0 {
+        let far=ray
+        far.limit=30.0
+        for i in 0..PINS {
+            if g.coach.pin_on[i] { consider(mut hit,far,g.coach.pin_spot(w,i)) }
+        }
+        // A sign is in front of whatever you were looking at.
+        if g.controls.fan==ray.hand.to_i32() || hit.key==HIT_PIN { return hit }
+    }
     if g.s.v[S_UI]!=0 {
         if g.vr {
             let panel_ray=ray
@@ -75,6 +97,9 @@ pub fn nearest(g:Game,w:bxr.World,ray:Aim) -> Target {
         let slack=if ray.close { 0.013f32 } else { 0.006f32 }
         consider(mut hit,ray,Spot {key:PRODUCT_HIT+i.to_i32(),p,q:rot,half:a.size.scale(0.5).add(math.Vec3.splat(slack))})
     }
+    if g.s.v[S_INCIDENT]==EV_ANIMAL && g.bandit.enabled {
+        consider(mut hit,ray,Spot {key:HIT_ANIMAL,p:w.pos(g.bandit.root).add(v(0.0,0.37,0.092)),half:v(0.169,0.252,0.126)})
+    }
     let drawer=w.pos(g.p.drawer)
     let open=g.s.v[S_ACCEPTED]!=0 && g.s.v[S_PHASE]==PH_OPEN && g.s.v[S_METHOD]==PAY_CASH
     if open && drawer.z > -0.13 {
@@ -82,13 +107,18 @@ pub fn nearest(g:Game,w:bxr.World,ray:Aim) -> Target {
             consider(mut hit,ray,Spot {key:COIN_HIT+i.to_i32(),p:drawer_pile(drawer,i),half:v(0.058,0.014,if i<4 { 0.085 } else { 0.055 })})
         }
     }
+    if open {
+        // The front of an open drawer can be pushed shut with a palm.
+        consider(mut hit,ray,Spot {key:HIT_DRAWER,p:drawer.add(v(0.0,0.029,0.226)),half:v(0.272,0.057,0.033)})
+    }
     for sp in g.p.spots {
         // A product seen through the lattice or touched from above wins
         // over the basket's broad drop volume.
         if sp.key==HIT_BASKET && hit.key>=PRODUCT_HIT && hit.key<PRODUCT_HIT+4 && g.s.stowed((hit.key-PRODUCT_HIT).to_u64()) {continue}
         if sp.key==HIT_RESTOCK && sp.option== -1 {continue}
+        if sp.key==HIT_LIFT && !g.vr {continue}
         if sp.key==HIT_CASH && (!show_cash(g.s) || g.controls.tender>=0) { continue }
-        if sp.key==HIT_RECEIPT && (g.s.v[S_PHASE]!=PH_RECEIPT || g.s.v[S_RECEIPT]!=1) {continue}
+        if sp.key==HIT_RECEIPT && (g.s.v[S_PHASE]!=PH_RECEIPT || g.s.v[S_RECEIPT]!=1 || g.p.torn) {continue}
         if sp.key==HIT_SPILL && g.s.v[S_SPILL]<=0 { continue }
         if sp.key==HIT_HANDSCANNER && g.controls.scanner>=0 { continue }
         if sp.key==HIT_DRAWER && open { continue }

@@ -242,3 +242,50 @@ test "the hand basis keeps the palm aligned under pronation and supination" {
         assert fitted.mul_vec3(math.Vec3.NEG_Z).distance(front)<0.0006
     }
 }
+
+test "every station in every branch can be walked to from the register" {
+    let w = bxr.World.new()
+    let k = Kit.new(mut w)
+    let bad:u64=0
+    for id in 0..SITES*8 {
+        w.clear()
+        let s = Sim.new(M_SANDBOX,44,(id/8).to_i32(),0)
+        s.v[S_LEFT]=(id%2).to_i32()
+        s.v[s.here()+L_FLOOR]=((id/2)%4).to_i32()
+        let g = Game.new(mut w,k,move s)
+        let feet=g.p.zones[0].pos
+        for i in 1..PINS {
+            let to=g.p.zones[i].pos
+            let way=g.coach.trail.path(feet,to)
+            if way.len()==0 { bad+=1; dbg("site ${id/8} side ${id%2} plan ${(id/2)%4}: no way to ${i}"); continue }
+            // Now walk it on the boxes that stop a real player.
+            let at=feet
+            for p in way {
+                let ticks=0u64
+                while apart(at,p)>0.06 && ticks<900 {
+                    let d=v(p.x-at.x,0.0,p.z-at.z)
+                    at=bxr.interact.walk_clear(g.p.floor,[],g.p.walls,at,d.scale(std.f32.min(1.0,0.02/d.length())),1.55)
+                    ticks+=1
+                }
+            }
+            if apart(at,to)>0.98 { bad+=1; dbg("site ${id/8} side ${id%2} plan ${(id/2)%4}: stopped ${apart(at,to)} m from ${i} at ${at.x} ${at.z}") }
+        }
+    }
+    assert bad==0
+}
+
+test "a longer reach leaves close work alone and carries fingers with the hand" {
+    let w = bxr.World.new()
+    let g = setup(mut w)
+    let f = bxr.input.Frame.decode([0.0f32;1024])
+    f.mode=bxr.abi.MODE_VR
+    f.head=bxr.input.Pose {pos:v(0.0,1.5,0.0),rot:math.Quat.IDENTITY}
+    let from=shoulder(f.head,1)
+    f.hands[1].grip.pos=from.add(v(0.0,0.0,-0.2))
+    g.s.v[S_ARMS]=50
+    g.extend(mut f)
+    assert f.hands[1].grip.pos.distance(from)<0.2001
+    f.hands[1].grip.pos=from.add(v(0.0,0.0,-0.54))
+    g.extend(mut f)
+    assert (f.hands[1].grip.pos.distance(from)-0.69).abs()<0.001
+}

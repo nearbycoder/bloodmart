@@ -3,7 +3,7 @@
 /// controller remains available when hand tracking is not granted.
 namespace bloodmart
 
-pub const SKIN_ROLES:u64=12
+pub const SKIN_ROLES:u64=13
 
 pub fn glove_rest(hand:u64,digit:u64,bone:u64) -> math.Vec3 {
     let i=hand*60+digit*12+bone*3
@@ -62,12 +62,54 @@ pub fn Glove.fit(mut gloves:Glove,mut w:bxr.World,f:bxr.input.Frame,hand:u64) {
     }
 }
 
+/// WebXR puts a controller's grip in the middle of the fist: -Z leaves past
+/// the thumb, X comes out of the back of the hand and +Y runs up the arm.
+/// Leaning the knuckles toward the pointer keeps the index on its own line.
+pub fn controller_wrist(a:bxr.interact.Actor,hand:u64) -> (math.Vec3,math.Quat) {
+    let back=a.grip.rot.mul_vec3(math.Vec3.X).scale(bxr.input.side(hand))
+    let ahead=a.grip.rot.mul_vec3(math.Vec3.Y).scale(-0.34).add(a.aim.forward()).normalize_or_zero()
+    let q=palm_frame(ahead,back)
+    (a.grip.pos.add(q.mul_vec3(v(0.0,0.031,0.081))),q)
+}
+
+/// The fingertip that presses buttons, for a hand without tracked joints.
+pub fn controller_tip(a:bxr.interact.Actor,hand:u64) -> math.Vec3 {
+    let (wrist,q)=controller_wrist(a,hand)
+    wrist.add(q.mul_vec3(glove_rest(hand,1,3)))
+}
+
+pub fn Glove.mimic(mut gloves:Glove,mut w:bxr.World,a:bxr.interact.Actor,hand:u64,holding:bool,poking:bool,dt:f32) {
+    let (wrist,pose)=controller_wrist(a,hand)
+    w.set_shown(gloves.palm,true)
+    w.set_pos(gloves.palm,wrist)
+    w.set_rot(gloves.palm,pose)
+    w.set_scale(gloves.palm,math.Vec3.ONE)
+    let side=bxr.input.side(hand)
+    let fist=std.f32.max(a.grab.value,if poking {0.72} else {0.0})
+    for digit in 0..5u64 {
+        let goal=if holding {0.57} else if digit==1 {if poking {0.0} else {0.16+0.72*a.select.value}} else {0.25+0.71*fist}
+        gloves.curl[digit]=approach(gloves.curl[digit],goal,23.0,dt)
+        let c=gloves.curl[digit]
+        let at=glove_rest(hand,digit,0)
+        let q=if digit==0 {yaw(-side*0.62*c).mul(pitch(-0.24*c))} else {math.Quat.IDENTITY}
+        for j in 0..3u64 {
+            let k=1+digit*3+j
+            let rest=glove_rest(hand,digit,j)
+            let bend=if digit==0 {0.41f32} else if j==0 {1.17f32} else if j==1 {1.53f32} else {0.88f32}
+            q=q.mul(pitch(-bend*c)).normalize_or_identity()
+            gloves.rot[k]=q
+            gloves.delta[k]=at.sub(q.mul_vec3(rest))
+            at=at.add(q.mul_vec3(glove_rest(hand,digit,j+1).sub(rest)))
+        }
+    }
+}
+
 pub fn Glove.write(g:Glove,mesh:u32,hand:u64,mut out:[f32]) {
     let start=(PERFORMERS+hand)*POSE_FLOATS
-    out[start+132]=if g.bare && g.visible {100.0+hand.to_f32()} else {-1.0}
+    out[start+132]=if g.visible {100.0+hand.to_f32()} else {-1.0}
     out[start+133]=mesh.to_f32()
     out[start+134]=0.247
-    if !g.bare || !g.visible {return}
+    if !g.visible {return}
     for j in 0..16u64 {
         let k=start+8*j
         let q=g.rot[j]

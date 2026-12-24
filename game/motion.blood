@@ -18,33 +18,7 @@ pub fn Plan.guests(mut p: Plan, mut w: bxr.World, k: Kit) {
     let _ = k.oval(mut w,v(0.0,0.005,0.269),v(0.096,0.13,0.065),INK)
     let _ = k.detail(mut w,0,v(0.0,-0.276,0.299),0.227,0.227)
     attach_range(mut w,ghost,start)
-    let bandit = k.root(mut w,v(-1.87,0.0,-1.77))
-    p.rodent = bandit
-    let j = w.slots()
-    let grey: u32 = 0x64566a
-    let _ = k.oval(mut w,v(0.0,0.348,0.0),v(0.43,0.56,0.39),grey)
-    let _ = k.oval(mut w,v(0.0,0.684,0.022),v(0.60,0.44,0.381),grey)
-    let _ = k.oval(mut w,v(0.0,0.586,0.106),v(0.562,0.254,0.237),IVORY)
-    let _ = k.oval(mut w,v(0.0,0.572,0.235),v(0.097,0.059,0.076),BLACK)
-    for f in [-1.0f32,1.0f32] {
-        let _ = k.oval(mut w,v(0.194*f,0.855,0.003),v(0.177,0.195,0.126),grey)
-        let _ = k.oval(mut w,v(0.194*f,0.852,0.038),v(0.12,0.151,0.111),INK)
-        let _ = k.oval(mut w,v(0.122*f,0.706,0.122),v(0.322,0.178,0.155),IVORY,roll(0.27*f))
-        let _ = k.oval(mut w,v(0.147*f,0.665,0.168),v(0.282,0.122,0.114),INK,roll(0.21*f))
-        let _ = k.oval(mut w,v(0.106*f,0.671,0.209),v(0.072,0.087,0.078),BLACK)
-        let _ = k.oval(mut w,v(0.106*f-0.012,0.684,0.243),v(0.021,0.023,0.018),WHITE)
-        let _ = k.oval(mut w,v(0.117*f,0.088,0.034),v(0.139,0.176,0.22),INK)
-        let _ = k.oval(mut w,v(0.133*f,0.356,0.192),v(0.143,0.267,0.123),INK,roll(0.41*f))
-    }
-    for i in 0..6u64 {
-        let t = i.to_f32()/5.0
-        let _ = k.oval(mut w,v(0.148+0.35*t,0.238+0.26*t*t,-0.134),v(0.162,0.181,0.175),if i%2==0 { grey } else { INK })
-    }
-    let _ = k.pack(mut w,10,v(-0.013,0.322,0.209),1.28,roll(-0.21))
-    let _ = k.shade(mut w,v(0.0,0.012,0.0),0.83,0.57)
-    attach_range(mut w,bandit,j)
     p.spot(HIT_KNOCK,v(-2.4,1.37,-2.06),v(0.91,1.39,0.71))
-    w.set_shown(bandit,false)
     w.set_shown(ghost,false)
 }
 
@@ -56,6 +30,7 @@ pub fn Plan.operate(mut p: Plan, hit: i32,x:f32=0.0) {
 
 pub fn Plan.animate(mut p: Plan, mut w: bxr.World, s: Sim, t: f32, dt: f32, head: math.Vec3) {
     p.spring(mut w,dt)
+    p.light_verdict(mut w,t)
     let ev = s.v[S_INCIDENT]
     let dark = s.v[S_BLACKOUT] == 1
     let open = s.v[S_PHASE] == PH_OPEN
@@ -101,7 +76,8 @@ pub fn Plan.animate(mut p: Plan, mut w: bxr.World, s: Sim, t: f32, dt: f32, head
     let drawer = w.pos(p.drawer)
     w.set_pos(p.drawer,v(drawer.x,drawer.y,approach(drawer.z,if change { 0.054 } else { -0.381 },12.45,dt)))
     let len = approach(w.scale(p.receipt).y,if paper { 0.219 } else { 0.001 },12.0,dt)
-    w.set_shown(p.receipt,paper)
+    if !paper { p.torn=false }
+    w.set_shown(p.receipt,paper && !p.torn)
     w.set_scale(p.receipt,v(0.115,len,len))
     let ticket=s.v[S_LOTTO]==2 && open
     let out=approach(w.scale(p.stub).y,if ticket {0.151} else {0.001},11.58,dt)
@@ -118,11 +94,6 @@ pub fn Plan.animate(mut p: Plan, mut w: bxr.World, s: Sim, t: f32, dt: f32, head
     if ghost {
         w.set_pos(p.visitor,v(-2.47+0.16*std.f32.sin(t),1.46+0.206*std.f32.sin(t*1.28),-2.06))
         w.set_rot(p.visitor,yaw(0.78+0.33*std.f32.sin(t*3.4)))
-    }
-    w.set_shown(p.rodent,ev == EV_ANIMAL)
-    if ev == EV_ANIMAL {
-        w.set_pos(p.rodent,v(-1.89+0.716*std.f32.sin(t*1.39),0.09*std.f32.sin(t*7.44).abs(),-1.73))
-        w.set_rot(p.rodent,yaw(0.51+0.603*std.f32.cos(t*1.39)).mul(roll(0.116*std.f32.cos(t*7.44))))
     }
     p.scrub(mut w,s,dt)
     for i in 0..p.nozzles.len() {

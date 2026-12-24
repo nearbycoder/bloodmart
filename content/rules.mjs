@@ -18,7 +18,7 @@ export const fields=`
   PERFECT STARS FAILURES INCOME_SHIFT AID TIME_OF_DAY PENDING NEW_RECORD
   LANE LANE_PRICE LANE_STAGE LANE_SALES DRIVE DRIVE_PRICE WINDOW_STAGE WINDOW_TIME WINDOW_SALES
   ZONE UI PAUSE LEFT REACH TURN HEIGHT MOVE SEATED VOLUME QUIET ROTATE
-  SIGNAL CONTROL HIT_X HIT_Y HAND HOVER FLIP WALK BASKET
+  SIGNAL CONTROL ARMS HIT_Y HAND HOVER COACH LESSON BASKET
   SOUND NOTE REV DIRTY LOOKUP CODE SAMPLE RACK
 `.trim().split(/\s+/)
 export const orderFields=['SKU','AMOUNT','SCANNED','BAGGED','COOKED','CENTS','DRAWER']
@@ -30,7 +30,7 @@ export const localFields=`
 export const stockFields=['SHELF','BACK','EXPIRES','PRICE','PROMO','SHIPPED','SOLD','FOUND','ANCHOR']
 export const phases=['closed','open','receipt','close','report','empty']
 export const methods=['cash','card','coins']
-export const modes=['career','cashier','night','sandbox','rush','stock','gas','hardcore','asmr','chaos','daily','horror']
+export const modes=['career','cashier','night','sandbox','rush','stock','gas','hardcore','asmr','chaos','daily','horror','training']
 export const actions=`
   open close next start scan bag id check reject respond tap cash denom undo clear
   give print pennies prepare stop pump lotto fix mop trash inspect feed
@@ -78,7 +78,8 @@ export const notes={
   noevent:'No open incident',train:'Finish the lesson',more:'New shoppers arrived',nodue:'No change due',
   stowed:'Parked in the basket',unloaded:'Returned to the belt',
   windowbag:'Bag ready at the window',weight:'Weight verified',served:'Drive-through sale complete',
-  release:'Move the item to a matching shelf',catalog:'Stockroom updated',lottery:'Verify age for the lottery first'
+  release:'Move the item to a matching shelf',catalog:'Stockroom updated',lottery:'Verify age for the lottery first',
+  lesson:'On to the next lesson',handback:'Back in the drawer'
 }
 export const denominations=[2000,1000,500,100,25,10,5,1]
 export const hits = [
@@ -86,6 +87,15 @@ export const hits = [
   'coffee','fountain','slush','roller','oven','cooler','freezer','camera','mop','basket','kiosk',
   'fuel','trash','box','sign','cash','ticket','receipt','valve','breaker','router','spill','menu',
   'exit','shelf','restock','pump','window','knock','cameraPoster','person','settings','safe','change',
-  'handScanner','terminal','recycle','drip','keyboard','cardSlot','bagRack','door','cart','lights'
+  'handScanner','terminal','recycle','drip','keyboard','cardSlot','bagRack','door','cart','lights','animal','yes','no','pin','lift'
 ]
 export const zones=['Register','Aisles','Coolers','Stockroom','Kitchen','Forecourt','Security','Kiosk','Cleaning','Freezer','Drive-through']
+
+// What the coach can demonstrate. Blood picks one from the state of the store
+// and draws the motion. content/lessons.mjs holds the words for each of them.
+export const prompts=[
+  'none','start','sign','scan','bag','swipe','cash','count','give','coins','receipt','showId','judge','decide',
+  'camera','next','travel','mop','unpack','stock','prepare','wait','collect','fix','lotto','fuel','finish','close','done','trash','solo','fit','fitted','reach'
+]
+// Training is one scripted shift. Each stage ends when its job is really done.
+export const lessons=['welcome','fit','reach','sign','card','change','age','mop','stock','solo','close','done']

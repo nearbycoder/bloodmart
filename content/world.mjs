@@ -28,7 +28,8 @@ export const modes = [
   ['ASMR','Leave the clock off','Quiet customers, no incidents. Scan, sort, mop or restock at your pace.',0,0,0],
   ['Chaos','A mess a minute','Trouble at every handoff. Each wave adds more customers.',9,92,0],
   ['Daily Shift','One date, one challenge','The same store, challenge and seed for everyone each UTC day.',7,96,0],
-  ['Retail Horror','Check the mirrors','Optional supernatural shift. Cold spots, strange noises and an extra customer.',8,109,0]
+  ['Retail Horror','Check the mirrors','Optional supernatural shift. Cold spots, strange noises and an extra customer.',8,109,0],
+  ['Training','Learn it by hand','Five minutes with a patient line. Scan, bag, count change, check an ID, mop, stock and make a coffee.',4,0,0]
 ].map(([name,tag,description,goal,patience,seconds],id)=>({id,name,tag,description,goal,patience,seconds}))
 
 export const careers = [
@@ -45,7 +46,7 @@ export const events = [
   ['rush','Tour bus','Everyone on the bus needs snacks. Clear two extra orders.','Open lane','Your line now has its own zip code.'],
   ['shortage','Short shipment','The supplier left half the cases at a bowling alley. Fewer items will arrive.','Accept manifest','Accounting has been notified. Accounting is a pigeon.'],
   ['weather','Severe weather','Rain is coming in sideways. Put down the entrance mat.','Lay mat','Liability has left the building.'],
-  ['animal','Unusual animal','A raccoon in a hurry has declared aisle two its sovereign territory.','Offer a snack','A peaceful transfer of power.'],
+  ['animal','Unusual animal','Deputy Crumbs has seized the register. His only demand is a bag of Ruckus.','Offer a snack','A peaceful transfer of power.'],
   ['promo','Sale stampede','An old flyer promised a storewide discount. Honor it for this order.','Apply 15% off','The printer has lost flyer privileges.'],
   ['internet','Offline','The card reader is searching for meaning. Restart the router or take cash.','Restart router','The information highway is open.'],
   ['mystery','Mystery shopper','A stranger is taking notes on your manners. Offer to bag the purchase.','Greet warmly','One star for eye contact. Four for the bag.'],

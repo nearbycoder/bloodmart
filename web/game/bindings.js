@@ -7,12 +7,14 @@ import {events} from '../content/world.mjs'
 import {money} from './ink.js'
 import {keyLabel,keyAction} from './keycaps.js'
 import {posClick} from './screens.js'
+import {verdict} from './coach.js'
 
-const titles=['','Register','Shift book','ID checker','Bag groceries','Stockroom','Scanner','Cash drawer','Office','Print receipt','Card reader','Lucky Lung','Coffee','Fountain','Slush machine','Roller','Microwave','Refrigerator','Freezer','Cameras','Mop','Shopping basket','Self-checkout','Fuel register','Empty trash','Unpack case','Store sign','Payment','Ticket','Receipt','Shut valve','Breaker','Router','Mop spill','Shift book','Exit','Shelf','Stock','Pump','Drive-through','Knock','Security','Customer','Settings','Safe','Change tray','Hand scanner','Register','Recycling','Coffee','Keypad','Tap card','Bags','Door','Shopping cart','Lights']
+const titles=['','Register','Shift book','ID checker','Bag groceries','Stockroom','Scanner','Cash drawer','Office','Print receipt','Card reader','Lucky Lung','Coffee','Fountain','Slush machine','Roller','Microwave','Refrigerator','Freezer','Cameras','Mop','Shopping basket','Self-checkout','Fuel register','Empty trash','Unpack case','Store sign','Payment','Ticket','Receipt','Shut valve','Breaker','Router','Mop spill','Shift book','Exit','Shelf','Stock','Pump','Drive-through','Knock','Security','Customer','Settings','Safe','Change tray','Hand scanner','Register','Recycling','Coffee','Keypad','Tap card','Bags','Door','Shopping cart','Lights','Offer Ruckus to Deputy Crumbs','Yes','No','Go here','Counter height']
 const hardware=[HIT.spill,HIT.breaker,HIT.cooler,HIT.scanner,HIT.sign,HIT.stock,HIT.door,HIT.basket,HIT.pos,HIT.router,HIT.person,HIT.manage,HIT.mop,HIT.camera,HIT.freezer,HIT.valve,HIT.trash]
 export function hitLabel(s,key,option){
   const {v}=s
   if(!key)return ''
+  if(key===HIT.yes||key===HIT.no)return verdict(s)[key===HIT.yes?'yes':'no']?.[0]||''
   if((key===HIT.kiosk||key===HIT.window)&&option>0){
     const order=lane(s,key===HIT.window)
     return order.action||order.state
@@ -50,11 +52,26 @@ export function hitLabel(s,key,option){
   if(key===HIT.pump)return 'Pump '+option
   return titles[key]||''
 }
-export function hitAction(s,key,option,u,y) {
+// Pages that stay on paper. Everything else a hand touches in the headset
+// either does its job or shows how the job is done.
+const books=new Set(['home','manager','report'])
+export function hitAction(s,key,option,u,y){
+  if(key===HIT.pin)return option>0?[A.teleport,option-1]:null
+  if(key===HIT.yes||key===HIT.no)return verdict(s)[key===HIT.yes?'yes':'no']?.slice(1)??null
+  const cmd=press(s,key,option,u,y)
+  if(!cmd||!s.hands)return cmd
+  if(key===HIT.camera&&cmd[0]==='ui')return [A.feed,(s.v[S.CAMERA]+1)%4]
+  if(cmd[0]==='ui')return books.has(cmd[1])?cmd:['nudge']
+  if([HIT.scanner,HIT.bag,HIT.card,HIT.print].includes(key)&&[A.scan,A.bag,A.tap,A.next].includes(cmd[0]))return ['nudge']
+  if(cmd[0]===A.stock&&key!==104)return ['nudge']
+  return cmd
+}
+function press(s,key,option,u,y) {
   const {v}=s,phase=v[S.PHASE],task=guide(s),ev=v[S.INCIDENT]
   const current=v[S.BOX_ID],id=v[S.SELECTED]
   if(key>=200&&key<208)return [A.denom,key-200]
   if(key===104)return current>=0?[A.stock,current,Math.min(2,products[current].station)===products[current].station?products[current].station:0]:['ui','stock']
+  if(key===HIT.animal&&ev===EV.animal)return [A.fix,ev]
   if(key===HIT.menu)return ['toggle']
   if(key===HIT.terminal)return ['ui','sale']
   if(key===HIT.pos)return posClick(s,u,y)

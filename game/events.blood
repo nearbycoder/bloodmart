@@ -34,7 +34,7 @@ pub fn Sim.trigger(mut s: Sim, ev: i32) -> bool {
 pub fn Sim.random_event(mut s: Sim) {
     let m = s.v[S_MODE]
     let n = s.v[S_ARRIVALS]
-    if s.v[S_INCIDENT] >= 0 || m == M_CASHIER || m == M_STOCK || m == M_ASMR || m == M_RUSH || m == M_SANDBOX { return }
+    if s.v[S_INCIDENT] >= 0 || m == M_CASHIER || m == M_STOCK || m == M_ASMR || m == M_RUSH || m == M_SANDBOX || m == M_TRAINING { return }
     if m == M_CAREER && s.v[S_DAY] == 1 {
         if n == 3 { let _ = s.trigger(EV_SPILL) }
         if n == 6 { let _ = s.trigger(EV_TRASH) }
@@ -87,6 +87,7 @@ pub fn Sim.clean(mut s: Sim, a: i32) -> bool {
         if s.v[S_SPILL] > 0 { return s.tell(N_CLEANING, C_MOP) }
         s.v[S_TIDIED] += 1
         if s.v[S_INCIDENT] == EV_SPILL { let _ = s.resolve(EV_SPILL) }
+        s.school()
         return s.tell(N_SPILL, C_MOP)
     }
     if s.v[S_TRASH] == 0 { return s.no(N_CLEAN) }

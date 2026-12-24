@@ -1,0 +1,118 @@
+/// The store fits the person. A knob on the counter sets its height by hand,
+/// and one stretch teaches the gloves how long your arms are.
+namespace bloodmart
+
+pub const TALLEST:i32=40
+/// Metres from the shoulder a hand should cover, whoever it belongs to.
+const ARM:f32=0.74
+/// Nothing is added this close, so small careful work stays one to one.
+const NEAR:f32=0.24
+
+pub fn knob_at(side:f32) -> math.Vec3 { v(0.176*side,0.985,-0.158) }
+
+pub fn Plan.fit_knob(mut p:Plan,mut w:bxr.World,k:Kit) {
+    let at=v(0.176*p.side,0.941,-0.158)
+    let _=k.shade(mut w,at.add(v(0.0,0.002,0.0)),0.13,0.13)
+    let _=piece(mut w,k.rod,k.plastic,at.add(v(0.0,0.007,0.0)),v(0.084,0.014,0.084),0x2d2836)
+    let _=piece(mut w,k.hoop,k.metal,at.add(v(0.0,0.014,0.0)),v(0.08,0.07,0.08),0xc6c1c8)
+    let root=k.root(mut w,at)
+    let from=w.slots()
+    let _=piece(mut w,k.rod,k.metal,v(0.0,0.025,0.0),v(0.017,0.045,0.017),0xdad5dc)
+    let _=piece(mut w,k.ball,k.plastic,v(0.0,0.056,0.0),v(0.055,0.047,0.055),0xffb21c)
+    let _=piece(mut w,k.arrow,k.light,v(0.0,0.0605,0.0275),v(0.014,0.013,0.004),INK,roll(PI))
+    let _=piece(mut w,k.arrow,k.light,v(0.0,0.0465,0.0275),v(0.014,0.013,0.004),INK)
+    attach_range(mut w,root,from)
+    p.knob=root
+    p.spot(HIT_LIFT,knob_at(p.side).add(v(0.0,0.006,0.0)),v(0.082,0.098,0.082))
+}
+
+pub fn shoulder(head:bxr.input.Pose,h:u64) -> math.Vec3 {
+    head.pos.add(yaw(bxr.input.heading(head)).mul_vec3(v(if h==0 {-0.17f32} else {0.17f32},-0.22,0.06)))
+}
+
+/// Lengthens a reach smoothly past the elbow. The whole hand moves together,
+/// wrist, aim and every finger joint, so touch and pointing still agree.
+pub fn Game.extend(g:Game,mut f:bxr.input.Frame) {
+    let gain=g.s.v[S_ARMS].to_f32()*0.01
+    if f.mode==bxr.abi.MODE_FLAT || gain<=0.0 { return }
+    for h in 0..2u64 {
+        let from=shoulder(f.head,h)
+        let d=f.hands[h].grip.pos.sub(from)
+        let long=d.length()
+        if long<=NEAR { continue }
+        let by=d.scale(gain*(long-NEAR)/long)
+        f.hands[h].grip.pos=f.hands[h].grip.pos.add(by)
+        f.hands[h].aim.pos=f.hands[h].aim.pos.add(by)
+        if !f.has_joints(h) { continue }
+        for j in 0..bxr.abi.JOINT_COUNT {
+            let at=(h*bxr.abi.JOINT_COUNT+j)*bxr.abi.JOINT_STRIDE
+            f.joint_words[at]+=by.x
+            f.joint_words[at+1]+=by.y
+            f.joint_words[at+2]+=by.z
+        }
+    }
+}
+
+/// Moves the floor under the player so the counter rises or falls in place.
+pub fn Game.settle(mut g:Game,mut w:bxr.World,height:i32) {
+    let to=std.num.clamp(height,-TALLEST,TALLEST)
+    if to==g.s.v[S_HEIGHT] { return }
+    w.rig.pos.y-=(to-g.s.v[S_HEIGHT]).to_f32()*0.01
+    g.s.v[S_HEIGHT]=to
+    g.s.change()
+}
+
+pub fn Game.turn_knob(mut g:Game,mut w:bxr.World,a:bxr.interact.Actor,lost:bool) {
+    let release=lost || a.active && !a.select.held && !a.grab.held
+    if release {
+        g.controls.knob= -1
+        g.controls.fitted=true
+        w.sound(C_THUD.to_u32(),knob_at(g.p.side),0.4,1.3)
+        return
+    }
+    let pull=w.rig.point_to_room(a.pinch).y-g.controls.knob_from
+    let was=g.s.v[S_HEIGHT]
+    g.settle(mut w,g.controls.knob_height+(pull*100.0).to_i32())
+    if g.s.v[S_HEIGHT]!=was && g.s.v[S_HEIGHT]%2==0 { w.haptic(a.hand,0.16,12.0) }
+}
+
+/// Hold both arms out and squeeze. Whatever they cover becomes a full reach.
+pub fn Game.measure(mut g:Game,mut w:bxr.World,f:bxr.input.Frame,actors:[bxr.interact.Actor;2],dt:f32) {
+    let on=g.vr && (g.s.training() && g.s.v[S_LESSON]==LS_REACH || g.coach.measuring)
+    if !on { g.controls.stretch=0.0; return }
+    let ready=true
+    let gain=g.s.v[S_ARMS].to_f32()*0.01
+    let far:f32=0.0
+    for h in 0..2u64 {
+        let a=actors[h]
+        let d=a.grip.pos.sub(shoulder(f.head,h))
+        let shown=d.length()
+        // Undo the lengthening to find the real arm.
+        let real=if shown>NEAR {(shown+gain*NEAR)/(1.0+gain)} else {shown}
+        if !a.active || !(a.select.held || a.grab.held) || real<0.34 || d.y.abs()>0.42 { ready=false }
+        far=std.f32.max(far,real)
+    }
+    if !ready { g.controls.stretch=0.0; return }
+    g.controls.stretch+=dt
+    if g.controls.stretch<0.45 { return }
+    let more=std.f32.clamp((ARM-far)/(far-NEAR),0.0,0.8)
+    g.s.v[S_ARMS]=(more*100.0).to_i32()
+    g.coach.measuring=false
+    g.controls.stretch=0.0
+    for h in 0..2u64 { w.haptic(actors[h].hand,0.6,120.0) }
+    w.sound(C_TILL.to_u32(),f.head.pos.add(f.head.forward()),0.6,1.2)
+    if g.s.training() && g.s.v[S_LESSON]==LS_REACH { let _=g.s.begin_lesson() } else { g.s.change() }
+}
+
+/// Someone who sits to play and then stands up should not look down on a
+/// counter at their knees. A long, steady change of posture is followed.
+pub fn Game.posture(mut g:Game,mut w:bxr.World,head:math.Vec3,dt:f32) {
+    if !g.vr || g.s.v[S_SEATED]==0 || g.s.v[S_UI]!=0 { g.controls.posture=0.0; return }
+    let off=head.y-(1.514-g.s.v[S_HEIGHT].to_f32()*0.01)
+    let wait:f32=if off>0.26 {1.4} else if off< -0.30 {4.5} else {0.0}
+    g.controls.posture=if wait>0.0 {g.controls.posture+dt} else {0.0}
+    if wait<=0.0 || g.controls.posture<wait { return }
+    w.rig.pos.y-=off
+    g.controls.posture=0.0
+    g.controls.travel.blink()
+}

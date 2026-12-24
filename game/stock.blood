@@ -143,5 +143,6 @@ pub fn Sim.stock_action(mut s: Sim, action: i32, chosen: i32, qty: i32) -> bool 
         }
         if s.v[S_STOCK_TASK] == chosen && s.v[S_BOX_ID]<0 { s.stock_task() }
     }
+    s.school()
     s.tell(N_STOCK, if station == 0 { C_THUD } else { C_GLASS })
 }

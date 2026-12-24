@@ -52,6 +52,7 @@ pub fn bxr_frame(
     // The host draws and listens from the poses this puts back.
     s.game.place(mut s.world,f)
     s.world.rig.apply(mut f)
+    s.game.extend(mut f)
     bxr.input.write_views(f, mut input)
     s.world.begin()
 
@@ -157,9 +158,39 @@ pub fn mart_aim(h:u64, mut out:[f32]) -> i32 {
         out[6]=s.game.controls.held.to_f32()
         for i in 0..5u64 { out[7+i]=s.game.belt.items[i].flight.to_f32() }
     }
+    if out.len >= 16 {
+        // What the coach is showing. The host letters the card.
+        let cue=s.game.coach.cue
+        let bare=s.game.controls.gloves[0].bare || s.game.controls.gloves[1].bare
+        out[12]=if !s.game.coach.shown { 0.0 } else if s.game.coach.intro>0.0 { Q_SOLO.to_f32() } else { cue.id.to_f32() }
+        out[13]=if cue.id==Q_REACH { std.f32.floor(s.game.controls.stretch*10.0) } else { cue.row.to_f32() }
+        out[14]=cue.zone.to_f32()
+        out[15]=if bare { 1.0 } else { 0.0 }
+    }
     s.game.controls.action=0
     close(move lease,move s)
     rev
+}
+
+/// Where the coach is pointing, in the room rather than the store: from, to
+/// and the gold sign. The emulator plays the tutorial from this alone.
+@export("mart_cue")
+pub fn mart_cue(h:u64, mut out:[f32]) -> i32 {
+    let (lease,s) = open(h)
+    let cue=s.game.coach.cue
+    if out.len>=9 {
+        let pin=s.world.pos(s.game.coach.pins[std.num.max(0,cue.zone).to_u64()])
+        let i=0u64
+        for p in [cue.from,cue.to,pin] {
+            let q=s.world.rig.point_to_room(p)
+            out[i]=q.x
+            out[i+1]=q.y
+            out[i+2]=q.z
+            i+=3
+        }
+    }
+    close(move lease,move s)
+    cue.id
 }
 
 @export("mart_cast")
@@ -172,6 +203,7 @@ pub fn mart_cast(h:u64, mut out:[f32]) {
         for h in 0..2u64 {
             s.game.controls.gloves[h].write(s.game.k.actors[PERFORMERS+h].raw,h,mut out)
         }
+        s.game.bandit.write(s.game.k.actors[CRUMBS].raw,mut out)
     }
     close(move lease,move s)
 }
@@ -264,7 +296,7 @@ pub fn mart_camera(h:u64,input:[f32],mut out:[u32],mut inst:[f32],mut draws:[u32
     for j in 0..out[bxr.abi.OUT_DRAWS].to_u64() {
         let first=j*bxr.abi.DRAW_STRIDE
         let mat=draws[first+bxr.abi.DRAW_MATERIAL]
-        if mat==k.menu.raw || mat==k.bubble.raw || mat==k.monitor.raw {
+        if mat==k.menu.raw || mat==k.bubble.raw || mat==k.monitor.raw || mat==k.lesson.raw || mat==k.places.raw {
             draws[first+bxr.abi.DRAW_COUNT]=0
         }
     }

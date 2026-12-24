@@ -9,6 +9,7 @@ export class Store {
     this.e=e
     this.h=h
     this.epoch=0
+    this.vr=false
     this.rev=-1
     this.flights=0
     this.page=e.blood_alloc(WORDS*4,16)>>>0
@@ -44,6 +45,9 @@ export class Store {
     for(let i=0;i<5;i++)if(this.aim[7+i]>=0)flags|=1<<i
     this.flights=flags
   }
+  // In a headset the store is worked by hand. Assisted reach brings back the
+  // one-press shortcuts that a mouse or a touchscreen always has.
+  get hands(){return this.vr&&this.v[S.REACH]<3}
   get(key){return this.v[key]}
   local(key,id=0){return this.v[this.base+key+id]}
   has(bit){return !!(this.local(L.UPGRADES)&(1<<bit))}

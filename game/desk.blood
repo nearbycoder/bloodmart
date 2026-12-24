@@ -1,0 +1,46 @@
+/// The verdict box. Every question a customer can ask is settled with one of
+/// two fat arcade buttons, and its screen carries what a menu used to say.
+/// The host decides which buttons are live; `lit` bit 0 is yes, bit 1 is no.
+namespace bloodmart
+
+pub const DESK_X:f32= -0.262
+
+pub fn Plan.verdict(mut p:Plan,mut w:bxr.World,k:Kit) {
+    let d=p.side
+    let base=v(DESK_X*d,0.956,-0.172)
+    let _=k.shade(mut w,base.add(v(0.0,-0.013,0.0)),0.36,0.23)
+    let _=piece(mut w,k.cushion,k.plastic,base,v(0.268,0.033,0.139),0x2d2836)
+    let _=k.round(mut w,base.add(v(0.0,0.012,0.004)),v(0.254,0.017,0.122),0x9c1c31)
+    let tilt=pitch(-0.66)
+    let face=base.add(v(0.0,0.052,-0.071))
+    let _=k.round(mut w,face,v(0.272,0.095,0.023),0x211d2a,tilt)
+    let _=piece(mut w,k.sheet,k.desk,face.add(tilt.mul_vec3(v(0.0,0.0,0.0125))),v(0.258,0.0806,1.0),WHITE,tilt)
+    for i in 0..2u64 {
+        let yes=i==0
+        let at=base.add(v((if yes {0.064f32} else {-0.064f32})*d,0.025,0.018))
+        let key=if yes {HIT_YES} else {HIT_NO}
+        let _=piece(mut w,k.rod,k.metal,at.add(v(0.0,-0.002,0.0)),v(0.087,0.013,0.087),0xc6c1c8)
+        let _=piece(mut w,k.hoop,k.plastic,at.add(v(0.0,0.006,0.0)),v(0.088,0.093,0.088),0x1b1822)
+        let cap=k.root(mut w,at.add(v(0.0,0.011,0.0)))
+        let first=w.slots()
+        let _=piece(mut w,k.ball,k.plastic,math.Vec3.ZERO,v(0.071,0.034,0.071),if yes {0x0d7d55u32} else {0x8f1527u32})
+        let glow=piece(mut w,k.ball,k.light,v(0.0,0.0012,0.0),v(0.070,0.0345,0.070),if yes {0x0a6a3au32} else {0x8c0c1cu32})
+        attach_range(mut w,cap,first)
+        w.set_shown(glow,false)
+        p.verdicts.push(glow)
+        p.spot(key,at.add(v(0.0,0.012,0.0)),v(0.091,0.047,0.091))
+        p.keys.push(Switch {key,index:1,e:cap,home:at.add(v(0.0,0.011,0.0)),axis:v(0.0,0.013,0.0)})
+    }
+}
+
+pub fn Plan.light_verdict(mut p:Plan,mut w:bxr.World,t:f32) {
+    for i in 0..p.verdicts.len() {
+        let e=p.verdicts[i]
+        let on=(p.lit&bit(i))!=0
+        w.set_shown(e,on)
+        if on {
+            let beat=1.0+0.012*std.f32.sin(t*4.1)
+            w.set_scale(e,v(0.070*beat,0.0345*beat,0.070*beat))
+        }
+    }
+}

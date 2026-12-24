@@ -76,6 +76,10 @@ priv fn run_shift(mut s: Sim) {
             assert s.act(A_UNPACK,sku,0)
             assert s.act(A_STOCK,sku,if t <= 2 { t } else { 0 })
         } else { shopper(mut s) }
+        if s.training() && s.v[S_PHASE] == PH_EMPTY {
+            while s.v[S_SPILL] > 0 { assert s.act(A_MOP,0,0) }
+            assert s.act(A_UNPACK,10,0) && s.act(A_STOCK,10,0) && s.act(A_STOCK,10,0)
+        }
         if s.v[S_GOAL] == 0 && n == 2 {
             if s.v[S_MODE] == M_RUSH { for i in 0..1201u64 { s.tick() } }
             break
@@ -224,4 +228,32 @@ test "a seeded daily shift matches independently started copies" {
     run_shift(mut a)
     run_shift(mut b)
     assert a.v == b.v
+}
+
+test "training teaches every job once and ends hired" {
+    let s = Sim.new(M_TRAINING, 5, 0, 0)
+    assert s.act(A_LESSON,1,0) && s.v[S_LESSON] == LS_FIT
+    assert s.act(A_LESSON,1,1) && s.v[S_LESSON] == LS_SIGN && !s.act(A_LESSON,1,0)
+    assert s.act(A_OPEN,0,0)
+    assert s.v[S_LESSON] == LS_CARD && s.v[S_METHOD] == PAY_CARD && s.v[S_LINES] == 2
+    shopper(mut s)
+    assert s.v[S_LESSON] == LS_CHANGE && s.v[S_PROBLEM] == T_COUPON
+    assert s.act(A_RESPOND,1,0)
+    assert s.v[S_TOTAL] == 375 && s.v[S_CHANGE] == 125
+    shopper(mut s)
+    assert s.v[S_LESSON] == LS_AGE && s.v[S_RESTRICTED] == 1 && s.v[S_AGE] == 19
+    shopper(mut s)
+    assert s.v[S_LESSON] == LS_MOP && s.v[S_PHASE] == PH_EMPTY && s.v[S_SPILL] == 2
+    assert !s.act(A_NEXT,0,0) && !s.act(A_CLOSE,0,0)
+    assert valid_save(s.v)
+    assert s.act(A_MOP,0,0) && s.act(A_MOP,0,0)
+    assert s.v[S_LESSON] == LS_STOCK && s.v[S_STOCK_TASK] == 10
+    assert s.act(A_UNPACK,10,0) && s.act(A_STOCK,10,0) && s.act(A_STOCK,10,0)
+    assert s.v[S_LESSON] == LS_SOLO && s.v[S_PHASE] == PH_OPEN && s.v[O_COOKED] == 0
+    shopper(mut s)
+    assert s.v[S_LESSON] == LS_CLOSE && s.v[S_PHASE] == PH_CLOSE
+    assert s.act(A_CLOSE,0,0)
+    assert s.v[S_LESSON] == LS_DONE && s.v[S_SERVED] == 4 && s.v[S_FAILURES] == 0
+    assert valid_save(s.v)
+    assert s.act(A_START,0,0) && s.v[S_LESSON] == LS_WELCOME
 }

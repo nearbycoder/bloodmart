@@ -1,0 +1,76 @@
+/// One scripted shift that teaches by doing. Nothing here moves on a timer.
+/// A lesson ends when its sale, spill or shelf is really finished, so the
+/// simulation and the coach can never disagree about what comes next.
+namespace bloodmart
+
+pub fn Sim.training(s: Sim) -> bool { s.v[S_MODE] == M_TRAINING }
+
+/// A bus driver with a card, a coupon with cash, a teenager with cider and
+/// a trucker who wants a coffee.
+pub fn trainee(n: i32) -> i32 {
+    if n == 0 { 0 } else if n == 1 { 5 } else if n == 2 { 14 } else if n == 3 { 15 } else { 3 }
+}
+
+pub fn Sim.script(mut s: Sim) {
+    let n = s.v[S_ARRIVALS]
+    s.v[S_METHOD] = if n == 1 { PAY_CASH } else { PAY_CARD }
+    // The second greeting of three tenders a five. With her coupon the bill
+    // is $3.75, so the first change anyone counts is one note and one coin.
+    s.v[S_GREETING] = 1
+    s.v[S_PUMP] = 0
+    s.v[S_GALLONS] = 0
+    s.v[S_FUEL] = 0
+    s.v[S_CARD_EXPIRED] = 0
+    s.v[S_AGE] = if n == 2 { 19 } else { 34 }
+    let wants: [i32; 2] = if n == 0 { [0,10] } else if n == 1 { [20,-1] } else if n == 2 { [130,11] } else { [30,0] }
+    let h = s.here()
+    for id in wants {
+        if id < 0 { continue }
+        let sku = id.to_u64()
+        s.v[h + I_SHELF + sku] = std.num.max(3, s.v[h + I_SHELF + sku])
+        s.v[h + I_EXPIRES + sku] = std.num.max(s.v[S_DAY] + 9, s.v[h + I_EXPIRES + sku])
+        if s.add_item(id) && n == 1 { s.v[O_AMOUNT + s.v[S_LINES].to_u64() - 1] = 392 }
+    }
+    s.v[S_LESSON] = if n < 3 { LS_CARD + n } else { LS_SOLO }
+}
+
+/// Between the third and fourth customers the store itself needs a hand.
+pub fn Sim.recess(mut s: Sim) -> bool {
+    s.v[S_PHASE] = PH_EMPTY
+    s.v[S_LINES] = 0
+    s.v[S_SHOPPER] = -1
+    s.v[S_LESSON] = LS_MOP
+    s.v[S_SPILL] = 2
+    s.tell(N_LESSON, C_SPLASH)
+}
+
+/// Called when a chore completes. Any other shift ignores it.
+pub fn Sim.school(mut s: Sim) {
+    if !s.training() { return }
+    if s.v[S_LESSON] == LS_MOP && s.v[S_SPILL] == 0 {
+        let h = s.here()
+        s.v[S_LESSON] = LS_STOCK
+        s.v[h + I_SHELF + 10] = 3
+        s.v[h + I_BACK + 10] = 2
+        s.v[S_STOCK_TASK] = 10
+        s.v[S_SELECTED] = 10
+        s.v[S_RACK] = 10
+        s.v[S_STOCKED] = 0
+        s.v[S_BOX_ID] = -1
+        s.v[S_BOX_QTY] = 0
+        s.change()
+        return
+    }
+    if s.v[S_LESSON] == LS_STOCK && s.v[S_STOCKED] >= 2 {
+        s.v[S_STOCK_TASK] = -1
+        s.new_customer()
+    }
+}
+
+/// Welcome, counter height, arm length, sign. A flat screen has no body to
+/// fit and goes straight to the sign.
+pub fn Sim.begin_lesson(mut s: Sim, flat: bool = false) -> bool {
+    if !s.training() || s.v[S_LESSON] >= LS_SIGN { return s.no(N_ALREADY) }
+    s.v[S_LESSON] = if flat { LS_SIGN } else { s.v[S_LESSON] + 1 }
+    s.tell(N_LESSON, C_TILL)
+}

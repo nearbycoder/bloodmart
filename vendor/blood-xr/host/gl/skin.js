@@ -1,11 +1,11 @@
 // Optional, compact four-weight skeletal meshes. The bind data are immutable.
-// Each frame twelve sets of joint transforms occupy just 6,912 bytes.
+// Each frame thirteen sets of joint transforms occupy just 7,488 bytes.
 import {pointInstances} from './meshes.js'
 export const ACTOR_BLOCK=3
-export const POSE_WORDS=12*144
+export const POSE_WORDS=13*144
 export const SKIN_ATTRS=`
 #ifdef SKINNED
-layout(std140) uniform Cast { highp vec4 bones[432]; };
+layout(std140) uniform Cast { highp vec4 bones[468]; };
 layout(location=7) in vec4 joints;
 layout(location=8) in vec4 weights;
 layout(location=9) in vec4 dyes;
@@ -95,7 +95,35 @@ vec3 wardrobe(vec3 surface, vec3 n, vec3 v) {
   float kind = v_kind;
   float occlusion = v_dye.a;
   vec3 dye = v_dye.rgb*v_dye.rgb;
-  if(kind>=17.0) {
+  if(kind>=23.0) {
+    float edge=1.-abs(dot(n,v));
+    if (kind==23. || kind==25.) {
+      // Undercoat, directional guard hairs and cool light along the contour.
+      highp vec2 flank=vec2(abs(v_bind.x)-.417*v_bind.y+.83*v_bind.z,v_bind.y+.383*v_bind.z);
+      float fiber=shallowNoise(floor(flank*vec2(1393.,226.)));
+      float coarse=shallowNoise(floor(flank*vec2(448.,83.)));
+      surface=dye*(.606+.487*fiber+.324*coarse);
+      surface+=edge*edge*vec3(.073,.061,.054);
+    } else if(kind==26.) {
+      highp vec2 eye=(v_bind.xy-vec2(.043*sign(v_bind.x),.504))/.01214;
+      float r=length(eye),aa=clamp(fwidth(r),.01,.27);
+      float ring=shallowNoise(floor(eye/max(r,.04)*103.));
+      vec3 brown=vec3(.116,.056,.025)*(.568+.574*ring);
+      brown*=.51+.467*smoothstep(.0,.89,-eye.y);
+      vec3 iris=mix(brown,vec3(.008,.004,.007),smoothstep(.85-aa,1.03+aa,r));
+      surface=mix(vec3(.003,.002,.004),iris,smoothstep(.624-aa,.685+aa,r));
+      float gl=pow(max(dot(n,normalize(v+vec3(-.47,.86,.377))),0.),143.);
+      surface+=vec3(.023,.029,.034)*smoothstep(-.12,.87,eye.y);
+      surface+=vec3(.86,.843,.782)*(1.-smoothstep(.071,.16+aa,length((eye-vec2(-.248,.283))*vec2(.61,1.27))));
+      surface+=vec3(.412,.524,.604)*(1.-smoothstep(.018,.084+aa,length(eye-vec2(.38,.092))));
+      surface+=vec3(.228,.242,.234)*gl;
+    } else if(kind==27.) {
+      float gl=pow(max(dot(n,normalize(v+vec3(-.36,.68,.42))),0.),83.);
+      surface=dye+gl*vec3(.42,.412,.398)+edge*edge*.017;
+      surface*=.73+.43*shallowNoise(floor(v_bind.xy*2650.));
+    } else if(kind==28.) surface=dye*1.82;
+    else surface=dye;
+  } else if(kind>=17.0) {
     highp vec2 knit=v_bind.xz+v_bind.yy*vec2(.441,.329);
     float grain=shallowNoise(floor(knit*1282.));
     float finger=smoothstep(.39,.66,v_dye.g);

@@ -1,7 +1,9 @@
 namespace bloodmart
 
-pub const PANEL_W:f32=0.872
-pub const PANEL_H:f32=0.702
+/// A clipboard at reading distance, small enough to poke without moving
+/// your head and low enough that the store stays in view above it.
+pub const PANEL_W:f32=0.66
+pub const PANEL_H:f32=0.531
 
 pub struct Controls {
     tracker: bxr.input.Tracker
@@ -34,6 +36,31 @@ pub struct Controls {
     pending:i32=0
     stock_from:math.Vec3=math.Vec3.ZERO
     misses:[f32;2]=[0.0;2]
+    tips:[math.Vec3;2]=[math.Vec3.ZERO;2]
+    /// Seconds a hand has held an empty pinch, and the hand showing places.
+    seek:[f32;2]=[0.0;2]
+    fan:i32= -1
+    /// One note or coin between the drawer and the counter.
+    purse:i32= -1
+    purse_pile:u64=0
+    purse_from:math.Vec3=math.Vec3.ZERO
+    purse_time:f32=0.0
+    count_from:math.Vec3=math.Vec3.ZERO
+    dropped:bool=false
+    /// A torn receipt on its way to the customer.
+    slip:bxr.Entity
+    slip_hand:i32= -1
+    slip_time:f32=0.0
+    print_time:f32=0.0
+    /// The counter knob: the hand on it, and where that hand and the counter were.
+    /// A press that began before a jump or a new store belongs to neither.
+    stale:[bool;2]=[true;2]
+    knob:i32= -1
+    knob_from:f32=0.0
+    knob_height:i32=0
+    fitted:bool=false
+    stretch:f32=0.0
+    posture:f32=0.0
 }
 
 pub fn Controls.new(mut w:bxr.World,k:Kit,side:f32) -> Controls {
@@ -42,8 +69,9 @@ pub fn Controls.new(mut w:bxr.World,k:Kit,side:f32) -> Controls {
     let token=k.detail(mut w,16,math.Vec3.ZERO,0.189,0.091,pitch(-HALF_PI))
     let bill=piece(mut w,k.note,k.decal,math.Vec3.ZERO,v(0.157,0.074,0.15),WHITE,pitch(-HALF_PI),16.0)
     let coin=piece(mut w,k.coin,k.decal,math.Vec3.ZERO,math.Vec3.splat(0.054),WHITE,pitch(-HALF_PI),20.0)
-    for e in [lens,token,bill,coin] { w.set_shown(e,false) }
-    let c=Controls {tracker:bxr.input.Tracker.new(),travel:Travel.new(mut w,k),token,bill,coin,reader,lens,
+    let slip=piece(mut w,k.ribbon,k.paper,math.Vec3.ZERO,v(0.115,0.205,0.12))
+    for e in [lens,token,bill,coin,slip] { w.set_shown(e,false) }
+    let c=Controls {tracker:bxr.input.Tracker.new(),travel:Travel.new(mut w,k),token,bill,coin,slip,reader,lens,
         reader_origin:w.pos(reader),reader_turn:w.rot(reader)}
     c.gloves.push(Glove.new(mut w,k,-1.0))
     c.gloves.push(Glove.new(mut w,k,1.0))
@@ -60,6 +88,10 @@ pub fn Controls.mark(mut c:Controls,h:u64,hit:Target,commit:bool) {
     c.hand=h.to_i32()
 }
 
+/// Reach "Max" is the assisted setting. It keeps the one-click shortcuts for
+/// anyone who can't or would rather not carry things.
+pub fn Game.assisted(g:Game) -> bool { !g.vr || g.s.v[S_REACH]==3 }
+
 priv fn plane(ray:Aim,y:f32,limit:f32) -> math.Vec3 {
     let distance=std.f32.clamp((ray.origin.y-y)/std.f32.max(0.055,-ray.dir.y),0.24,limit)
     ray.origin.add(ray.dir.scale(distance))
@@ -70,8 +102,7 @@ pub fn Game.grasp(mut g:Game,mut w:bxr.World,ray:Aim,hit:Target,a:bxr.interact.A
     g.s.take_out(i)
     let parcel=g.belt.items[i]
     let (p,q)=g.belt.phys.pose(parcel.body)
-    let near=p.distance(a.pinch)<0.195
-    let place=if near { 0.0f32 } else { p.distance(ray.origin) }
+    let place=if p.distance(a.pinch)<0.08 { 0.0f32 } else { p.distance(a.pinch) }
     g.belt.items[i].palm=a.hand.to_i32()
     g.belt.items[i].since=g.time
     g.belt.items[i].depth=place
@@ -97,7 +128,7 @@ pub fn Game.hold(mut g:Game,mut w:bxr.World,f:bxr.input.Frame,ray:Aim,hit:Target
     let active=a.active && (a.grab.held || a.select.held)
     let release=lost || (a.active && !active) || !g.vr && !active
     let held=g.time-item.since
-    let tap=held<0.337 && moved<(if g.vr { 0.045f32 } else { 0.021f32 })
+    let tap=g.assisted() && held<0.337 && moved<(if g.vr { 0.045f32 } else { 0.021f32 })
     if release {
         g.belt.items[i].palm= -1
         g.controls.held= -1
@@ -125,10 +156,14 @@ pub fn Game.hold(mut g:Game,mut w:bxr.World,f:bxr.input.Frame,ray:Aim,hit:Target
             let _=g.belt.start(i,cmd)
         } else if hit.key==HIT_BASKET || in_hopper(g.belt.phys.center(body),g.p.side) {
             if g.basket(mut w,i.to_i32()) {w.haptic(a.hand,0.28,51.0)}
-        } else if hit.key==HIT_BAG && scanned {
+        } else if scanned && (hit.key==HIT_BAG || g.vr && over_bag(g.belt.phys.center(body),push,g.p.side)) {
             let _=g.belt.start(i,A_BAG)
         } else if !g.vr && hit.key==HIT_SCANNER && !scanned {
             let _=g.belt.start(i,A_SCAN)
+        } else if g.vr && !scanned && in_bag(g.belt.phys.center(body),g.p.side,0.02) {
+            // Nothing leaves in a bag until it has been rung up.
+            g.belt.reset(i)
+            let _=g.s.no(N_NEEDSCAN)
         }
         return
     }
@@ -146,15 +181,22 @@ pub fn Game.hold(mut g:Game,mut w:bxr.World,f:bxr.input.Frame,ray:Aim,hit:Target
         }
         g.belt.yaw_offset+=f.desktop.wheel*0.37
     } else if item.depth>0.0 {
-        // A distant grip draws the parcel closer. Pointing into a stock bay
-        // extends it again so a seated player can shelve it in place.
-        let z=std.f32.min(item.depth,0.146+reach*0.128)
-        target=ray.origin.add(ray.dir.scale(z))
-        if i==CASE_ROW && (hit.key==HIT_SHELF || hit.key==HIT_COOLER || hit.key==HIT_FREEZER) {
-            target=hit.point.sub(ray.dir.scale(0.128))
+        if g.assisted() {
+            let z=std.f32.min(item.depth,0.146+reach*0.128)
+            target=ray.origin.add(ray.dir.scale(z))
+        } else {
+            // A distant grip pulls the thing all the way into the palm.
+            let left=item.depth*std.f32.exp(-13.0*f.dt)
+            g.belt.items[i].depth=if left<0.012 {0.0} else {left}
+            target=a.pinch.add(ray.dir.scale(left))
         }
     }
-    if g.vr && a.stick.x.abs()>0.3 { g.belt.yaw_offset+=a.stick.x*f.dt*3.64 }
+    if g.vr && i==CASE_ROW && held>0.42 && (hit.key==HIT_SHELF || hit.key==HIT_COOLER || hit.key==HIT_FREEZER) {
+        // Reaching toward a bay previews the spot, so a seated player can
+        // fill the top shelf without standing.
+        target=hit.point.sub(ray.dir.scale(0.128))
+    }
+    if g.vr && a.hand==1 && a.stick.x.abs()>0.3 { g.belt.yaw_offset+=a.stick.x*f.dt*3.64 }
     q=q.mul(yaw(angle))
     if target.z > -1.03 && target.z < -0.101 && target.x.abs()<1.805 {
         target.y=std.f32.max(target.y,DECK+item.size.y*0.438)
@@ -167,33 +209,45 @@ priv fn Game.pick_tender(mut g:Game,a:bxr.interact.Actor,ray:Aim) {
     g.controls.tender_time=g.time
     g.controls.tender_serial=g.s.v[S_SERIAL]
     g.controls.paid_from=if g.vr { a.pinch } else { ray.dir }
+    let asks=g.s.v[S_RESTRICTED]!=0 && g.s.v[S_VERIFIED]==0
+    if g.vr && asks && g.s.v[S_VIEW_ID]==0 { let _=g.s.act(A_ID,0,0) }
 }
-priv fn Game.pass_tender(mut g:Game,mut w:bxr.World,a:bxr.interact.Actor,ray:Aim,hit:Target,lost:bool) {
+priv fn Game.pass_tender(mut g:Game,mut w:bxr.World,f:bxr.input.Frame,a:bxr.interact.Actor,ray:Aim,hit:Target,lost:bool) {
     let card=g.s.v[S_METHOD]==PAY_CARD
     let id=g.s.v[S_RESTRICTED]!=0 && g.s.v[S_VERIFIED]==0
     let obj=if id { g.p.license } else if card { g.p.cc } else { g.p.money }
     let age=g.time-g.controls.tender_time
     let moved=(if g.vr { a.pinch } else { ray.dir }).distance(g.controls.paid_from)
-    let tap=age<0.38 && moved<0.069
+    let tap=g.assisted() && age<0.38 && moved<0.069
     let mut_pos=if g.vr { a.pinch } else { plane(ray,1.073,1.9) }
-    if g.vr && g.s.v[S_REACH]>0 { mut_pos=ray.origin.add(ray.dir.scale(0.17)) }
+    if g.vr {
+        // It slides off the tray and into the fingers.
+        let tray=v(0.021*g.p.side,0.968,-0.835)
+        mut_pos=tray.lerp(a.pinch.add(v(0.0,0.032,0.0)),fade01(saturate(age/0.19)))
+    }
     let release=lost || a.active && !a.select.held && !a.grab.held
-    if !release && show_cash(g.s) && g.controls.tender_serial==g.s.v[S_SERIAL] {
+    let drop=v(0.405*g.p.side,0.93,-0.17)
+    let touching=g.vr && !id && age>0.24 && (card && mut_pos.distance(v(0.366*g.p.side,1.035,-0.257))<0.135 || !card && mut_pos.distance(drop)<0.19)
+    if !release && !touching && show_cash(g.s) && g.controls.tender_serial==g.s.v[S_SERIAL] {
         w.set_pos(obj,mut_pos)
-        w.set_rot(obj,if g.vr { a.grip.rot.mul(pitch(-1.064)) } else { pitch(-0.76).mul(roll(-0.17)) })
+        // An ID is for reading, so it always turns its face to you.
+        w.set_rot(obj,if g.vr && id { facing(mut_pos,f.head.pos) } else if g.vr { facing(mut_pos,f.head.pos).mul(pitch(-0.35)) } else { pitch(-0.76).mul(roll(-0.17)) })
+        w.set_scale(g.p.license,if g.vr {v(0.215,0.131,1.0)} else {v(0.172,0.105,1.0)})
         return
     }
+    if touching { w.haptic(a.hand,0.62,90.0) }
+    w.set_scale(g.p.license,v(0.172,0.105,1.0))
     g.controls.tender= -1
     w.set_pos(obj,v(0.021*g.p.side,0.968,-0.835))
     w.set_rot(obj,pitch(-HALF_PI))
     if lost || !show_cash(g.s) || g.controls.tender_serial!=g.s.v[S_SERIAL] { return }
-    if id { g.controls.mark(ray.hand,Target {key:HIT_ID},true) }
+    if id { if !g.vr { g.controls.mark(ray.hand,Target {key:HIT_ID},true) } }
     else if card {
         let pin=v(0.366*g.p.side,1.019,-0.25)
-        if tap || hit.key==HIT_CARD || mut_pos.distance(pin)<0.247 {
+        if touching || tap || hit.key==HIT_CARD || mut_pos.distance(pin)<0.247 {
             g.controls.mark(ray.hand,Target {key:HIT_CARDSLOT},true)
         }
-    } else if tap || hit.key==HIT_DRAWER || hit.key==HIT_POS || hit.key==HIT_CHANGE || hit.key==HIT_KEYBOARD || mut_pos.distance(w.pos(g.p.drawer)) < 0.53 {
+    } else if touching || tap || hit.key==HIT_DRAWER || hit.key==HIT_POS || hit.key==HIT_CHANGE || hit.key==HIT_KEYBOARD || mut_pos.distance(w.pos(g.p.drawer)) < 0.53 {
         g.controls.mark(ray.hand,Target {key:HIT_CASH},true)
     }
 }
@@ -235,7 +289,7 @@ pub fn Game.count_animation(mut g:Game,mut w:bxr.World,dt:f32) {
     let money=if pile<4 { g.controls.bill } else { g.controls.coin }
     w.set_shown(g.controls.bill,pile<4 && g.controls.count_time>0.0)
     w.set_shown(g.controls.coin,pile>=4 && g.controls.count_time>0.0)
-    let src=drawer_pile(w.pos(g.p.drawer),pile)
+    let src=g.controls.count_from
     let dest=v(0.021*g.p.side,0.971,-0.835)
     let f=1.0-g.controls.count_time/0.315
     let arc=std.f32.sin(f*PI)
@@ -244,15 +298,78 @@ pub fn Game.count_animation(mut g:Game,mut w:bxr.World,dt:f32) {
     w.set_param(money,16.0+pile.to_f32())
 }
 
+/// A note or a coin is carried by hand. Letting go anywhere over the counter
+/// counts it. Letting go over the drawer puts it back.
+priv fn Game.carry_change(mut g:Game,mut w:bxr.World,f:bxr.input.Frame,a:bxr.interact.Actor,hit:Target,lost:bool) {
+    let pile=g.controls.purse_pile
+    let e=if pile<4 {g.controls.bill} else {g.controls.coin}
+    let age=g.time-g.controls.purse_time
+    let from=drawer_pile(w.pos(g.p.drawer),pile)
+    let at=from.lerp(a.pinch,fade01(saturate(age/0.13)))
+    let counting=g.s.v[S_ACCEPTED]!=0 && g.s.v[S_PHASE]==PH_OPEN
+    let release=lost || !counting || a.active && !a.select.held && !a.grab.held
+    if !release {
+        w.set_shown(e,true)
+        w.set_param(e,16.0+pile.to_f32())
+        w.set_pos(e,at)
+        w.set_rot(e,facing(at,f.head.pos).mul(pitch(-0.5)))
+        return
+    }
+    g.controls.purse= -1
+    w.set_shown(e,false)
+    if lost || !counting { return }
+    let quick=age<0.3 && a.pinch.distance(g.controls.purse_from)<0.06
+    let over=a.pinch.z < -0.13 && a.pinch.y>0.86 && a.pinch.x.abs()<1.7
+    if quick || over || hit.key==HIT_CHANGE || hit.key==HIT_PERSON || hit.key==HIT_SCANNER {
+        g.controls.count_from=at
+        g.controls.dropped=true
+        g.controls.mark(a.hand.to_u64(),Target {key:COIN_HIT+pile.to_i32()},true)
+        w.haptic(a.hand,0.21,24.0)
+    } else { w.sound(C_COIN.to_u32(),from,0.33,0.86) }
+}
+
+/// Torn at the printer and taken by the customer once it is held out to them.
+priv fn Game.pass_slip(mut g:Game,mut w:bxr.World,f:bxr.input.Frame,a:bxr.interact.Actor,hit:Target,lost:bool) {
+    let e=g.controls.slip
+    let age=g.time-g.controls.slip_time
+    let from=g.find(HIT_RECEIPT)
+    let at=from.lerp(a.pinch,fade01(saturate(age/0.16)))
+    let ready=g.s.v[S_PHASE]==PH_RECEIPT && g.s.v[S_RECEIPT]==1
+    let release=lost || !ready || a.active && !a.select.held && !a.grab.held
+    let offered=a.pinch.z < -0.64 && age>0.3
+    if !release && !offered {
+        let q=facing(at,f.head.pos)
+        w.set_shown(e,true)
+        w.set_pos(e,at.sub(q.mul_vec3(v(0.0,0.06,0.0))))
+        w.set_rot(e,q)
+        return
+    }
+    g.controls.slip_hand= -1
+    w.set_shown(e,false)
+    let given=offered || a.pinch.z < -0.44 || hit.key==HIT_PERSON || hit.key==HIT_BAG || hit.key==HIT_CHANGE || g.assisted() && age<0.35
+    if !lost && ready && given {
+        g.controls.mark(a.hand.to_u64(),Target {key:HIT_RECEIPT},true)
+        w.haptic(a.hand,0.34,55.0)
+    } else { g.p.torn=false }
+}
+
+/// Fixtures that only open a page of the shift book. An empty pinch at one
+/// of these means the player is looking for somewhere to go.
+priv fn Game.scenery(g:Game,hit:Target) -> bool {
+    let shelf=hit.key==HIT_SHELF || hit.key==HIT_COOLER && g.s.v[S_INCIDENT]!=EV_COOLER || hit.key==HIT_FREEZER && g.s.v[S_INCIDENT]!=EV_VISITOR
+    hit.key==0 || shelf && !hit.touch || hit.key==HIT_STOCK || hit.key==HIT_BASKET && g.s.v[S_LINES]==0 ||
+        hit.key==HIT_KNOCK && g.s.v[S_INCIDENT]!=EV_VISITOR || hit.key==HIT_PERSON && g.s.v[S_PHASE]!=PH_RECEIPT
+}
+
 priv fn Game.panel_pose(mut g:Game,mut w:bxr.World,head:bxr.input.Pose) {
     let show=g.vr && g.s.v[S_UI]!=0
     w.set_shown(g.panel,show)
     if !show || !g.stand_panel { return }
     g.stand_panel=false
     let q=yaw(bxr.input.heading(head))
-    let offset=q.mul_vec3(v(0.0,0.037,-0.694))
-    w.set_pos(g.panel,head.pos.add(offset))
-    w.set_rot(g.panel,q)
+    let at=head.pos.add(q.mul_vec3(v(0.0,-0.115,-0.54)))
+    w.set_pos(g.panel,at)
+    w.set_rot(g.panel,facing(at,head.pos))
 }
 
 pub fn Game.handle(mut g:Game,mut w:bxr.World,f:bxr.input.Frame) {
@@ -268,11 +385,12 @@ pub fn Game.handle(mut g:Game,mut w:bxr.World,f:bxr.input.Frame) {
     g.controls.held= -1
     g.count_animation(mut w,dt)
     let pointed=false
+    let busy=[false;2]
     for h in 0..2u64 {
         if !g.vr && g.controls.gloves[h].visible {
             let off=get_ray(f,actors[h],comfort)
             off.hand=h
-            g.controls.gloves[h].draw(mut w,actors[h],f,off,Target {},false,false)
+            g.controls.gloves[h].draw(mut w,actors[h],f,off,Target {},false,false,false,dt)
         }
         if !g.vr && h==0 { continue }
         let a=actors[h]
@@ -281,18 +399,32 @@ pub fn Game.handle(mut g:Game,mut w:bxr.World,f:bxr.input.Frame) {
         let id=h.to_i32()
         let held:i32= -1
         for i in 0..5u64 { if g.belt.items[i].palm==id { held=i.to_i32() } }
-        let gripping=g.p.care.hand==id || held>=0 || g.controls.scanner==id || g.controls.tender==id
+        let gripping=g.p.care.hand==id || held>=0 || g.controls.scanner==id || g.controls.tender==id || g.controls.purse==id || g.controls.slip_hand==id || g.controls.knob==id
+        busy[h]=gripping || g.controls.fan==id || g.controls.seek[h]>0.0
+        // Any fingertip can press what looks pressable. Small keys wait for a
+        // tracked finger, and an arcade button only answers a downward push.
         let finger=f.has_joints(h)
-        let panel=hit.key==HIT_POS || hit.key==HIT_PANEL || hit.key==HIT_KEYBOARD || hit.key==HIT_FUEL || hit.key==HIT_CARD
-        let contact=if hit.touch && panel && finger && hit.distance<=0.004 { hit.key } else { 0 }
+        let big=hit.key==HIT_POS || hit.key==HIT_PANEL || hit.key==HIT_SIGN || hit.key==HIT_DRAWER || hit.key==HIT_YES || hit.key==HIT_NO || hit.key==HIT_PIN
+        let small=finger && (hit.key==HIT_KEYBOARD || hit.key==HIT_FUEL || hit.key==HIT_CARD || hit.key==HIT_LOTTO)
+        let last=g.controls.tips[h]
+        g.controls.tips[h]=ray.tip
+        let falling=hit.key!=HIT_YES && hit.key!=HIT_NO || ray.tip.y<last.y-0.0003
+        let inside=hit.touch && g.vr && (big || small) && hit.distance<=0.004
+        let contact=if inside && (falling || g.controls.tap[h]==hit.key) { hit.key } else { 0 }
         let poke=contact!=0 && g.controls.tap[h]==0
         g.controls.tap[h]=contact
-        let press=a.select.down || a.grab.down || poke
+        let squeezing=a.select.held || a.grab.held
+        if a.active && !squeezing && contact==0 { g.controls.stale[h]=false }
+        let press=!g.controls.stale[h] && (a.select.down || a.grab.down || poke)
         let remote=(f.hands[h].buttons & bxr.abi.BTN_PRIMARY)!=0
         let quick=remote && !g.controls.primary[h]
         g.controls.primary[h]=remote
-        let aiming_arc=g.controls.travel.aiming && primary!=h
-        if g.vr { g.controls.gloves[h].draw(mut w,a,f,ray,hit,gripping,aiming_arc) }
+        let aiming_arc=g.controls.travel.aiming && h==(if g.s.v[S_MOVE]>0 || g.s.v[S_LEFT]==1 {1u64} else {0u64}) || g.controls.travel.swing.running
+        let scenery=g.vr && !menu && g.scenery(hit)
+        if g.vr {
+            let beam=menu || g.controls.fan==id || hit.key==HIT_PIN || !scenery && a.select.value>0.12
+            g.controls.gloves[h].draw(mut w,a,f,ray,if scenery {Target {}} else {hit},gripping,aiming_arc,beam,dt)
+        }
         if a.active && !aiming_arc && (!pointed || h==primary && hit.key!=0 || press) {
             g.controls.mark(h,hit,false)
             pointed=hit.key!=0
@@ -305,6 +437,25 @@ pub fn Game.handle(mut g:Game,mut w:bxr.World,f:bxr.input.Frame) {
         }
         g.controls.misses[h]=if a.active { 0.0 } else { g.controls.misses[h]+dt }
         let lost=g.controls.misses[h]>0.164 || menu || paused
+        if g.controls.seek[h]>0.0 {
+            // Pinch and hold on nothing. Places fan out, point, let go.
+            if lost || gripping || a.active && !squeezing {
+                if g.controls.fan==id {
+                    if !lost && hit.key==HIT_PIN { g.controls.mark(h,hit,true) }
+                    g.controls.fan= -1
+                }
+                g.controls.seek[h]=0.0
+            } else {
+                g.controls.seek[h]+=dt
+                if g.controls.seek[h]>0.27 && g.controls.fan<0 {
+                    g.controls.fan=id
+                    g.fan_out(mut w,f.head)
+                    w.haptic(a.hand,0.24,36.0)
+                    w.sound(C_TAP.to_u32(),ray.origin,0.4,1.22)
+                }
+            }
+            continue
+        }
         if gripping {
             if g.p.care.hand==id {
                 g.clean_floor(mut w,a,ray,dt,lost)
@@ -314,13 +465,27 @@ pub fn Game.handle(mut g:Game,mut w:bxr.World,f:bxr.input.Frame) {
             } else if g.controls.scanner==id {
                 g.controls.held=HIT_HANDSCANNER
                 g.use_reader(mut w,a,ray,hit,lost)
+            } else if g.controls.purse==id {
+                g.controls.held=HIT_CHANGE
+                g.carry_change(mut w,f,a,hit,lost)
+            } else if g.controls.knob==id {
+                g.controls.held=HIT_LIFT
+                g.turn_knob(mut w,a,lost)
+            } else if g.controls.slip_hand==id {
+                g.controls.held=HIT_RECEIPT
+                g.pass_slip(mut w,f,a,hit,lost)
             } else {
                 g.controls.held=HIT_CASH
-                g.pass_tender(mut w,a,ray,hit,lost)
+                g.pass_tender(mut w,f,a,ray,hit,lost)
             }
             continue
         }
-        if !press || !a.active || aiming_arc || hit.key==0 || (paused && hit.key!=HIT_PANEL) { continue }
+        if !press || !a.active || aiming_arc || (paused && hit.key!=HIT_PANEL) { continue }
+        if scenery && !poke {
+            g.controls.seek[h]=0.0001
+            continue
+        }
+        if hit.key==0 { continue }
         if hit.key>=PRODUCT_HIT && hit.key<PRODUCT_HIT+5 {
             g.grasp(mut w,ray,hit,a,(hit.key-PRODUCT_HIT).to_u64())
         } else if hit.key==HIT_MOP || hit.key==HIT_TRASH && g.s.v[S_TRASH]>0 {
@@ -333,16 +498,46 @@ pub fn Game.handle(mut g:Game,mut w:bxr.World,f:bxr.input.Frame) {
             g.controls.reader_time=g.time
         } else if hit.key==HIT_CASH {
             g.pick_tender(a,ray)
+            if g.vr { w.haptic(a.hand,0.23,28.0) }
+        } else if g.vr && hit.key>=COIN_HIT && hit.key<COIN_HIT+8 && g.controls.purse<0 {
+            g.controls.purse=id
+            g.controls.purse_pile=(hit.key-COIN_HIT).to_u64()
+            g.controls.purse_from=a.pinch
+            g.controls.purse_time=g.time
+            g.controls.count_time=0.0
+            for e in [g.controls.bill,g.controls.coin] { w.set_shown(e,false) }
+            w.haptic(a.hand,0.17,20.0)
+        } else if hit.key==HIT_LIFT {
+            g.controls.knob=id
+            g.controls.knob_from=w.rig.point_to_room(a.pinch).y
+            g.controls.knob_height=g.s.v[S_HEIGHT]
+            w.haptic(a.hand,0.3,40.0)
+        } else if g.vr && hit.key==HIT_RECEIPT && g.controls.slip_hand<0 {
+            g.controls.slip_hand=id
+            g.controls.slip_time=g.time
+            g.p.torn=true
+            w.haptic(a.hand,0.38,44.0)
+            w.sound(C_BAG.to_u32(),hit.point,0.5,1.31)
         } else {
             g.controls.mark(h,hit,true)
-            if hit.option>0 && (hit.key==HIT_KEYBOARD || hit.key==HIT_FUEL || hit.key==HIT_CARD) {
+            if hit.option>0 && (hit.key==HIT_KEYBOARD || hit.key==HIT_FUEL || hit.key==HIT_CARD) || hit.key==HIT_YES || hit.key==HIT_NO {
                 g.p.switch_bank=hit.key
-                g.p.pushed=hit.option
+                g.p.pushed=std.num.max(1,hit.option)
                 g.p.key_time=0.123
             }
             if hit.key!=HIT_PANEL && hit.key!=HIT_POS { g.p.operate(hit.key,hit.point.x) }
-            w.haptic(a.hand,if hit.touch { 0.318 } else { 0.198 },30.0)
+            w.haptic(a.hand,if hit.key==HIT_YES || hit.key==HIT_NO {0.55} else if hit.touch { 0.318 } else { 0.198 },30.0)
         }
     }
-    g.controls.travel.update(mut w,f,actors,g.p,g.s,!menu && !paused && g.controls.held<0)
+    g.measure(mut w,f,actors,dt)
+    let free=!menu && !paused && g.controls.fan<0 && (g.vr || g.controls.held<0)
+    g.controls.travel.update(mut w,f,actors,g.p,g.s,free,busy)
+}
+
+/// The printer minds its own business in a headset. Paper is waiting by the
+/// time a hand gets there.
+pub fn Game.print_slip(mut g:Game,dt:f32) {
+    if !g.vr || g.s.v[S_PHASE]!=PH_RECEIPT || g.s.v[S_RECEIPT]!=0 || g.s.v[S_PAUSE]!=0 { g.controls.print_time=0.0; return }
+    g.controls.print_time+=dt
+    if g.controls.print_time>0.55 { let _=g.s.act(A_PRINT,0,0) }
 }

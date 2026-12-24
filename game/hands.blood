@@ -1,15 +1,12 @@
-/// Skin-independent input visuals. The controller has a moving trigger,
-/// thumb stick and status LED. With hand tracking the same aim grows out of
-/// the knuckle of a joint-driven pair of crimson work gloves.
+/// Two gloves, always. A tracked hand drives them joint by joint and a
+/// controller drives them from its trigger and grip, so nobody looks down
+/// and sees a floating remote. The pointer stays dark until it has a use.
 namespace bloodmart
 
 pub struct Glove {
-    remote:bxr.Entity
-    stick:bxr.Entity
-    trigger:bxr.Entity
-    led:bxr.Entity
     rot:[math.Quat;16]=[math.Quat.IDENTITY;16]
     delta:[math.Vec3;16]=[math.Vec3.ZERO;16]
+    curl:[f32;5]=[0.0;5]
     palm:bxr.Entity
     line:bxr.Entity
     dot:bxr.Entity
@@ -19,32 +16,13 @@ pub struct Glove {
 }
 
 pub fn Glove.new(mut w:bxr.World,k:Kit,side:f32) -> Glove {
-    let root=k.root(mut w,math.Vec3.ZERO)
-    let first=w.slots()
-    let _=piece(mut w,k.cushion,k.plastic,v(0.0,-0.021,0.001),v(0.037,0.124,0.049),0x26202c,pitch(-0.404))
-    let _=k.oval(mut w,v(0.0,-0.068,0.023),v(0.037,0.03,0.042),BLACK)
-    let _=k.oval(mut w,v(0.0,0.022,-0.013),v(0.08,0.052,0.086),0xb50e27)
-    let _=piece(mut w,k.rod,k.plastic,v(0.0,0.04,-0.011),v(0.079,0.009,0.076),INK)
-    let _=piece(mut w,k.hoop,k.plastic,v(0.0,0.042,-0.011),v(0.079,0.051,0.079),COAL)
-    let trigger=k.round(mut w,v(0.0,0.008,-0.038),v(0.023,0.026,0.02),IVORY,pitch(-0.29))
-    let stick=k.oval(mut w,v(0.013*side,0.048,-0.026),v(0.022,0.013,0.022),BLACK)
-    for j in 0..2u64 {
-        let _=piece(mut w,k.rod,k.plastic,v((-0.016-0.004*j.to_f32())*side,0.046,-0.016+0.018*j.to_f32()),v(0.013,0.005,0.013),if j==0 { GOLD } else { 0xb81930 })
-    }
-    let light=k.bulb(mut w,v(0.006*side,0.045,0.009),v(0.019,0.003,0.005),0x67ffb4)
-    attach_range(mut w,root,first)
     let role=PERFORMERS+(if side<0.0 {0u64} else {1u64})
     let palm=piece(mut w,k.actors[role],k.mitt,math.Vec3.ZERO,math.Vec3.ONE,WHITE,math.Quat.IDENTITY,role.to_f32())
     let dot=piece(mut w,k.bead,k.light,math.Vec3.ZERO,math.Vec3.splat(0.016),0xffc456)
     let edge=piece(mut w,k.bead,k.plastic,math.Vec3.ZERO,math.Vec3.splat(0.023),0x201426)
     let line=piece(mut w,k.rod,k.beam,math.Vec3.ZERO,v(0.002,0.31,0.002),0x90ffea)
-    let glove=Glove { remote:root,stick,trigger,led:light,palm,line,dot,edge }
-    w.set_shown(root,false)
-    w.set_shown(line,false)
-    w.set_shown(dot,false)
-    w.set_shown(edge,false)
-    w.set_shown(palm,false)
-    glove
+    for e in [line,dot,edge,palm] { w.set_shown(e,false) }
+    Glove { palm,line,dot,edge }
 }
 
 pub fn connect(mut w:bxr.World,e:bxr.Entity,from:math.Vec3,to:math.Vec3,thick:f32) {
@@ -55,41 +33,30 @@ pub fn connect(mut w:bxr.World,e:bxr.Entity,from:math.Vec3,to:math.Vec3,thick:f3
 }
 
 pub fn Glove.draw(mut glove:Glove,mut w:bxr.World,a:bxr.interact.Actor,f:bxr.input.Frame,
-                   ray:Aim,hit:Target,busy:bool,arc:bool) {
+                   ray:Aim,hit:Target,busy:bool,arc:bool,beam:bool,dt:f32) {
     let index=ray.hand
     let bare=f.has_joints(index) && a.active && f.mode!=bxr.abi.MODE_FLAT
     let visible=a.active && f.mode!=bxr.abi.MODE_FLAT
-    if bare!=glove.bare || visible!=glove.visible {
-        w.set_shown(glove.remote,!bare && visible)
-        w.set_shown(glove.palm,bare && visible)
-        glove.bare=bare
-        glove.visible=visible
-    }
-    let aiming=visible && !busy && !arc
-    w.set_shown(glove.line,aiming && !hit.touch)
+    if visible!=glove.visible { w.set_shown(glove.palm,visible) }
+    glove.bare=bare
+    glove.visible=visible
+    let aiming=visible && !busy && !arc && !hit.touch
+    let line=aiming && beam
+    w.set_shown(glove.line,line)
     w.set_shown(glove.dot,aiming && hit.key!=0)
     w.set_shown(glove.edge,aiming && hit.key!=0)
     if !visible { return }
-    let tint:u32=if busy { 0xffc639 } else if hit.key==0 { 0xff4755 } else { 0x90ffcc }
-    if bare {
-        glove.fit(mut w,f,index)
-    } else {
-        w.set_pos(glove.remote,a.grip.pos)
-        w.set_rot(glove.remote,a.grip.rot)
-        w.set_color(glove.led,color(tint))
-        w.set_pos(glove.trigger,v(0.0,0.008,-0.038+0.009*a.select.value))
-        w.set_pos(glove.stick,v(0.013*bxr.input.side(index)+0.006*a.stick.x,0.048,-0.026-0.006*a.stick.y))
-    }
+    if bare { glove.fit(mut w,f,index) } else { glove.mimic(mut w,a,index,busy,hit.key!=0 && hit.distance<0.36,dt) }
     if !aiming { return }
-    let end=if hit.key==0 { ray.origin.add(ray.dir.scale(0.145)) } else { hit.point.sub(ray.dir.scale(0.009)) }
-    if !hit.touch { connect(mut w,glove.line,ray.origin,end,0.0018) }
+    let end=if hit.key==0 { ray.origin.add(ray.dir.scale(0.31)) } else { hit.point.sub(ray.dir.scale(0.009)) }
+    if line { connect(mut w,glove.line,ray.origin.add(ray.dir.scale(0.05)),end,0.0018) }
     if hit.key!=0 {
-        let radius=0.0132+hit.distance*0.006
+        let radius=0.0112+hit.distance*0.0053
         w.set_pos(glove.edge,end)
         w.set_pos(glove.dot,end.sub(ray.dir.scale(radius*0.586)))
         w.set_scale(glove.edge,math.Vec3.splat(radius*1.46))
         w.set_scale(glove.dot,math.Vec3.splat(radius))
-        w.set_color(glove.dot,color(tint))
+        w.set_color(glove.dot,color(0x90ffcc))
     }
 }
 

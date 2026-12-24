@@ -1,5 +1,6 @@
 // Line symbols on the work apron and the store site.
 const strokes={
+  phone:'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2M11 18.5h2',
   play:'M6 3.7 21 12 6 20.3Z',
   pause:'M5 3h5v18H5zM14 3h5v18h-5z',
   close:'M5 5l14 14M19 5 5 19',

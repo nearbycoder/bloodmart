@@ -59,6 +59,12 @@ export function page(d){
   const goto=(opt,step)=>['set',opt,d[opt]+step]
   switch(d.page){
   case 'home':
+    if(s.hands)return ui('Shift book',modes[mode].name+'   /   '+rank.name+'   /   '+funds,
+      [mode===M.training&&phase!==PH.report?act('Back to training',['close']):launch.cmd[0]===A.open?close('Back to the counter'):launch],
+      [item('What do I do?',['nudge'],'The coach will point','','help'),mode===M.training?item('Skip training',['graduate'],'','','right'):item('Training',['train'],'Learn it by hand','','star')],
+      [link('Office','manager',isOwner?'Owner':'Prices, staff & upgrades','chart'),link('Shift goal','challenge',goal.description,'star')],
+      [link('How to play','help'),link('Game modes','modes')],
+      [link('Take a break','pause'),link('Settings','settings')])
     return ui('Shift book',modes[mode].name+'   /   '+rank.name+'   /   '+funds,
       [launch,link('Move around','aisles',zones[v[S.ZONE]],'pin')],
       [link('Register','sale',person?.name||'No customer','register'),link('Stockroom','stock',plural(old(),'expired unit'),'box')],
@@ -353,9 +359,11 @@ function systemPages(d,ctx){
       setting('Hand',S.LEFT,0,['Right','Left']),
       setting('Posture',S.SEATED,5,['Standing','Seated']),
       [item('− 5 cm',[A.settings,3,v[S.HEIGHT]-5]),metric('Counter',(v[S.HEIGHT]>0?'+':'')+v[S.HEIGHT]+' cm'),item('+ 5 cm',[A.settings,3,v[S.HEIGHT]+5])],
-      setting('Reach',S.REACH,1,['Near','Short','Long','Max']),
+      [item('Shorter',[A.settings,9,v[S.ARMS]-10]),metric('Arm length','+'+v[S.ARMS]+'%'),item('Longer',[A.settings,9,v[S.ARMS]+10]),...vr?[item('Measure',['measure'])]:[]],
+      setting('Grab range',S.REACH,1,['Near','Short','Long','Assist']),
+      setting('Hints',S.COACH,8,['If stuck','Always','Off']),
       setting('Turn',S.TURN,2,['30°','45°','Smooth']),
-      setting('Travel',S.MOVE,4,['Teleport','Smooth']),
+      setting('Walking',S.MOVE,4,['Teleport only','Soft edges','Full view']),
       [act('Recenter',[A.home]),link('Sound & play','audio'),link('Controls','help')])
   case 'audio':
     return ui('Sound & play','Preferences',
@@ -373,17 +381,17 @@ function systemPages(d,ctx){
       [item(headset,d.r.supported?['vr']:null,d.r.supported?'':'WebXR headset required'),vr?link('Shift book','home'):exit])
   case 'help':
     return ui('How to play','Checkout   /   1 of 2',
-      [tip('1. Open the store','Flip the sign or select Open store. Read the customer’s request and check for a red alert.')],
-      [tip('2. Scan & bag',vr?'Grip a product, pass it over the red glass and release it in the bag. Pinch works too.':'Drag a product across the red glass to the bag. Or tap once to scan, once more to bag.')],
-      [tip('3. Take payment','Use the card pad or take the cash. Count exact change, give it back and print a receipt.')],
-      [tip('4. Clock out','Close after the last customer. Clear spills and trash for a better rating. Check the office between shifts.')],
-      [act('Controls  ›',['ui','help2']),close()])
+      [tip('1. Open the store',vr?'Push the neon sign or the green button. Customers’ questions appear on the little screen by the belt.':'Flip the sign or select Open store. Read the customer’s request and check for a red alert.')],
+      [tip('2. Scan & bag',vr?'Grab an item from anywhere and keep holding. Sweep it over the red glass and let go above the bag.':'Drag a product across the red glass to the bag. Or tap once to scan, once more to bag.')],
+      [tip('3. Take payment',vr?'Touch the card to the reader, or bring cash to the drawer. Drop each coin of change on the counter, then push the drawer shut.':'Use the card pad or take the cash. Count exact change, give it back and print a receipt.')],
+      [tip('4. Finish up',vr?'Tear off the receipt and hold it out to the customer. After the last one, push the sign again to close.':'Close after the last customer. Clear spills and trash for a better rating. Check the office between shifts.')],
+      [act('Controls  ›',['ui','help2']),item('Training',['train'],'','','star'),close()])
   case 'help2':
     return ui('Controls',vr?'Hands & controllers   /   2 of 2':'Pointer, touch & keys   /   2 of 2',
-      [tip('Grab & turn',vr?'Squeeze the grip or pinch. Rotate your wrist to turn. Tap a product quickly for an assisted move.':'Drag to carry. Wheel or R rotates a held item. Right-drag or swipe with two fingers to look.')],
-      [tip('Travel',vr?'Dominant stick turns. Push the other stick forward and release to teleport. Or choose Move around.':'Walk with WASD or the arrow keys. Use Move around to jump to any station. H returns to the till.')],
-      [tip('Shift book',vr?'Press B or Y, hold an open palm toward your face, or use Menu on the register. A or X opens the till.':'Q opens the shift book. Space performs the suggested action. Esc closes a panel or pauses the game.')],
-      [tip('Drop something?','Use Reset items on the register to recover loose goods. Recenter in Settings to reset your height.')],
+      [tip('Grab & turn',vr?'Pinch, or squeeze the trigger or grip. Things fly to your hand and stay while you hold. Buttons are pressed with a fingertip.':'Drag to carry. Wheel or R rotates a held item. Right-drag or swipe with two fingers to look.')],
+      [tip('Travel',vr?'Pinch or hold the trigger in empty air. Signs appear. Point at one and let go. The left stick walks, the right stick turns or teleports. With bare hands, swing your arms to walk.':'Walk with WASD or the arrow keys. Use Move around to jump to any station. H returns to the till.')],
+      [tip('Shift book',vr?'Hold an open palm to your face, or press B or Y. A or X shows you what to do next.':'Q opens the shift book. Space performs the suggested action. Esc closes a panel or pauses the game.')],
+      [tip('Drop something?','Use Reset items on the register to recover loose goods. Grab the yellow knob on the counter to change its height.')],
       [link('Settings','settings'),item('Reset items',[A.recover]),close()])
   case 'save':
     return ui('Save shift',modes[mode].name+'   /   '+rank.name,
@@ -393,7 +401,7 @@ function systemPages(d,ctx){
       [item('Restart mode',['restart',mode]),close()])
   case 'modes':
     return ui('Pick a shift','Each mode keeps its own save.',
-      ...pairs(modes.map(m=>choose(m.name,['choose',m.id],m.id===mode,m.tag)),3),[close()])
+      ...pairs(modes.map(m=>choose(m.name,m.id===M.training?['train']:['choose',m.id],m.id===mode,m.tag)),3),[close()])
   case 'options': {
     const save=d.saved
     const location=locations[d.startSite]

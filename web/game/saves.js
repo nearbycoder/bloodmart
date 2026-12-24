@@ -5,7 +5,7 @@ import {S,WORDS,M,MODES} from './ids.js'
 export const today=(date=new Date())=>Number(date.toISOString().slice(0,10).replaceAll('-',''))
 const prefix='bloodmart/1/'
 const key=(mode,date)=>prefix+mode+(mode===M.daily?'/'+date:'')
-export const settings=[S.LEFT,S.REACH,S.TURN,S.HEIGHT,S.MOVE,S.SEATED,S.VOLUME,S.QUIET]
+export const settings=[S.LEFT,S.REACH,S.TURN,S.HEIGHT,S.MOVE,S.SEATED,S.VOLUME,S.QUIET,S.COACH,S.ARMS]
 const signed=value=>Number.isInteger(value)&&value>=-2147483648&&value<=2147483647
 export function encode(words){
   if(!(words instanceof Int32Array)||words.length!==WORDS)throw Error('The save is the wrong size.')
@@ -74,9 +74,11 @@ export class Storage {
     }
     try{
       const prefs=JSON.parse(localStorage.getItem(prefix+'preferences')||'null')
-      if(Array.isArray(prefs)&&prefs.length===settings.length&&prefs.every(signed)){
+      if(Array.isArray(prefs)&&prefs.length>=8&&prefs.every(signed)){
         const next=store.v.slice()
-        settings.forEach((id,i)=>next[id]=prefs[i])
+        settings.forEach((id,i)=>next[id]=prefs[i]??0)
+    // Saved before there was walking. Everyone gets their legs.
+    if(prefs.length<settings.length)next[S.MOVE]=1
         if(mode===M.asmr)next[S.QUIET]=1
         store.restore(next)
       }
@@ -92,13 +94,20 @@ export class Storage {
     try{
       const id=key(v[S.MODE],v[S.DATE])
       localStorage.setItem(id,encode(v))
-      localStorage.setItem(prefix+'latest',String(v[S.MODE]))
+      if(v[S.MODE]!==M.training)localStorage.setItem(prefix+'latest',String(v[S.MODE]))
       const prev=JSON.parse(localStorage.getItem(prefix+'preferences')||'null')
       const prefs=settings.map(i=>i===S.QUIET&&v[S.MODE]===M.asmr?prev?.[7]||0:v[i])
       localStorage.setItem(prefix+'preferences',JSON.stringify(prefs))
       this.lastRev=store.rev
       return true
     }catch{this.problem();return false}
+  }
+  // Training offers itself once, the first time someone puts a headset on.
+  trained(done=false){
+    try{
+      if(done)localStorage.setItem(prefix+'trained','1')
+      return localStorage.getItem(prefix+'trained')==='1'
+    }catch{this.problem();return true}
   }
   export(store) {
     const url=URL.createObjectURL(new Blob([encode(store.v)],{type:'application/json'}))

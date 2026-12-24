@@ -193,6 +193,15 @@ pub fn in_bag(pos: math.Vec3, side: f32, wide: f32) -> bool {
     (pos.x-side*BAG_X).abs() < 0.132+wide && (pos.z-BAG_Z).abs() < 0.127+wide && pos.y > 0.96 && pos.y < 1.313+wide
 }
 
+/// Letting go above the bag, or tossing something its way, is good enough.
+pub fn over_bag(pos: math.Vec3, push: math.Vec3, side: f32) -> bool {
+    for t in [0.0f32,0.12f32,0.24f32] {
+        let p = pos.add(push.scale(t)).add(v(0.0,-4.9*t*t,0.0))
+        if (p.x-side*BAG_X).abs() < 0.24 && (p.z-BAG_Z).abs() < 0.23 && p.y > 0.96 && p.y < 1.62 { return true }
+    }
+    false
+}
+
 pub fn Belt.swipe(mut b: Belt, mut s: Sim, mut w: bxr.World, i: u64, hand: i32) -> bool {
     if b.items[i].lock > 0.0 || s.v[O_SCANNED+i] == 1 { return false }
     b.items[i].lock = 0.38

@@ -7,6 +7,7 @@ pub struct Game {
     k: Kit
     p: Plan
     belt: Belt
+    bandit:Bandit
     people: Vec<Person> = []
     leaving: Vec<Departure> = []
     receipt: [i32;4] = [-1;4]
@@ -14,6 +15,7 @@ pub struct Game {
     previous: i32 = -1
     gap: f32 = 0.0
     controls: Controls
+    coach: Coach
     time: f32 = 0.0
     serial: i32 = -1
     started: f32 = 0.0
@@ -49,8 +51,10 @@ pub fn Game.new(mut w: bxr.World, k: Kit, move s: Sim) -> Game {
     let bubble = piece(mut w,k.sheet,k.bubble,v(0.0,1.949,-1.403),v(1.19,0.319,1.0))
     let focus = piece(mut w,k.sheet,k.card,v(-0.205,1.323,-0.53),v(0.386,0.235,1.0))
     let belt = Belt.new(mut w,k)
+    let bandit=Bandit.new(mut w,k)
     let controls = Controls.new(mut w,k,p.side)
-    Game { s:move s,k,p:move p,people:move people,leaving:move leaving,belt:move belt,controls:move controls,panel,bubble,focus }
+    let coach = Coach.new(mut w,k,p)
+    Game { s:move s,k,bandit,p:move p,people:move people,leaving:move leaving,belt:move belt,controls:move controls,coach:move coach,panel,bubble,focus }
 }
 
 pub fn setup(mut w: bxr.World) -> Game {
@@ -164,9 +168,9 @@ pub fn Game.update_line(mut g: Game, mut w: bxr.World, viewer:math.Vec3, dt:f32)
     w.set_shown(g.bubble,show)
     if show {
         let top = 1.86*SHOP_HEIGHT[n.to_u64()].to_f32()/175.0
-        w.set_pos(g.bubble,v(-0.065*g.p.side,top+0.218,-1.367))
+        w.set_pos(g.bubble,v(-0.17*g.p.side,top+0.218,-1.367))
     }
-    w.set_shown(g.focus,serving && g.vr && g.s.v[S_VIEW_ID]==1 && g.s.v[S_VERIFIED]==0 && g.s.v[S_UI]==0)
+    w.set_shown(g.focus,serving && g.vr && g.s.v[S_VIEW_ID]==1 && g.s.v[S_VERIFIED]==0 && g.s.v[S_UI]==0 && g.controls.tender<0)
     w.set_pos(g.focus,v(-0.226*g.p.side,1.313,-0.525))
     w.set_rot(g.focus,yaw(0.28*g.p.side).mul(pitch(-0.226)))
 }
@@ -184,6 +188,19 @@ pub fn Game.action(mut g: Game, mut w: bxr.World, a: i32, x: i32, y: i32) -> boo
         g.s.v[S_ZONE] = g.warp
         g.s.v[S_UI] = 0
         g.s.change()
+        return true
+    }
+    if a == A_LESSON && x == 2 {
+        g.p.lit = bound(y,0,3)
+        return true
+    }
+    if a == A_LESSON && x == 4 {
+        g.coach.measuring = y == 1
+        g.s.change()
+        return true
+    }
+    if a == A_LESSON && x == 3 {
+        g.coach.nudge = 8.0
         return true
     }
     if a == A_BASKET {return g.basket(mut w,-1)}
@@ -212,6 +229,11 @@ pub fn Game.action(mut g: Game, mut w: bxr.World, a: i32, x: i32, y: i32) -> boo
         g.s.take_out(i)
         return true
     }
+    if a==A_SETTINGS && x==3 && g.vr {
+        // Right where you stand, not by sending you back to your post.
+        g.settle(mut w,y)
+        return true
+    }
     let machine=g.s.v[S_MACHINE]
     let ok = g.s.act(a,x,y)
     if !ok { return false }
@@ -219,6 +241,9 @@ pub fn Game.action(mut g: Game, mut w: bxr.World, a: i32, x: i32, y: i32) -> boo
     if a==A_STOCK { g.p.locate_stock(mut g.s,x,y,math.Vec3.ZERO,false) }
     if a==A_START { g.warp=0 }
     if a==A_DENOM && valid(x,8) {
+        // From the hand that let go, or straight out of the drawer.
+        if !g.controls.dropped { g.controls.count_from=drawer_pile(w.pos(g.p.drawer),x.to_u64()) }
+        g.controls.dropped=false
         g.controls.count_time=0.315
         g.controls.pile=x.to_u64()
     }
@@ -226,7 +251,7 @@ pub fn Game.action(mut g: Game, mut w: bxr.World, a: i32, x: i32, y: i32) -> boo
     if a==A_UPGRADE || a==A_INSTALL || a==A_LAYOUT || a==A_VISIT || a==A_DECOR || a==A_UNIFORM || (a==A_SETTINGS && x==0) {
         g.rebuild(mut w)
     }
-    if a==A_SETTINGS && (x==3 || x==5) { g.warp=g.s.v[S_ZONE] }
+    if a==A_SETTINGS && x==5 { g.warp=g.s.v[S_ZONE] }
     true
 }
 
@@ -264,7 +289,9 @@ pub fn Game.place(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     let z = if g.warp == 0 && !vr { 0.39+narrow } else { at.pos.z }
     w.rig.stand(w.rig.to_world(f.head),v(at.pos.x,height,z),bxr.input.heading(at))
     g.controls.tracker = bxr.input.Tracker.new()
+    g.controls.stale=[true;2]
     g.stand_panel = true
+    if vr { g.controls.travel.blink() }
     g.warp = -1
 }
 
@@ -284,8 +311,18 @@ pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
         g.p.old_rev = g.s.v[S_REV]
     }
     g.handle(mut w,f)
+    g.print_slip(dt)
     if dt>0.0 { g.belt.advance(mut w,mut g.s,dt,g.p.side,g.controls.hit) }
     g.p.route(mut w,g.k,g.s,dt,g.time)
     g.p.animate(mut w,g.s,g.time,dt,f.head.pos)
     g.update_line(mut w,f.head.pos,dt)
+    g.posture(mut w,f.head.pos,dt)
+    if g.vr {
+        // Walking somewhere counts as being there.
+        for i in 0..PINS {
+            if i.to_i32()!=g.s.v[S_ZONE] && i!=6 && apart(f.head.pos,g.p.zones[i].pos)<0.8 { g.s.v[S_ZONE]=i.to_i32(); g.s.change(); break }
+        }
+    }
+    g.instruct(mut w,f.head,dt)
+    g.bandit.show(mut w,g.p,g.s,g.time,dt,f.head.pos)
 }

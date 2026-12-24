@@ -214,4 +214,39 @@ try{
   await step(22)
   assert.deepEqual(await basket(),[0,1])
   console.log('✓ A can placed in the basket is retrievable through the rim and scans exactly once')
+  await rig.location(0,{mode:3,seed:159,running:true})
+  const revealed=await page.evaluate(async()=>{
+    const {store:s,A,camera,canvas,company,step,renderer,render}=studio
+    const {EV}=await import('../game/ids.js')
+    if(!s.act(A.incident,EV.animal))throw Error('Animal did not arrive')
+    camera([-.444,1.421,-.425],[-.583,1.366,-1.001],.763)
+    for(let i=0;i<48;i++)step(1/30)
+    await company.wait()
+    const gl=canvas.getContext('webgl2')
+    function read(){
+      render(0)
+      const buffer=new Uint8Array(288*240*4)
+      gl.readPixels(canvas.width/2-144,canvas.height/2-120,288,240,gl.RGBA,gl.UNSIGNED_BYTE,buffer)
+      return buffer
+    }
+    const withFur=read()
+    const mesh=company.poses[144*12+133]
+    renderer.setSkin(mesh,null,false)
+    const without=read()
+    renderer.setSkin(mesh,company.cache.get(102),false)
+    return withFur.reduce((n,c,i)=>n+Number(Math.abs(c-without[i])>16),0)
+  })
+  assert.ok(revealed>55000,'Untextured animal may have been discarded by alpha test')
+  await page.mouse.move(672,420)
+  await step(3)
+  await page.mouse.down()
+  const click=await step()
+  await page.mouse.up()
+  assert.match(click.label,/Crumbs/)
+  assert.deepEqual(await page.evaluate(cmd=>{
+    const {S,store:s}=studio
+    return [s.act(...cmd),s.act(...cmd),s.v[S.LOST],s.v[S.INCIDENT]]
+  },click.action),[true,false,80,-1])
+  await step(202)
+  console.log('✓ The raccoon is visible on the counter, takes one snack and leaves')
 }finally{await rig.close()}

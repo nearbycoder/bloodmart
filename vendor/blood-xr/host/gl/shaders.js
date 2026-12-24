@@ -611,7 +611,7 @@ void main() {
 #ifdef TEXTURED
   vec4 texel = texture(u_texture, v_uv);
 #ifdef SKINNED
-  if (texel.a < (v_kind==13.0?.524:v_kind==5.0?.31:v_kind==4.0?.188:.28)) discard;
+  if (v_kind<23.0 && texel.a < (v_kind==13.0?.524:v_kind==5.0?.31:v_kind==4.0?.188:.28)) discard;
   c = wardrobe(texel.rgb,n,v);
 #else
   c *= texel.rgb;

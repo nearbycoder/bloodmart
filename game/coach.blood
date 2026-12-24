@@ -1,0 +1,497 @@
+/// A clerk who shows instead of tells. The next job is worked out from the
+/// store itself, never from a list of steps already ticked off, so a player
+/// who skips ahead or makes a mess still gets the right hint. The same place
+/// signs carry a lost beginner to the mop and a regular to the freezer.
+namespace bloodmart
+
+pub const PINS:u64=11
+pub const BEADS:u64=9
+pub const CARD_W:f32=0.64
+pub const CARD_H:f32=0.343
+
+@derive(Copy)
+pub struct Cue {
+    id:i32=0
+    row:i32=0
+    zone:i32=0
+    from:math.Vec3=math.Vec3.ZERO
+    to:math.Vec3=math.Vec3.ZERO
+    /// Half extents of a case to light up, or nothing.
+    glow:math.Vec3=math.Vec3.ZERO
+    /// Whether there is a path to trace, or one thing to press.
+    path:bool=false
+}
+
+pub struct Coach {
+    card:bxr.Entity
+    arrow:bxr.Entity
+    ring:bxr.Entity
+    halo:bxr.Entity
+    parcel:bxr.Entity
+    beads:Vec<bxr.Entity>=[]
+    pins:Vec<bxr.Entity>=[]
+    pin_on:[bool;11]=[false;11]
+    fanned:bool=false
+    cue:Cue=Cue {}
+    shown:bool=false
+    idle:f32=0.0
+    nudge:f32=0.0
+    /// Seconds left of the send-off when the lessons stop.
+    intro:f32=0.0
+    age:f32=0.0
+    place:i32= -1
+    anchor:math.Vec3=math.Vec3.ZERO
+    pin_anchor:math.Vec3=math.Vec3.ZERO
+    settle:bool=true
+    lesson:i32= -1
+    trail:Trail
+    /// Points the way when the job is out of sight.
+    compass:bxr.Entity
+    hoops:Vec<bxr.Entity>=[]
+    measuring:bool=false
+}
+
+pub fn Coach.new(mut w:bxr.World,k:Kit,p:Plan) -> Coach {
+    let c=Coach {
+        card:piece(mut w,k.sheet,k.lesson,math.Vec3.ZERO,v(CARD_W,CARD_H,1.0))
+        arrow:piece(mut w,k.arrow,k.light,math.Vec3.ZERO,v(0.05,0.082,0.05),GOLD)
+        ring:piece(mut w,k.hoop,k.light,math.Vec3.ZERO,v(0.12,0.05,0.12),GOLD)
+        halo:piece(mut w,k.hoop,k.light,math.Vec3.ZERO,v(0.62,0.09,0.62),GOLD)
+        parcel:piece(mut w,k.cube,k.beam,math.Vec3.ZERO,math.Vec3.ONE,0x54f2d5)
+        compass:piece(mut w,k.arrow,k.light,math.Vec3.ZERO,v(0.034,0.058,0.034),GOLD)
+        trail:Trail.new(mut w,k,p)
+    }
+    for _ in 0..2u64 { c.hoops.push(piece(mut w,k.hoop,k.light,math.Vec3.ZERO,v(0.17,0.09,0.17),GOLD)) }
+    for i in 0..BEADS { c.beads.push(piece(mut w,k.bead,k.light,math.Vec3.ZERO,math.Vec3.splat(0.01),GOLD)) }
+    for i in 0..PINS { c.pins.push(piece(mut w,k.sheet,k.places,math.Vec3.ZERO,v(0.40,0.125,1.0),WHITE,math.Quat.IDENTITY,i.to_f32())) }
+    c.hide(mut w)
+    for e in c.pins { w.set_shown(e,false) }
+    c
+}
+
+pub fn Coach.hide(mut c:Coach,mut w:bxr.World) {
+    for e in [c.card,c.arrow,c.ring,c.halo,c.parcel,c.compass] { w.set_shown(e,false) }
+    for e in c.beads { w.set_shown(e,false) }
+    for e in c.hoops { w.set_shown(e,false) }
+    c.trail.hide(mut w)
+    c.shown=false
+}
+
+pub fn Coach.pin_spot(c:Coach,w:bxr.World,i:u64) -> Spot {
+    let e=c.pins[i]
+    Spot {key:HIT_PIN,p:w.pos(e),q:w.rot(e),half:v(0.158,0.057,0.012),option:i.to_i32()+1}
+}
+
+pub fn facing(from:math.Vec3,eye:math.Vec3) -> math.Quat {
+    let d=eye.sub(from)
+    let flat=std.f32.sqrt(d.x*d.x+d.z*d.z)
+    yaw(std.f32.atan2(d.x,d.z)).mul(pitch(-std.f32.atan2(d.y,std.f32.max(0.001,flat))))
+}
+
+pub fn Game.zone_at(g:Game,zone:i32,station:i32=0) -> math.Vec3 {
+    let at=g.p.zones[zone.to_u64()].pos
+    if zone==4 && station>=3 { at.z= -0.91-(station-3).to_f32()*0.925 }
+    at
+}
+
+pub fn apart(a:math.Vec3,b:math.Vec3) -> f32 { v(a.x-b.x,0.0,a.z-b.z).length() }
+
+/// The centre of a fixture as its hit volume has it, the last one to match.
+pub fn Game.find(g:Game,key:i32,option:i32= -9) -> math.Vec3 {
+    let at=math.Vec3.ZERO
+    for sp in g.p.spots { if sp.key==key && (option== -9 || sp.option==option) { at=sp.p } }
+    at
+}
+
+priv fn Game.shelf_for(g:Game,sku:i32,station:i32,near:math.Vec3) -> math.Vec3 {
+    let key=if station==1 {HIT_COOLER} else if station==2 {HIT_FREEZER} else {HIT_SHELF}
+    let best=math.Vec3.ZERO
+    let score=1000.0f32
+    for sp in g.p.spots {
+        let d=apart(sp.p,near)
+        if sp.key==key && d<score { score=d; best=sp.p }
+    }
+    for f in g.p.faces { if f.sku==sku && f.station==station { best=f.center.add(v(0.0,0.09,0.0)) } }
+    best
+}
+
+priv fn press(id:i32,at:math.Vec3,row:i32=0) -> Cue { Cue {id,row,from:at,to:at} }
+priv fn carry(id:i32,from:math.Vec3,to:math.Vec3,row:i32=0) -> Cue { Cue {id,row,from,to,path:true} }
+
+priv fn Game.errand(g:Game,head:math.Vec3,zone:i32,todo:Cue,station:i32=0) -> Cue {
+    let there=g.zone_at(zone,station)
+    if apart(there,head)<(if zone==0 {1.25f32} else if zone==8 {0.8f32} else {1.42f32}) { return todo }
+    Cue {id:Q_TRAVEL,zone,row:station,from:there,to:there}
+}
+
+priv fn Game.shelving(g:Game,w:bxr.World,head:math.Vec3) -> Cue {
+    let s=g.s
+    let sku=s.v[S_BOX_ID]
+    if sku>=0 && s.v[S_BOX_QTY]>0 {
+        let station=P_STATION[sku.to_u64()]
+        if station>2 { station=0 }
+        let zone=if station==1 {2} else if station==2 {9} else {1}
+        let at=g.belt.phys.center(g.belt.items[CASE_ROW].body)
+        return g.errand(head,zone,carry(Q_STOCK,at,g.shelf_for(sku,station,g.zone_at(zone)),s.v[S_BOX_QTY]))
+    }
+    let want=s.v[S_STOCK_TASK]
+    if want<0 { return Cue {} }
+    let at=g.find(HIT_STOCK)
+    let glow=math.Vec3.ZERO
+    for c in g.p.cases { if c.item==want { at=g.p.spots[c.spot].p; glow=g.p.spots[c.spot].half } }
+    g.errand(head,3,Cue {id:Q_UNPACK,row:want,from:at,to:at,glow})
+}
+
+/// Which fixture ends an incident, and where to stand to reach it. The rest
+/// are settled from the verdict box.
+priv fn Game.trouble(g:Game,w:bxr.World,head:math.Vec3) -> Cue {
+    let s=g.s
+    let ev=s.v[S_INCIDENT]
+    let yes=g.find(HIT_YES)
+    if ev==EV_SPILL || ev==EV_INSPECTION && s.v[S_SPILL]>0 {
+        return g.errand(head,8,carry(Q_MOP,mop_grip(),spill_at().add(v(0.0,0.1,0.0)),s.v[S_SPILL]))
+    }
+    if ev==EV_TRASH || ev==EV_INSPECTION && s.v[S_TRASH]>0 {
+        let bin=waste_at().add(v(0.0,0.72,0.0))
+        return g.errand(head,8,carry(Q_TRASH,bin,bin.add(v(0.0,0.5,0.0))))
+    }
+    if ev==EV_POWER { return g.errand(head,3,press(Q_FIX,g.find(HIT_BREAKER),ev)) }
+    if ev==EV_INTERNET { return g.errand(head,3,press(Q_FIX,g.find(HIT_ROUTER),ev)) }
+    if ev==EV_COOLER { return g.errand(head,2,press(Q_FIX,g.find(HIT_COOLER),ev)) }
+    if ev==EV_VISITOR { return g.errand(head,9,press(Q_FIX,g.find(HIT_FREEZER),ev)) }
+    if ev==EV_LEAK { return g.errand(head,4,press(Q_FIX,g.find(HIT_VALVE),ev),4) }
+    if ev==EV_SCANNER { return g.errand(head,0,press(Q_FIX,v(0.0,0.99,READER_Z),ev)) }
+    if ev==EV_ANIMAL { return g.errand(head,0,press(Q_FIX,w.pos(g.bandit.root).add(v(0.0,0.42,0.09)),ev)) }
+    if ev==EV_GHOST { return g.errand(head,0,press(Q_FIX,if s.v[S_CAMERA]==3 {g.find(HIT_CAMERA)} else {yes},ev)) }
+    g.errand(head,0,press(Q_FIX,yes,ev))
+}
+
+pub fn Game.next_cue(g:Game,w:bxr.World,head:math.Vec3) -> Cue {
+    let s=g.s
+    let d=g.p.side
+    let yes=g.find(HIT_YES)
+    let sign=g.find(HIT_SIGN)
+    let phase=s.v[S_PHASE]
+    if g.coach.measuring { return press(Q_REACH,yes) }
+    let tray=v(0.021*d,0.982,-0.835)
+    if phase==PH_REPORT { return if s.training() {press(Q_DONE,yes)} else {Cue {}} }
+    if phase==PH_CLOSED {
+        let step=if s.training() {s.v[S_LESSON]} else {LS_SIGN}
+        return g.errand(head,0,if step==LS_WELCOME {press(Q_START,yes)}
+            else if step==LS_FIT {if g.controls.fitted {press(Q_FITTED,yes)} else {press(Q_FIT,knob_at(d))}}
+            else if step==LS_REACH {press(Q_REACH,yes)}
+            else {press(Q_SIGN,sign)})
+    }
+    if phase==PH_CLOSE { return g.errand(head,0,press(Q_CLOSE,sign)) }
+    if phase==PH_EMPTY {
+        if !s.training() { return Cue {} }
+        if s.v[S_SPILL]>0 { return g.errand(head,8,carry(Q_MOP,mop_grip(),spill_at().add(v(0.0,0.1,0.0)),s.v[S_SPILL])) }
+        return g.shelving(w,head)
+    }
+    if phase==PH_RECEIPT {
+        if s.v[S_RECEIPT]<0 { return g.errand(head,0,press(Q_NEXT,yes)) }
+        if s.v[S_RECEIPT]==0 { return Cue {} }
+        return g.errand(head,0,carry(Q_RECEIPT,g.find(HIT_RECEIPT),v(0.09*d,1.19,-0.92)))
+    }
+    if s.v[S_MODE]==M_STOCK { return g.shelving(w,head) }
+    if s.v[S_MACHINE]>=0 {
+        let hit=HIT_COFFEE+s.v[S_MACHINE]-3
+        let done=s.v[S_PROGRESS]>=s.v[S_PROCESS_TIME]
+        return g.errand(head,4,press(if done {Q_COLLECT} else {Q_WAIT},g.find(hit)),s.v[S_MACHINE])
+    }
+    if s.v[S_INCIDENT]>=0 { return g.trouble(w,head) }
+    if s.v[S_PROBLEM]>=0 {
+        return g.errand(head,0,press(if s.v[S_PROBLEM]==T_SUSPECT && s.v[S_CAMERA]!=2 {Q_CAMERA} else {Q_DECIDE},yes))
+    }
+    if s.v[S_RESTRICTED]!=0 && s.v[S_VERIFIED]==0 {
+        if s.v[S_VIEW_ID]!=0 { return g.errand(head,0,press(Q_JUDGE,yes)) }
+        let row=0i32
+        for i in 0..s.v[S_LINES].to_u64() { if P_AGE[s.v[O_SKU+i].to_u64()]>0 { row=s.v[O_SKU+i]+1 } }
+        return g.errand(head,0,carry(Q_SHOWID,tray,v(-0.06*d,1.29,-0.44),row))
+    }
+    if s.v[S_LOTTO]==1 { return g.errand(head,0,press(Q_LOTTO,g.find(HIT_LOTTO))) }
+    if s.v[S_PUMP]>0 && s.v[S_PRICE_LOCK]==0 { return g.errand(head,0,press(Q_FUEL,g.find(HIT_FUEL,s.v[S_PUMP]),s.v[S_PUMP])) }
+    let raw=s.next_line(O_COOKED)
+    if raw>=0 {
+        let sku=s.v[O_SKU+raw.to_u64()]
+        let station=P_STATION[sku.to_u64()]
+        return g.errand(head,4,press(Q_PREPARE,g.find(HIT_COFFEE+station-3),sku),station)
+    }
+    // Follow the item already in a hand before suggesting another.
+    let line:i32= -1
+    for i in 0..s.v[S_LINES].to_u64() {
+        if s.v[O_BAGGED+i]!=0 { continue }
+        if line<0 || g.belt.items[i].palm>=0 || g.belt.items[line.to_u64()].palm<0 && s.v[O_SCANNED+i]>s.v[O_SCANNED+line.to_u64()] { line=i.to_i32() }
+    }
+    if line>=0 {
+        let i=line.to_u64()
+        let at=g.belt.phys.center(g.belt.items[i].body)
+        if s.stowed(i) { at=w.pos(g.belt.items[i].e) }
+        let sku=s.v[O_SKU+i]
+        return g.errand(head,0,if s.v[O_SCANNED+i]==0 {carry(Q_SCAN,at,v(0.0,1.06,READER_Z),sku)}
+            else {carry(Q_BAG,at,v(BAG_X*d,1.24,BAG_Z),sku)})
+    }
+    let action=if s.v[S_TOTAL]==0 {press(Q_FINISH,yes)}
+        else if s.v[S_METHOD]==PAY_CARD {carry(Q_SWIPE,tray,v(0.366*d,1.09,-0.235))}
+        else if s.v[S_METHOD]==PAY_COINS {press(Q_COINS,tray)}
+        else if s.v[S_ACCEPTED]==0 {carry(Q_CASH,tray,v(0.405*d,0.96,-0.16))}
+        else if s.v[S_GIVEN]==s.v[S_CHANGE] {press(Q_GIVE,w.pos(g.p.drawer).add(v(0.0,0.029,0.226)))}
+        else {
+            let pile=0u64
+            for j in 0..8u64 {
+                pile=7-j
+                if BILLS[7-j]>s.v[S_CHANGE]-s.v[S_GIVEN] || s.v[O_DRAWER+7-j]<1 { continue }
+                break
+            }
+            for j in 0..8u64 { if BILLS[j]<=s.v[S_CHANGE]-s.v[S_GIVEN] && s.v[O_DRAWER+j]>0 { pile=j; break } }
+            carry(Q_COUNT,drawer_pile(w.pos(g.p.drawer),pile),v(0.06*d,0.985,-0.30),pile.to_i32())
+        }
+    g.errand(head,0,action)
+}
+
+/// Every place, sorted from left to right and squeezed into one glance, so
+/// the stockroom behind a seated player is as near as the aisle ahead.
+pub fn Game.fan_out(mut g:Game,mut w:bxr.World,head:bxr.input.Pose) {
+    let turn=bxr.input.heading(head)
+    let angle=[0.0f32;11]
+    let order=[0u64;11]
+    let n=0u64
+    let here=0u64
+    for i in 0..PINS { if apart(g.p.zones[i].pos,head.pos)<apart(g.p.zones[here].pos,head.pos) { here=i } }
+    for i in 0..PINS {
+        g.coach.pin_on[i]=i!=here
+        if i==here { continue }
+        let d=g.p.zones[i].pos.sub(head.pos)
+        angle[i]=bxr.input.wrap_angle(std.f32.atan2(-d.x,-d.z)-turn)
+        let j=n
+        while j>0 && angle[order[j-1]]<angle[i] {
+            order[j]=order[j-1]
+            j-=1
+        }
+        order[j]=i
+        n+=1
+    }
+    for j in 0..n {
+        let e=g.coach.pins[order[j]]
+        let q=yaw(turn+(2.0-(j/2).to_f32())*0.405)
+        let at=head.pos.add(q.mul_vec3(v(0.0,if j%2==0 {0.078} else {-0.058},-0.78)))
+        w.set_pos(e,at)
+        w.set_rot(e,facing(at,head.pos))
+    }
+    g.coach.fanned=true
+}
+
+priv fn arc(a:math.Vec3,b:math.Vec3,t:f32) -> math.Vec3 {
+    let p=a.lerp(b,t)
+    p.y+=std.f32.sin(t*PI)*std.f32.min(0.13,0.04+0.17*a.distance(b))
+    p
+}
+
+/// What rides along the dotted path: the thing the player should be holding.
+priv fn Game.dress(mut g:Game,mut w:bxr.World,cue:Cue) {
+    let e=g.coach.parcel
+    let k=g.k
+    if cue.id!=Q_SCAN && cue.id!=Q_BAG && cue.id!=Q_STOCK { return }
+    let id=(if cue.id==Q_STOCK {std.num.max(0,g.s.v[S_BOX_ID])} else {cue.row}).to_u64()
+    let mesh=k.shapes[P_SHAPE[id].to_u64()]
+    let size=dimensions(id)
+    w.set_mesh(e,mesh)
+    w.set_color(e,color(0x54f2d5))
+    w.set_scale(e,size)
+    w.set_rot(e,math.Quat.IDENTITY)
+}
+
+pub fn Game.instruct(mut g:Game,mut w:bxr.World,head:bxr.input.Pose,dt:f32) {
+    if g.s.training() && g.coach.lesson!=g.s.v[S_LESSON] {
+        if g.s.v[S_LESSON]==LS_SOLO && g.coach.lesson==LS_STOCK { g.coach.intro=9.0 }
+        g.coach.lesson=g.s.v[S_LESSON]
+        g.refresh=true
+    }
+    let quiet=!g.vr || g.s.v[S_UI]!=0 || g.s.v[S_PAUSE]!=0
+    if quiet {
+        if g.coach.shown { g.coach.hide(mut w) }
+        for i in 0..PINS { g.coach.pin_on[i]=false; w.set_shown(g.coach.pins[i],false) }
+        g.coach.cue=Cue {}
+        g.coach.settle=true
+        return
+    }
+    let was=g.coach.cue
+    let cue=g.next_cue(w,head.pos)
+    let busy=g.controls.held>=0
+    let fresh=cue.id!=was.id || cue.zone!=was.zone || cue.row!=was.row && cue.id!=Q_MOP
+    let sold=g.s.v[S_LESSON]==LS_SOLO
+    let career=g.s.v[S_MODE]==M_CAREER && g.s.v[S_DAY]==1 && g.s.v[S_ARRIVALS]<=2
+    let patience:f32=if g.s.training() {11.0} else if career {6.5} else {16.0}
+    if fresh {
+        if g.coach.shown && was.id!=0 && was.id!=Q_WAIT && cue.id!=0 { w.sound(C_COIN.to_u32(),g.coach.anchor,0.46,1.19) }
+        g.coach.idle=0.0
+        g.coach.age=0.0
+        if cue.id!=was.id { g.coach.nudge=std.f32.min(g.coach.nudge,1.6) }
+        g.dress(mut w,cue)
+    }
+    g.coach.cue=cue
+    g.coach.age+=dt
+    g.coach.idle=if busy {std.f32.min(g.coach.idle,patience-2.0)} else {g.coach.idle+dt}
+    g.coach.nudge=std.f32.max(0.0,g.coach.nudge-dt)
+    let always=g.s.training() && !sold || g.s.v[S_COACH]==1
+    let helpful=g.s.v[S_COACH]!=2 && g.coach.idle>patience
+    g.coach.intro=if sold {std.f32.max(0.0,g.coach.intro-dt)} else {0.0}
+    let show=cue.id!=0 && (always || helpful || g.coach.nudge>0.0 || g.coach.intro>0.0)
+    let goal=cue.id==Q_TRAVEL && (show || g.s.v[S_COACH]!=2)
+    g.signpost(mut w,head,cue,goal,fresh)
+    if !show {
+        if g.coach.shown { g.coach.hide(mut w) }
+        return
+    }
+    let first=!g.coach.shown
+    g.coach.shown=true
+    g.point_out(mut w,cue,busy,head.pos)
+    g.steer(mut w,head,cue,busy)
+    g.hang_card(mut w,head,cue,first,dt)
+}
+
+/// One gold sign for the place that needs you, or the whole fan while asked.
+priv fn Game.signpost(mut g:Game,mut w:bxr.World,head:bxr.input.Pose,cue:Cue,goal:bool,fresh:bool) {
+    let fan=g.controls.fan>=0
+    if !fan {
+        for i in 0..PINS { g.coach.pin_on[i]=goal && i.to_i32()==cue.zone }
+        if goal {
+            let e=g.coach.pins[cue.zone.to_u64()]
+            let turn=bxr.input.heading(head)
+            let d=w.pos(e).sub(head.pos)
+            let off=bxr.input.wrap_angle(std.f32.atan2(-d.x,-d.z)-turn).abs()
+            let gap=v(d.x,0.0,d.z).length()
+            if fresh || g.coach.fanned || off>0.86 || gap>1.7 || gap<0.4 {
+                let to=g.zone_at(cue.zone,cue.row).sub(head.pos)
+                let angle=std.f32.clamp(bxr.input.wrap_angle(std.f32.atan2(-to.x,-to.z)-turn),-0.44,0.44)
+                w.set_pos(e,head.pos.add(yaw(turn+angle).mul_vec3(v(0.0,-0.03,-0.80))))
+            }
+            w.set_rot(e,facing(w.pos(e),head.pos))
+        }
+        g.coach.fanned=false
+    }
+    let beat=0.5+0.5*std.f32.sin(g.time*4.3)
+    for i in 0..PINS {
+        let e=g.coach.pins[i]
+        w.set_shown(e,g.coach.pin_on[i])
+        if !g.coach.pin_on[i] { continue }
+        let aimed=g.controls.hit==HIT_PIN && g.controls.option==i.to_i32()+1
+        let main=goal && i.to_i32()==cue.zone
+        let grow=if aimed {0.79f32} else if main {0.70+0.03*beat} else {0.66f32}
+        w.set_scale(e,v(0.40*grow,0.125*grow,1.0))
+        w.set_color(e,color(if aimed {WHITE} else if main {0xffe9a0} else {0xc9c6d6}))
+    }
+    w.set_shown(g.coach.halo,goal)
+    if !goal { g.coach.trail.hide(mut w) }
+    if goal {
+        let at=g.zone_at(cue.zone,cue.row)
+        g.coach.trail.show(mut w,head.pos,at,g.time)
+        w.set_pos(g.coach.halo,v(at.x,0.03,at.z))
+        w.set_scale(g.coach.halo,v(0.58+0.12*beat,0.09,0.58+0.12*beat))
+    }
+}
+
+/// A new player looks straight ahead, and most of the counter is below that.
+/// When the job is out of view, a small arrow leans the way to turn. For the
+/// stretch, two hoops hang where the hands should go.
+priv fn Game.steer(mut g:Game,mut w:bxr.World,head:bxr.input.Pose,cue:Cue,busy:bool) {
+    let reach=cue.id==Q_REACH
+    for h in 0..2u64 {
+        let e=g.coach.hoops[h]
+        w.set_shown(e,reach)
+        if !reach { continue }
+        let turn=yaw(bxr.input.heading(head))
+        let on=saturate(g.controls.stretch/0.45)
+        let size=0.17-0.07*on+0.012*std.f32.sin(g.time*4.4)
+        w.set_pos(e,shoulder(head,h).add(turn.mul_vec3(v(0.0,0.02,-0.72))))
+        w.set_rot(e,turn.mul(pitch(HALF_PI)))
+        w.set_scale(e,v(size,0.09,size))
+    }
+    let to=(if cue.path && busy {cue.to} else {cue.from}).sub(head.pos).normalize_or_zero()
+    let ahead=head.forward()
+    let angle=std.f32.acos(std.f32.clamp(ahead.dot(to),-1.0,1.0))
+    let lost=!reach && cue.id!=Q_TRAVEL && cue.id!=Q_WAIT && angle>0.74
+    w.set_shown(g.coach.compass,lost)
+    if !lost { return }
+    let across=to.sub(ahead.scale(ahead.dot(to))).normalize_or_zero()
+    let bob=0.012*std.f32.sin(g.time*6.0)
+    let at=head.pos.add(ahead.scale(0.72)).add(across.scale(0.235+bob))
+    w.set_pos(g.coach.compass,at)
+    w.set_rot(g.coach.compass,math.Quat.from_rotation_arc(math.Vec3.NEG_Y,across))
+}
+
+priv fn Game.point_out(mut g:Game,mut w:bxr.World,cue:Cue,busy:bool,eye:math.Vec3) {
+    let t=g.time
+    let travel=cue.id==Q_TRAVEL || cue.id==Q_WAIT || cue.id==Q_REACH
+    let focus=if cue.path && busy {cue.to} else {cue.from}
+    let glows=cue.glow.x>0.0
+    // A marker inside a carton helps nobody. Bring it out toward the eyes.
+    if glows { focus=focus.add(v(eye.x-focus.x,0.0,eye.z-focus.z).normalize_or_zero().scale(0.27)) }
+    // Buttons on the verdict box get the ring alone, so its screen stays clear.
+    let button=cue.from==g.find(HIT_YES)
+    w.set_shown(g.coach.arrow,!travel && !button)
+    w.set_shown(g.coach.ring,!travel && !glows)
+    if !travel {
+        let lift=if cue.id==Q_SCAN || cue.id==Q_BAG || cue.id==Q_STOCK {0.21f32} else if cue.id==Q_COUNT {0.09f32} else {0.13f32}
+        w.set_pos(g.coach.arrow,focus.add(v(0.0,lift+0.021*std.f32.sin(t*5.2),0.0)))
+        w.set_rot(g.coach.arrow,yaw(t*1.7))
+        // As easy to spot across the room as on the counter.
+        let near=std.f32.clamp(focus.distance(eye)/0.95,1.0,2.6)
+        w.set_scale(g.coach.arrow,v(0.05,0.082,0.05).scale(near))
+        let pulse=0.128+0.024*std.f32.sin(t*5.2)
+        w.set_pos(g.coach.ring,focus.add(v(0.0,if cue.id==Q_COUNT || cue.id==Q_SCAN {0.0f32} else {0.012f32},0.0)))
+        w.set_scale(g.coach.ring,v(pulse,0.04,pulse))
+    }
+    let path=cue.path && !travel
+    for i in 0..BEADS {
+        let e=g.coach.beads[i]
+        w.set_shown(e,path)
+        if !path { continue }
+        let at=(i.to_f32()+0.5)/BEADS.to_f32()
+        let wave=std.f32.max(0.0,std.f32.cos((at-t*0.62)*PI*2.0))
+        w.set_pos(e,arc(cue.from,cue.to,at))
+        w.set_scale(e,math.Vec3.splat(0.0055+0.0065*wave*wave))
+    }
+    // Lift, carry, let go, wait. It stops once the player has the idea.
+    let cycle=t*0.46-std.f32.floor(t*0.46)
+    let goods=cue.id==Q_SCAN || cue.id==Q_BAG || cue.id==Q_STOCK
+    let ride=path && goods && !busy && cycle<0.84
+    w.set_shown(g.coach.parcel,ride || glows)
+    if glows {
+        w.set_mesh(g.coach.parcel,g.k.cube)
+        w.set_rot(g.coach.parcel,math.Quat.IDENTITY)
+        w.set_color(g.coach.parcel,color(GOLD))
+        w.set_pos(g.coach.parcel,cue.from)
+        w.set_scale(g.coach.parcel,cue.glow.scale(2.04+0.05*std.f32.sin(t*5.2)))
+    }
+    if ride { w.set_pos(g.coach.parcel,arc(cue.from,cue.to,fade01(saturate((cycle-0.09)/0.62)))) }
+}
+
+/// Above the till at the counter. Anywhere else it waits to the left of what
+/// you are looking at and only follows when you have clearly turned away.
+priv fn Game.hang_card(mut g:Game,mut w:bxr.World,head:bxr.input.Pose,cue:Cue,first:bool,dt:f32) {
+    let turn=bxr.input.heading(head)
+    let till=apart(head.pos,g.zone_at(0))<1.0
+    let place:i32=if till {0} else {1}
+    if till { g.coach.anchor=v(0.73*g.p.side,1.755,-0.935) }
+    else {
+        let d=g.coach.anchor.sub(head.pos)
+        let off=bxr.input.wrap_angle(std.f32.atan2(-d.x,-d.z)-turn).abs()
+        let gap=v(d.x,0.0,d.z).length()
+        if first || g.coach.place!=place || off>0.86 || gap>1.65 || gap<0.62 {
+            // On the far side of your view from the job, so it never hides it.
+            let to=cue.from.sub(head.pos)
+            let where=bxr.input.wrap_angle(std.f32.atan2(-to.x,-to.z)-turn)
+            let lean:f32=if where.abs()<0.05 {0.46*g.p.side} else if where>0.0 {-0.46} else {0.46}
+            g.coach.anchor=head.pos.add(yaw(turn+lean).mul_vec3(v(0.0,0.13,-1.12)))
+        }
+    }
+    let jump=first || g.coach.place!=place || w.pos(g.coach.card).distance(g.coach.anchor)>1.1
+    g.coach.place=place
+    let at=if jump {g.coach.anchor} else {w.pos(g.coach.card).lerp(g.coach.anchor,1.0-std.f32.exp(-5.4*dt))}
+    let pop=1.0+0.07*std.f32.exp(-g.coach.age*6.0)*std.f32.sin(saturate(g.coach.age*5.0)*PI)
+    w.set_shown(g.coach.card,true)
+    w.set_pos(g.coach.card,at)
+    w.set_scale(g.coach.card,v(CARD_W*pop,CARD_H*pop,1.0))
+    w.set_rot(g.coach.card,facing(at,head.pos))
+}

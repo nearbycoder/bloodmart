@@ -133,6 +133,9 @@ pub fn Swing.step(mut s: Swing, run: Run, arms: [Arm; 2], head: bxr.input.Pose, 
     s.speed
 }
 
+/// For an experience that brings its own way of walking and wants only the arms.
+pub fn Swing.new() -> Swing { Swing {} }
+
 /// Stops, and starts looking afresh.
 pub fn Swing.forget(mut s: Swing) {
     s.running = false

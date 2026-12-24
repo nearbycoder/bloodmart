@@ -146,12 +146,12 @@ pub const S_QUIET: u64 = 141
 pub const S_ROTATE: u64 = 142
 pub const S_SIGNAL: u64 = 143
 pub const S_CONTROL: u64 = 144
-pub const S_HIT_X: u64 = 145
+pub const S_ARMS: u64 = 145
 pub const S_HIT_Y: u64 = 146
 pub const S_HAND: u64 = 147
 pub const S_HOVER: u64 = 148
-pub const S_FLIP: u64 = 149
-pub const S_WALK: u64 = 150
+pub const S_COACH: u64 = 149
+pub const S_LESSON: u64 = 150
 pub const S_BASKET: u64 = 151
 pub const S_SOUND: u64 = 152
 pub const S_NOTE: u64 = 153
@@ -216,7 +216,7 @@ pub const LABELS: u64 = 6
 pub const CHALLENGES: u64 = 6
 pub const UPGRADES: u64 = 10
 pub const STAFF: u64 = 4
-pub const MODES: u64 = 12
+pub const MODES: u64 = 13
 pub const VERSION: i32 = 1
 pub const HIT_NONE: i32 = 0
 pub const HIT_POS: i32 = 1
@@ -274,6 +274,11 @@ pub const HIT_BAGRACK: i32 = 52
 pub const HIT_DOOR: i32 = 53
 pub const HIT_CART: i32 = 54
 pub const HIT_LIGHTS: i32 = 55
+pub const HIT_ANIMAL: i32 = 56
+pub const HIT_YES: i32 = 57
+pub const HIT_NO: i32 = 58
+pub const HIT_PIN: i32 = 59
+pub const HIT_LIFT: i32 = 60
 pub const PH_CLOSED: i32 = 0
 pub const PH_OPEN: i32 = 1
 pub const PH_RECEIPT: i32 = 2
@@ -295,6 +300,7 @@ pub const M_ASMR: i32 = 8
 pub const M_CHAOS: i32 = 9
 pub const M_DAILY: i32 = 10
 pub const M_HORROR: i32 = 11
+pub const M_TRAINING: i32 = 12
 pub const A_OPEN: i32 = 0
 pub const A_CLOSE: i32 = 1
 pub const A_NEXT: i32 = 2
@@ -533,6 +539,8 @@ pub const N_SERVED: i32 = 139
 pub const N_RELEASE: i32 = 140
 pub const N_CATALOG: i32 = 141
 pub const N_LOTTERY: i32 = 142
+pub const N_LESSON: i32 = 143
+pub const N_HANDBACK: i32 = 144
 pub const T_REGULAR: i32 = 0
 pub const T_HURRY: i32 = 1
 pub const T_PARENT: i32 = 2
@@ -568,6 +576,52 @@ pub const EV_GHOST: i32 = 13
 pub const EV_VISITOR: i32 = 14
 pub const EV_LEAK: i32 = 15
 pub const EV_TRASH: i32 = 16
+pub const Q_NONE: i32 = 0
+pub const Q_START: i32 = 1
+pub const Q_SIGN: i32 = 2
+pub const Q_SCAN: i32 = 3
+pub const Q_BAG: i32 = 4
+pub const Q_SWIPE: i32 = 5
+pub const Q_CASH: i32 = 6
+pub const Q_COUNT: i32 = 7
+pub const Q_GIVE: i32 = 8
+pub const Q_COINS: i32 = 9
+pub const Q_RECEIPT: i32 = 10
+pub const Q_SHOWID: i32 = 11
+pub const Q_JUDGE: i32 = 12
+pub const Q_DECIDE: i32 = 13
+pub const Q_CAMERA: i32 = 14
+pub const Q_NEXT: i32 = 15
+pub const Q_TRAVEL: i32 = 16
+pub const Q_MOP: i32 = 17
+pub const Q_UNPACK: i32 = 18
+pub const Q_STOCK: i32 = 19
+pub const Q_PREPARE: i32 = 20
+pub const Q_WAIT: i32 = 21
+pub const Q_COLLECT: i32 = 22
+pub const Q_FIX: i32 = 23
+pub const Q_LOTTO: i32 = 24
+pub const Q_FUEL: i32 = 25
+pub const Q_FINISH: i32 = 26
+pub const Q_CLOSE: i32 = 27
+pub const Q_DONE: i32 = 28
+pub const Q_TRASH: i32 = 29
+pub const Q_SOLO: i32 = 30
+pub const Q_FIT: i32 = 31
+pub const Q_FITTED: i32 = 32
+pub const Q_REACH: i32 = 33
+pub const LS_WELCOME: i32 = 0
+pub const LS_FIT: i32 = 1
+pub const LS_REACH: i32 = 2
+pub const LS_SIGN: i32 = 3
+pub const LS_CARD: i32 = 4
+pub const LS_CHANGE: i32 = 5
+pub const LS_AGE: i32 = 6
+pub const LS_MOP: i32 = 7
+pub const LS_STOCK: i32 = 8
+pub const LS_SOLO: i32 = 9
+pub const LS_CLOSE: i32 = 10
+pub const LS_DONE: i32 = 11
 pub const P_PRICE: [i32; 360] = [
     329, 339, 359, 329, 349, 379, 339, 369, 329, 389, 249, 259, 279, 249, 269, 299, 259, 289,
     249, 309, 269, 279, 299, 269, 289, 319, 279, 309, 269, 329, 199, 209, 229, 199, 219, 249,
@@ -851,14 +905,14 @@ pub const DECOR_COLOR: [u32; 6] = [
 pub const UNIFORM_COLOR: [u32; 6] = [
     13510200, 1672320, 2631744, 13863463, 10894205, 6666126,
 ]
-pub const MODE_GOAL: [i32; 12] = [
-    6, 10, 8, 0, 0, 12, 8, 10, 0, 9, 7, 8,
+pub const MODE_GOAL: [i32; 13] = [
+    6, 10, 8, 0, 0, 12, 8, 10, 0, 9, 7, 8, 4,
 ]
-pub const MODE_PATIENCE: [i32; 12] = [
-    100, 124, 115, 200, 75, 0, 112, 65, 0, 92, 96, 109,
+pub const MODE_PATIENCE: [i32; 13] = [
+    100, 124, 115, 200, 75, 0, 112, 65, 0, 92, 96, 109, 0,
 ]
-pub const MODE_SECONDS: [i32; 12] = [
-    0, 0, 0, 0, 120, 0, 0, 0, 0, 0, 0, 0,
+pub const MODE_SECONDS: [i32; 13] = [
+    0, 0, 0, 0, 120, 0, 0, 0, 0, 0, 0, 0, 0,
 ]
 pub const RANK_XP: [i32; 8] = [
     0, 80, 185, 320, 490, 600, 975, 1550,

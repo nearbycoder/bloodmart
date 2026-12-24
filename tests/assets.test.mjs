@@ -100,3 +100,19 @@ test('each glove has a continuous weighted hand, independent digits and a cuff',
     assert.ok(indices.every(i=>i<count))
   }
 })
+
+test('Deputy Crumbs has a complete rig, more detailed fur close up and two eyes',()=>{
+  const bytes=gunzipSync(readFileSync('dist/cast/crumbs.bmc'))
+  const mesh=parseCast(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength))
+  const parts=Array(16).fill(0),eyes=new Set()
+  assert.ok(mesh.near>mesh.far*3&&mesh.far>9000&&mesh.near<140000)
+  assert.ok(mesh.indices.every(i=>i<mesh.count))
+  const data=new DataView(mesh.attributes.buffer,mesh.attributes.byteOffset)
+  for(let i=0;i<mesh.attributes.length;i+=38){
+    parts[mesh.attributes[i+14]]++
+    assert.equal(mesh.attributes.slice(i+18,i+22).reduce((a,b)=>a+b),255)
+    if(mesh.attributes[i+9]===26)eyes.add(Math.sign(data.getInt16(i,true)))
+  }
+  assert.ok(parts.every(n=>n>10))
+  assert.deepEqual(eyes,new Set([-1,1]))
+})

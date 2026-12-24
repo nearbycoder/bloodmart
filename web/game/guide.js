@@ -1,6 +1,6 @@
 // Views consume this common next-step description. Blood rechecks every
 // command, whether it came from a physical object, controller or touchscreen.
-import {S,L,I,O,A,M,PH,T,EV,PAY,N} from './ids.js'
+import {S,L,I,O,A,M,LS,PH,T,EV,PAY,N} from './ids.js'
 import {stations,products} from '../content/catalog.mjs'
 import {people} from '../content/people.mjs'
 import {events,locations,modes,labels,challenges} from '../content/world.mjs'
@@ -83,19 +83,22 @@ function task(kind,verb,title,detail,cmd,secondary=null){
 }
 export function guide(store) {
   const {v}=store,mode=v[S.MODE],phase=v[S.PHASE],m=modes[mode]
-  const goal=v[S.GOAL],event=events[v[S.INCIDENT]]
+  const goal=v[S.GOAL],event=events[v[S.INCIDENT]],training=mode===M.training
+  if(training&&phase===PH.closed&&v[S.LESSON]<LS.sign)return task('open',v[S.LESSON]?'Continue':'Start training','Training',m.description,[A.lesson,1,store.vr?0:1],['Skip','graduate'])
+  if(training&&phase===PH.report)return task('report','Start career','You’re hired','That’s the whole job.',['graduate'],['Train again','train'])
+  if(training&&phase===PH.empty&&v[S.SPILL])return task('incident','Mop floor','Clean up','Something spilled by the counter. '+v[S.SPILL]+' passes left.',[A.mop],['Go to cleaning',A.teleport,8])
   if(phase===PH.closed)return task('open','Open store',locations[v[S.SITE]].name,
     mode===M.daily?challenge(store).description:m.description,[A.open])
   if(phase===PH.report)return task('report','Next shift','Shift complete','See how you did.',['ui','report'])
   if(phase===PH.close)return task('close','Close store','Last call',event?'One incident remains. Resolve it to protect your rating.':'Flip the sign and cash out.',[A.close])
-  if(phase===PH.empty)return task('empty','Restock','Out of stock','Unpack and stock fresh goods. Then call another shopper.',['ui','stock'],['Try again',A.next])
-  if(mode===M.stock){
+  if(phase===PH.empty&&!training)return task('empty','Restock','Out of stock','Unpack and stock fresh goods. Then call another shopper.',['ui','stock'],['Try again',A.next])
+  if(mode===M.stock||training&&phase===PH.empty){
     const id=v[S.STOCK_TASK]
     if(id<0)return task('stock','Stockroom','Shelf check','Replenish empty shelves.',['ui','stock'])
     const cmd=stockFor(store,id),station=products[id].station
     const verb=cmd[0]===A.unpack?'Unpack case':cmd[0]===A.order?'Order case':cmd[0]===A.discard?'Discard stale':'Stock '+stationNames[station<3?station:0]
     const zone=cmd[0]===A.stock?([1,2,9][station]??1):3
-    return task('stock',verb,brand(store,id),products[id].flavor+' · '+v[S.STOCKED]+' of '+goal+' units',cmd,
+    return task('stock',verb,brand(store,id),products[id].flavor+' · '+v[S.STOCKED]+' of '+(training?2:goal)+' units',cmd,
       zone===v[S.ZONE]?null:[zone===3?'Go to stockroom':'Move case',A.teleport,zone])
   }
   if(phase===PH.receipt){

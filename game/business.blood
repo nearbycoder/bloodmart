@@ -156,9 +156,10 @@ pub fn Sim.settle(mut s: Sim) -> bool {
     if s.v[S_PHASE] == PH_REPORT || s.v[S_PHASE] == PH_CLOSED { return s.no(N_CLOCK) }
     let mode = s.v[S_MODE]
     if s.v[S_PHASE] != PH_CLOSE {
-        if mode != M_SANDBOX && mode != M_ASMR && s.v[S_PHASE] != PH_EMPTY { return s.no(N_GOAL) }
+        if s.training() || mode != M_SANDBOX && mode != M_ASMR && s.v[S_PHASE] != PH_EMPTY { return s.no(N_GOAL) }
         s.release_cart()
     }
+    if s.training() { s.v[S_LESSON] = LS_DONE }
     let h = s.here()
     let site = s.v[S_SITE].to_u64()
     let rank = s.v[S_RANK].to_u64()

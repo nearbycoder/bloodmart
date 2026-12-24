@@ -166,6 +166,7 @@ pub fn Sim.new(mode: i32, seed: i32, site: i32, date: i32) -> Sim {
     s.v[S_PARANORMAL] = if m == M_HORROR { 1 } else { 0 }
     s.v[S_REACH] = 2
     s.v[S_SEATED] = 1
+    s.v[S_MOVE] = 1
     s.v[S_VOLUME] = 75
     s.v[S_QUIET] = if m == M_ASMR { 1 } else { 0 }
     s.init_store(s.v[S_SITE])
@@ -184,6 +185,7 @@ pub fn Sim.reset_day(mut s: Sim) {
     s.v[S_SERIAL] = serial
     s.v[S_ZONE] = 0
     s.v[S_BASKET] = 0
+    s.v[S_LESSON] = LS_WELCOME
     s.v[S_SAMPLE] = 0
     s.v[S_PHASE] = PH_CLOSED
     s.v[S_INCIDENT] = -1

@@ -3,3 +3,24 @@
 # Store VR
 
 Created in [T3 Code](https://t3.codes).
+
+## Playing in a headset
+
+The first time you put a headset on, a short training shift starts. It teaches every job by hand and then drops you into career mode. You can replay it from the shift book.
+
+| | Controllers | Bare hands |
+| --- | --- | --- |
+| Pick up | Hold the trigger or grip | Hold a pinch |
+| Press a button | Touch it, or point and pull the trigger | Touch it, or point and pinch |
+| Walk | Left stick | Swing both arms |
+| Turn, teleport | Right stick sideways, forward | |
+| Go to any station | Hold the trigger in empty air, point at a sign, let go | Hold a pinch in empty air, point at a sign, let go |
+| Counter height | Grab the yellow knob and move it | Same |
+| Shift book | B or Y | Palm to your face |
+| Hint | A or X | "What do I do?" in the shift book |
+
+Settings has arm length, grab range, seated or standing, left-handed till, walking comfort and an assisted mode with one-press shortcuts.
+
+## Testing
+
+`npm run verify` compiles, builds and runs everything. `node tests/browser.mjs learn` plays the training shift in an emulated headset with controllers, bare hands and a left-handed till, following only the coach's hints.

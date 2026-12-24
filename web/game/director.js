@@ -9,6 +9,7 @@ import {hitAction} from './bindings.js'
 import {decode} from './saves.js'
 import {Ledger} from './ledger.js'
 import {HUD} from './hud.js'
+import {verdict,lights} from './coach.js'
 
 const suspended=new Set(['settings','audio','modes','pause','help','help2','save','options','confirm','import'])
 const done=new Set([A.open,A.start,A.next,A.recover,A.basket,A.home,A.teleport,A.tap,A.give,A.scan,A.bag,A.pump,A.print,A.lotto,A.check,A.reject,A.respond,A.stop])
@@ -30,6 +31,7 @@ export class Director {
   alert=false
   last=''
   dirty=true
+  lit=-1
   constructor(runtime){
     const s=this.s=runtime.store
     this.r=runtime
@@ -40,7 +42,7 @@ export class Director {
     this.ledger=new Ledger(this)
     this.hud=new HUD(this)
     this.listen()
-    if(this.phase===PH.report)this.show('report')
+    if(this.phase===PH.report&&this.mode!==M.training)this.show('report')
     else if(runtime.resumed&&this.phase!==PH.closed)this.show('pause')
     if(runtime.storage.warned)this.notice('Browser storage is unavailable. Export a copy before leaving.',true)
     this.update()
@@ -87,12 +89,12 @@ export class Director {
     this.dirty=true
   }
   afterSwitch(){
-    // The first valid pose supplies the new play space. Anchor once, so the
-    // book stays in the room when the user leans forward to read it.
-    const welcome=this.s.v[S.PHASE]===PH.closed?'home':''
-    const target=this.preserved||(this.r.vr?welcome:'')
-    this.show(target,false,true)
+    // You arrive standing in a store, not in front of a menu. The first time
+    // anyone does, the training shift is already set up around them.
+    const {r,s,preserved}=this,v=s.v
     this.preserved=null
+    if(r.vr&&!r.storage.trained()&&v[S.PHASE]===PH.closed&&v[S.MODE]!==M.training)return this.run(['train'])
+    this.show(r.vr&&preserved!=='report'?'':preserved||'',false,true)
   }
   show(name,push=true,anchor=false){
     const s=this.s
@@ -129,12 +131,13 @@ export class Director {
     this.r.audio.signal=this.signal
     this.r.center()
     this.show('')
-    if(this.phase===PH.report)this.show('report')
+    this.lit=-1
+    if(this.phase===PH.report&&this.mode!==M.training)this.show('report')
     this.r.last=0
     this.r.storage.save(s,true)
     const uri=new URL(location.href)
     uri.search=''
-    uri.searchParams.set('mode',Object.keys(M)[v[S.MODE]])
+    uri.searchParams.set('mode',Object.keys(M)[this.mode===M.training?this.origin??M.career:this.mode])
     history.replaceState(null,'',uri)
   }
   run(cmd){
@@ -145,6 +148,22 @@ export class Director {
     if(typeof name==='number')return this.act(name,x,y)
     if(!['suggest','sound','vr','event'].includes(name))r.audio.play('tap',.35,1.13)
     switch(name){
+      case 'nudge':return s.act(A.lesson,3)
+      case 'measure':this.show('');return s.act(A.lesson,4,1)
+      case 'train':
+        if(v[S.MODE]!==M.training)this.origin=v[S.MODE]
+        storage.save(s,true)
+        storage.load(s,M.training,0,true)
+        return this.reset()
+      case 'graduate': {
+        const hired=v[S.PHASE]===PH.report
+        storage.trained(true)
+        const mode=this.origin??storage.recent()
+        this.origin=undefined
+        storage.load(s,mode,siteDefault(mode))
+        this.reset()
+        return this.notice(hired?'Welcome to the team':'Training is in the shift book if you want it')
+      }
       case 'suggest': {
         const t=guide(s)
         if(t.kind==='loading'||t.verb==='Preparing…')return
@@ -230,11 +249,13 @@ export class Director {
     if([A.next,A.open,A.clear,A.cash,A.start].includes(a))this.history=[]
     if(a===A.teleport||a===A.home||a===A.start||a===A.visit)r.center(v[S.ZONE])
     if(a===A.settings&&[0,3,5].includes(x))r.center(v[S.ZONE])
-    if(a===A.lookup&&x===13)this.show('stockItem')
-    else if(a===A.id)this.show('sale')
+    if(a===A.close&&v[S.MODE]===M.training)this.show('')
     else if(a===A.close)this.show('report')
+    else if(s.hands&&!this.page);
+    else if(a===A.lookup&&x===13)this.show('stockItem')
+    else if(a===A.id)this.show('sale')
     else if(a===A.cash&&v[S.ACCEPTED]&&v[S.PHASE]===PH.open&&v[S.CHANGE]>0){
-      if(!r.vr||this.page)this.show('change')
+      this.show('change')
     }
     else if(a===A.order&&this.page==='order')this.show('stockItem')
     else if(a===A.prepare&&this.page==='sale')this.show('kitchen')
@@ -252,6 +273,11 @@ export class Director {
       if(action)this.run(action)
     }
     const v=s.v
+    if(this.asked!==s.rev||this.lit<0||this.lamp!==s.epoch){
+      const lit=lights(verdict(s))
+      if(lit!==this.lit||this.lamp!==s.epoch)s.act(A.lesson,2,lit)
+      this.lit=lit;this.asked=s.rev;this.lamp=s.epoch
+    }
     if(v[S.SIGNAL]!==this.signal){
       this.signal=v[S.SIGNAL]
       const note=v[S.NOTE]
@@ -262,7 +288,7 @@ export class Director {
     }
     if(v[S.PHASE]!==this.phase){
       this.phase=v[S.PHASE]
-      if(this.phase===PH.report)this.show('report')
+      if(this.phase===PH.report){if(v[S.MODE]!==M.training)this.show('report')}
       else if([PH.close,PH.receipt].includes(this.phase)&&['change','sale','kitchen','fuel','lottery','incident'].includes(this.page))this.show('')
     }
     if(this.toast&&performance.now()>this.noticeEnd){

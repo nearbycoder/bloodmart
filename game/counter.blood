@@ -72,6 +72,8 @@ pub fn Plan.register(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
     p.bagging(mut w,k)
     // Card and ID land flat on the change tray until the clerk picks one up.
     p.payment_terminal(mut w,k)
+    p.verdict(mut w,k)
+    p.fit_knob(mut w,k)
     let plate = v(0.021*hand,0.951,-0.835)
     let _ = k.round(mut w,plate,v(0.218,0.022,0.181),0x242233)
     let _ = k.mark(mut w,63,plate.add(v(0.0,0.012,0.0)),0.156,0.037,pitch(-HALF_PI))
@@ -131,5 +133,11 @@ pub fn Plan.terminals(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
     let _ = piece(mut w,k.sheet,k.lcd,v(-0.384*d,1.0,-0.865),v(0.154,0.076,1.0),WHITE,pitch(-HALF_PI),3.0)
     let _ = k.bulb(mut w,v(-0.384*d,1.0,-0.817),v(0.138,0.006,0.004),0xff392b)
     p.spot(HIT_ID,v(-0.384*d,0.987,-0.866),v(0.202,0.071,0.148))
+    // The customer's small writing shelf doubles as a perch after dark.
+    let ledge=v(-0.624*d,0.926,-1.097)
+    let _=piece(mut w,k.soft,k.laminate,ledge,v(0.603,0.038,0.263))
+    for off in [-0.246f32,0.246f32] {
+        let _=k.strut(mut w,ledge.add(v(off,-0.246,0.121)),ledge.add(v(off,-0.024,-0.098)),0.023,COAL)
+    }
     p.hopper(mut w,k,basket_place(d),HIT_BASKET,RED)
 }

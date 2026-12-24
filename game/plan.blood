@@ -60,7 +60,6 @@ pub struct Plan {
     door: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
     puddle: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
     visitor: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
-    rodent: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
     drawer: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
     stub:bxr.Entity=bxr.Entity {slot:0,gen:0}
     slot:math.Vec3=math.Vec3.ZERO
@@ -133,6 +132,10 @@ pub struct Plan {
     neighbors: Vec<bxr.Entity> = []
     repaint: Vec<bxr.Entity> = []
     window_batch:i32= -1
+    verdicts:Vec<bxr.Entity>=[]
+    lit:i32=0
+    torn:bool=false
+    knob:bxr.Entity=bxr.Entity {slot:0,gen:0}
     approach_time:f32=0.0
 }
 
@@ -152,7 +155,8 @@ pub fn Plan.new(s: Sim) -> Plan {
     }
     p.floor.push(bxr.interact.Ground { center: v(0.0,0.0,2.25 - depth * 0.5), half: math.Vec2.new(width * 0.5 - 0.25,depth * 0.5 - 0.25) })
     p.floor.push(bxr.interact.Ground { center: v(p.left - 3.3,0.0,-4.85), half: math.Vec2.new(3.85,6.43) })
-    p.zone(0,v(0.0,0.0,0.19),0.0)
+    // Close enough to the glass and the bag that a seated arm covers both.
+    p.zone(0,v(0.0,0.0,0.12),0.0)
     p.zone(1,v(0.05,0.0,-2.24),0.0)
     p.zone(2,v(0.0,0.0,p.rear + 2.251),0.0)
     p.zone(3,v(p.right-2.538,0.0,0.113),-2.287)

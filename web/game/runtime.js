@@ -168,7 +168,7 @@ export class Runtime {
         onEnd:()=>this.leave()
       })
       if(xr.ended)return
-      this.vr=true
+      this.vr=this.store.vr=true
       this.xr=xr
       this.xrInput=createXRInput(xr.session,xr.space,xr)
       this.quality=createQuality(xr,this.renderer)
@@ -186,7 +186,7 @@ export class Runtime {
   }
   leave(){
     if(!this.vr)return
-    this.vr=false
+    this.vr=this.store.vr=false
     this.xrInput?.clear(this.x.input)
     this.xr=this.xrInput=this.quality=null
     this.first=true

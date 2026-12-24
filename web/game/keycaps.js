@@ -67,7 +67,7 @@ export function lcd(c,store){
   const amount=money(v[S.TOTAL])
   const code=String(v[S.CODE]).padStart(Math.max(v[S.LOOKUP]-1,1),'0')
   const title=v[S.LOOKUP]?'SHELF CODE':ok?'APPROVED':v[S.OUTAGE]?'OFFLINE':busy?amount:'READY'
-  const hint=v[S.LOOKUP]?(v[S.LOOKUP]===1?'':code).padEnd(4,'_'):ok?'THANK YOU':v[S.OUTAGE]?'CASH ONLY':'TAP CARD'
+  const hint=v[S.LOOKUP]?(v[S.LOOKUP]===1?'':code).padEnd(4,'_'):ok?'THANK YOU':v[S.OUTAGE]?'CASH ONLY':busy&&v[S.METHOD]!==PAY.card?'CASH DUE':'TAP CARD'
   const data=[
     [title,hint,ok?'#88efb6':'#b8dcc0'],
     [request?'PUMP '+v[S.PUMP]:has?'REGULAR':'FUEL',request?v[S.PRICE_LOCK]?'AUTHORIZED':money(v[S.FUEL]):has?money(store.local(L.PRICE_GAS))+' / GAL':'NO PUMPS','#f6c969'],

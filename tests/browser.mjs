@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {environment,errors} from './support.mjs'
 import {headset} from './xr.mjs'
+import {tutorial} from './tutorial.mjs'
 import {A,S,PH,M,I,HEAD} from '../dist/game/ids.js'
 import {Cartridge} from './cartridge.mjs'
 import {encode,decode} from '../dist/game/saves.js'
@@ -161,6 +162,9 @@ try{
   const run=key=>!pick.length||pick.includes(key)
   if(run('desktop'))await open({width:1440,height:900},false,desktop)
   if(run('touch'))await open({width:390,height:844},true,phone,awaitingCash())
+  // Three pages at once. They share nothing but the static server.
+  const learners={pads:[false],hands:[true],left:[true,true]}
+  await Promise.all(Object.entries(learners).map(([key,args])=>(run('learn')||pick.includes(key))&&tutorial(env,...args)))
   if(run('xr')){
     await headset(env,false)
     await headset(env,true)

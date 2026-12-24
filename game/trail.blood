@@ -1,0 +1,166 @@
+/// Lit arrows along the floor from your feet to the next job. The route goes
+/// around the counter and the shelves on the same boxes that stop a walking
+/// player, so following it always works.
+namespace bloodmart
+
+pub const CELL:f32=0.25
+pub const STEPS:u64=26
+/// A body is a quarter of a metre round, plus a little to turn in.
+const BERTH:f32=0.27
+
+pub struct Trail {
+    cols:u64=0
+    rows:u64=0
+    corner:math.Vec3=math.Vec3.ZERO
+    open:Vec<bool>=[]
+    marks:Vec<bxr.Entity>=[]
+    count:u64=0
+    goal:math.Vec3=math.Vec3.ZERO
+    from:math.Vec3=v(0.0,-9.0,0.0)
+}
+
+pub fn chevron() -> bxr.geo.Mesh {
+    let m=bxr.geo.Mesh.new()
+    for p in [v(0.0,0.0,-0.5),v(0.5,0.0,0.1),v(0.5,0.0,0.45),v(0.0,0.0,-0.12),v(-0.5,0.0,0.45),v(-0.5,0.0,0.1)] {
+        let _=m.vertex(p,math.Vec3.Y,p.x+0.5,p.z+0.5)
+    }
+    m.triangle(0,3,1)
+    m.triangle(1,3,2)
+    m.triangle(0,5,3)
+    m.triangle(5,4,3)
+    m
+}
+
+pub fn Plan.stands(p:Plan,x:f32,z:f32,berth:f32) -> bool {
+    let inside=false
+    for g in p.floor { if (x-g.center.x).abs()<=g.half.x && (z-g.center.z).abs()<=g.half.y { inside=true } }
+    if !inside { return false }
+    for b in p.walls {
+        if b.max.y<0.3 || b.min.y>1.55 { continue }
+        let dx=std.f32.max(0.0,std.f32.max(b.min.x-x,x-b.max.x))
+        let dz=std.f32.max(0.0,std.f32.max(b.min.z-z,z-b.max.z))
+        if dx*dx+dz*dz<berth*berth { return false }
+    }
+    true
+}
+
+pub fn Trail.new(mut w:bxr.World,k:Kit,p:Plan) -> Trail {
+    let lo=v(p.left-7.2,0.0,std.f32.min(p.rear,-11.4))
+    let t=Trail {corner:lo,cols:((p.right+0.2-lo.x)/CELL).to_u64()+1,rows:((2.4-lo.z)/CELL).to_u64()+1}
+    for j in 0..t.rows { for i in 0..t.cols { t.open.push(p.stands(lo.x+i.to_f32()*CELL,lo.z+j.to_f32()*CELL,BERTH)) } }
+    for i in 0..STEPS {
+        let e=piece(mut w,k.chevron,k.light,math.Vec3.ZERO,v(0.2,1.0,0.2),GOLD)
+        w.set_shown(e,false)
+        t.marks.push(e)
+    }
+    t
+}
+
+/// The open cell nearest a point, since jobs are often right against a shelf.
+priv fn Trail.cell(t:Trail,p:math.Vec3) -> i32 {
+    let best:i32= -1
+    let near:f32=0.95
+    for j in 0..t.rows { for i in 0..t.cols {
+        let at=j*t.cols+i
+        if !t.open[at] { continue }
+        let d=std.f32.hypot(t.corner.x+i.to_f32()*CELL-p.x,t.corner.z+j.to_f32()*CELL-p.z)
+        if d<near { near=d; best=at.to_i32() }
+    } }
+    best
+}
+
+priv fn Trail.point(t:Trail,at:u64) -> math.Vec3 {
+    t.corner.add(v((at%t.cols).to_f32()*CELL,0.0,(at/t.cols).to_f32()*CELL))
+}
+
+priv fn Trail.sees(t:Trail,a:math.Vec3,b:math.Vec3) -> bool {
+    let n=(a.distance(b)/0.12).to_u64()+1
+    for i in 0..=n {
+        let p=a.lerp(b,i.to_f32()/n.to_f32())
+        let x=std.f32.floor((p.x-t.corner.x)/CELL+0.5).to_i32()
+        let z=std.f32.floor((p.z-t.corner.z)/CELL+0.5).to_i32()
+        if x<0 || z<0 || x>=t.cols.to_i32() || z>=t.rows.to_i32() || !t.open[z.to_u64()*t.cols+x.to_u64()] { return false }
+    }
+    true
+}
+
+/// Breadth first from the goal, then pulled tight. Empty if there is no way.
+pub fn Trail.path(t:Trail,from:math.Vec3,to:math.Vec3) -> Vec<math.Vec3> {
+    let out=Vec<math.Vec3>.new()
+    let a=t.cell(from)
+    let b=t.cell(to)
+    if a<0 || b<0 { return out }
+    let next=Vec<i32>.new()
+    for _ in t.open { next.push(-1) }
+    let queue=Vec<i32>.new()
+    queue.push(b)
+    next[b.to_u64()]=b
+    let head=0u64
+    while head<queue.len() && next[a.to_u64()]<0 {
+        let at=queue[head]
+        head+=1
+        let x=at%t.cols.to_i32()
+        let around=[-1i32,1i32,-t.cols.to_i32(),t.cols.to_i32()]
+        for i in 0..4u64 {
+            let to_cell=at+around[i]
+            if i==0 && x==0 || i==1 && x==t.cols.to_i32()-1 || to_cell<0 || to_cell>=t.open.len().to_i32() { continue }
+            if !t.open[to_cell.to_u64()] || next[to_cell.to_u64()]>=0 { continue }
+            next[to_cell.to_u64()]=at
+            queue.push(to_cell)
+        }
+    }
+    if next[a.to_u64()]<0 { return out }
+    let cells=Vec<math.Vec3>.new()
+    let at=a
+    while at!=b { cells.push(t.point(at.to_u64())); at=next[at.to_u64()] }
+    cells.push(t.point(b.to_u64()))
+    let i=0u64
+    out.push(cells[0])
+    while i+1<cells.len() {
+        let j=cells.len()-1
+        while j>i+1 && !t.sees(cells[i],cells[j]) { j-=1 }
+        out.push(cells[j])
+        i=j
+    }
+    out
+}
+
+pub fn Trail.hide(mut t:Trail,mut w:bxr.World) {
+    if t.count==0 { return }
+    for e in t.marks { w.set_shown(e,false) }
+    t.count=0
+    t.from.y= -9.0
+}
+
+pub fn Trail.show(mut t:Trail,mut w:bxr.World,feet:math.Vec3,goal:math.Vec3,time:f32) {
+    // Plan again only after a real step, so a swaying head costs nothing.
+    if t.from.y<0.0 || apart(t.from,feet)>0.6 || apart(t.goal,goal)>0.1 {
+        t.from=v(feet.x,0.0,feet.z)
+        t.goal=goal
+        let way=t.path(feet,goal)
+        t.count=0
+        let gap:f32=0.48
+        let left:f32=0.62
+        for i in 1..std.num.max(1u64,way.len()) {
+            let a=way[i-1]
+            let d=way[i].sub(a)
+            let long=d.length()
+            let turn=std.f32.atan2(-d.x,-d.z)
+            while left<long && t.count<STEPS {
+                let e=t.marks[t.count]
+                w.set_pos(e,a.add(d.scale(left/long)).add(v(0.0,0.022,0.0)))
+                w.set_rot(e,yaw(turn))
+                w.set_shown(e,true)
+                t.count+=1
+                left+=gap
+            }
+            left-=long
+        }
+        for i in t.count..STEPS { w.set_shown(t.marks[i],false) }
+    }
+    for i in 0..t.count {
+        let beat=std.f32.max(0.0,std.f32.cos((i.to_f32()*0.17-time*0.9)*PI*2.0))
+        let size=0.17+0.09*beat*beat
+        w.set_scale(t.marks[i],v(size,1.0,size))
+    }
+}

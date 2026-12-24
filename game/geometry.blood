@@ -125,6 +125,15 @@ pub struct Kit {
     board:bxr.MaterialId
     freight:bxr.MaterialId
     lane_ui:bxr.MaterialId
+    desk:bxr.MaterialId
+    places:bxr.MaterialId
+    lesson:bxr.MaterialId
+    arrow:bxr.MeshId
+    chevron:bxr.MeshId
+    tunnel:bxr.MeshId
+    edge:bxr.MaterialId
+    veil:bxr.MaterialId
+    ruckus:bxr.MaterialId
     timer:bxr.MaterialId
     grill:bxr.MaterialId
     perforated:bxr.MaterialId
@@ -171,7 +180,7 @@ pub struct Kit {
     sheet: bxr.MeshId
     floor: bxr.MeshId
     pivot: bxr.MeshId
-    actors: [bxr.MeshId;12]
+    actors: [bxr.MeshId;13]
     mitt:bxr.MaterialId
     wardrobe: bxr.MaterialId
     shapes: [bxr.MeshId; 12]
@@ -233,7 +242,7 @@ pub fn Kit.new(mut w: bxr.World) -> Kit {
         r(0.5,0.437),r(0.469,0.445),r(0.457,0.488),r(0.418,0.5),r(0.0,0.5)],20))
     let jar = w.mesh(turned([r(0.0,-0.5),r(0.424,-0.5),r(0.5,-0.43),r(0.49,0.27),r(0.44,0.34),r(0.46,0.36),
         r(0.46,0.47),r(0.43,0.5),r(0.0,0.5)],16))
-    let actors = [cube;12]
+    let actors = [cube;13]
     for j in 0..SKIN_ROLES {
         let mesh = w.mesh(bxr.geo.Mesh.new())
         actors[j] = mesh
@@ -247,6 +256,15 @@ pub fn Kit.new(mut w: bxr.World) -> Kit {
         stain:w.mesh(puddle()),liner:w.mesh(refuse()),pail:w.mesh(bucket()),brush:w.mesh(mop_fibers()),
         board:mat(mut w,6.0,35),freight:mat(mut w,6.0,36,4.0,5.0,0.71),
         lane_ui:mat(mut w,14.0,37,1.0,2.0,0.72,0.0,1.0,true),
+        desk:mat(mut w,14.0,40,1.0,1.0,0.7,0.0,1.0,true),
+        places:mat(mut w,14.0,41,2.0,6.0,0.7,0.0,0.999,true),
+        lesson:mat(mut w,14.0,42,1.0,1.0,0.7,0.0,0.999,true),
+        chevron:w.mesh(chevron()),tunnel:w.mesh(tunnel_mesh()),
+        edge:w.material(bxr.Material {shade:bxr.abi.SHADE_GRID,color:math.Vec3.ZERO,layer:15,
+            flags:bxr.abi.MATF_BLEND|bxr.abi.MATF_TWO_SIDED|bxr.abi.MATF_NO_DEPTH_WRITE,params:math.Vec4.new(0.00005,0.00005,0.41,0.6)}),
+        veil:w.material(bxr.Material {shade:bxr.abi.SHADE_UNLIT,color:math.Vec3.ZERO,layer:15,
+            flags:bxr.abi.MATF_BLEND|bxr.abi.MATF_TWO_SIDED|bxr.abi.MATF_NO_DEPTH_WRITE}),
+        arrow:w.mesh(turned([r(0.0,-0.5),r(0.5,0.08),r(0.47,0.13),r(0.19,0.13),r(0.17,0.47),r(0.14,0.5),r(0.0,0.5)],18)),
         timer:mat(mut w,14.0,34,11.0,1.0,0.8,0.0,1.0,true),
         grill:mat(mut w,25.0,33,1.0,1.0,0.39),
         perforated:mat(mut w,26.0,0,1.0,1.0,0.201,0.42,0.637),
@@ -277,6 +295,7 @@ pub fn Kit.new(mut w: bxr.World) -> Kit {
             shade:bxr.abi.SHADE_LIT, texture:38, flags:bxr.abi.MATF_TWO_SIDED,
             roughness:0.79, params:math.Vec4.new(1.0,1.0,16.0,73.0)
         }),
+        ruckus:mat(mut w,7.0,39,1.0,1.0,0.406),
         actors, wardrobe: w.material(bxr.Material {
             shade:bxr.abi.SHADE_LIT, texture:20, flags:bxr.abi.MATF_TWO_SIDED,
             roughness:0.749, params:math.Vec4.new(1.0,1.0,16.0,73.0)

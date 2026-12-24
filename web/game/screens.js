@@ -50,12 +50,16 @@ export function pointOfSale(c,store,logo,notice='',warn=false) {
   panel(c,17,450,220,107,10,'#25404e','#648690',3)
   type(c,'MENU',128,502,47,paper,condensed,177)
   panel(c,254,450,497,107,10,waiting?'#507474':task.kind==='incident'?'#e26e3c':yellow)
-  type(c,task.verb.toUpperCase(),502,502,55,'#182331',condensed,459)
+  type(c,(store.hands&&handwork.has(task.kind)?'Show me how':task.verb).toUpperCase(),502,502,55,'#182331',condensed,459)
   c.fillStyle='#0d151f16'
   for(let y=1;y<576;y+=5)c.fillRect(0,y,768,1.3)
 }
+// Jobs a pair of hands can do. In a headset the till demonstrates them
+// instead of doing them for you.
+export const handwork=new Set(['scan','bag','card','cash','coins','change','give','paid','id','prep','stock','problem','verify','loading','cooking','incident','fuel','lotto'])
 export function posClick(store,u,y){
   const task=guide(store)
+  if(store.hands)return y>=.773&&u<.32?['ui','home']:y<.773||handwork.has(task.kind)?['nudge']:task.cmd
   if(y<.773||u<.32)return ['ui',y<.773?'sale':'home']
   if(['problem','verify','change','fuel'].includes(task.kind))return ['ui',task.kind==='change'?'change':task.kind==='fuel'?'fuel':'sale']
   return task.cmd

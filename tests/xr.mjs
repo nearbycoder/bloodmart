@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {errors} from './support.mjs'
+import {student} from './student.mjs'
+import {Q,S,M,PH,WORDS} from '../dist/game/ids.js'
 
-const iwer=readFileSync(new URL('../node_modules/iwer/build/iwer.min.js',import.meta.url),'utf8')
+export const iwer=readFileSync(new URL('../node_modules/iwer/build/iwer.min.js',import.meta.url),'utf8')
 
 // Approximate the platform surfaces. The emulator supplies poses to WebXR,
 // never directly to the game. No debug hooks are shipped to players.
-function rig(hands){
+export function rig(hands){
   const hardware=hands?{
     name:'Android XR',supportedSessionModes:['inline','immersive-vr'],
     supportedFeatures:['viewer','local','local-floor','hand-tracking','unbounded'],
@@ -34,9 +36,12 @@ function rig(hands){
     return session
   }
   const right=hands?device.hands.right:device.controllers.right
+  right.quaternion.set(0,0,0,1)
+  window.hand=right
+  window.other=hands?device.hands.left:device.controllers.left
+  window.squeezeOther=v=>hands?other.setPinchValueImmediate(v):other.updateButtonValue('trigger',v)
   window.point=(x,y,z)=>{
     right.position.set(x,y,z)
-    right.quaternion.set(0,0,0,1)
   }
   window.trigger=v=>hands?right.setPinchValueImmediate(v):right.updateButtonValue('trigger',v)
   window.waitViews=count=>new Promise(resolve=>{
@@ -47,65 +52,26 @@ function rig(hands){
     session.requestAnimationFrame(tick)
   })
 }
+// Someone who has done the training puts the headset on: no lesson, no menu,
+// just the store. They open it and ring up one item by hand.
 export async function headset(env,hands){
-  const page=await env.browser.newPage({viewport:{width:1200,height:720}})
+  const page=await env.browser.newPage({viewport:{width:640,height:384}})
   const faults=errors(page)
   page.setDefaultTimeout(18000)
   try{
-    await page.addInitScript({content:iwer+';('+rig.toString()+')('+hands+');'})
+    await page.addInitScript(()=>localStorage.setItem('bloodmart/1/trained','1'))
+    await page.addInitScript({content:iwer+';('+rig.toString()+')('+hands+');('+student.toString()+')('+JSON.stringify({Q,S,PH,WORDS})+')'})
     await page.goto(env.url+'/play.html?mode=career')
     await page.locator('#vr').click()
     await page.waitForFunction(()=>window.stereo>10,null,{polling:100})
     assert.equal(await page.locator('#hud').isVisible(),false)
     if(!hands)assert.equal(await page.evaluate(()=>session.frameRate),90)
-    await page.evaluate(async()=>{
-      // Aim at Open Store on the world-space clipboard.
-      point(-.208,1.825,-.32)
-      // Pinch inside the pointer stabilization window to catch stale targets.
-      await waitViews(5)
-      trigger(1)
-      await waitViews(8)
-      trigger(0)
-      await waitViews(15)
-    })
-    if(process.env.CAPTURE)await page.screenshot({path:'.work/'+(hands?'hand':'quest')+'-open.jpg'})
-    if(hands)await page.evaluate(async()=>{
-      // The emulated index tip moves toward the thumb on pinch. Place the
-      // contact at the can's surface and keep the closed fingers in reach.
-      point(-.309,1.154,-.669)
-      await waitViews(5)
-      trigger(1)
-      await waitViews(8)
-      for(const x of [-.226,-.135,-.064,.025,.137]){
-        point(x,1.193,-.656)
-        await waitViews(4)
-      }
-      point(.25,1.349,-.742)
-      await waitViews(6)
-      point(.342,1.285,-.825)
-      await waitViews(6)
-      trigger(0)
-      await waitViews(19)
-    })
-    else await page.evaluate(async()=>{
-      // Pick up the first can, sweep it through the reader and let go in
-      // the bag, without clicking any contextual action.
-      point(-.308,1.132,-.36)
-      await waitViews(4)
-      trigger(1)
-      await waitViews(7)
-      for(const x of [-.19,-.095,0,.095]){
-        point(x,1.165,-.34)
-        await waitViews(3)
-      }
-      point(.27,1.307,-.45)
-      await waitViews(4)
-      point(.342,1.255,-.51)
-      await waitViews(6)
-      trigger(0)
-      await waitViews(14)
-    })
-    if(process.env.CAPTURE)await page.screenshot({path:'.work/'+(hands?'hand':'quest')+'-play.jpg'})
+    const state=()=>page.evaluate(S=>{const {id,v}=look();return {id,mode:v[S.MODE],ui:v[S.UI],phase:v[S.PHASE]}},S)
+    assert.deepEqual(await state(),{id:Q.sign,mode:M.career,ui:0,phase:PH.closed})
+    await page.evaluate(()=>study())
+    assert.equal((await state()).id,Q.scan)
+    await page.evaluate(()=>study())
+    assert.equal((await state()).ui,0)
     await page.evaluate(()=>session.end())
     await page.waitForSelector('#hud',{state:'visible'})
     await page.waitForSelector('#loading',{state:'hidden'})
