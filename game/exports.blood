@@ -173,6 +173,12 @@ pub fn mart_cast(h:u64, mut out:[f32]) {
     close(move lease,move s)
 }
 
+priv fn visible_fixture(w:bxr.World,e:bxr.Entity) -> bool {
+    if !w.shown(e) {return false}
+    if w.parent_of(e) is .Some(p) {return visible_fixture(w,p)}
+    true
+}
+
 /// A view-independent description of opaque fixtures for both eyes. Unlike the
 /// instancing stream it includes occluders behind the player. Sent on rebuild.
 @export("mart_occluders")
@@ -184,9 +190,10 @@ pub fn mart_occluders(h:u64, mut out:[f32]) -> u32 {
         if count*10+10 > out.len { break }
         if s.world.entity_at(i) is .Some(e) {
             let mat = s.world.material_of(e).raw
-            if mat!=k.plain.raw && mat!=k.metal.raw && mat!=k.plastic.raw && mat!=k.laminate.raw && mat!=k.label.raw { continue }
+            if mat!=k.plain.raw && mat!=k.metal.raw && mat!=k.plastic.raw && mat!=k.laminate.raw && mat!=k.label.raw && mat!=k.board.raw && mat!=k.steel.raw { continue }
             let mesh = s.world.mesh_of(e).raw
-            if mesh==k.pivot.raw || mesh==k.sheet.raw || mesh==k.floor.raw || !s.world.shown(e) { continue }
+            if mesh==k.pivot.raw || mesh==k.sheet.raw || mesh==k.floor.raw || !visible_fixture(s.world,e) { continue }
+            if mesh==k.brush.raw || mesh==k.mixer.raw || mesh==k.hose.raw || mesh==k.lead_left.raw || mesh==k.lead_right.raw || mesh==k.sack.raw || mesh==k.loop_handle.raw {continue}
             let p = s.world.world_pos(e)
             if p.y<0.01 || p.y>2.95 || p.x.abs()>10.0 || p.z>3.0 || p.z < -13.0 { continue }
             let scale = s.world.world_scale(e)

@@ -118,6 +118,10 @@ pub struct Kit {
     grip:bxr.MeshId
     sauce:bxr.MeshId
     steel:bxr.MaterialId
+    stain:bxr.MeshId
+    liner:bxr.MeshId
+    pail:bxr.MeshId
+    brush:bxr.MeshId
     board:bxr.MaterialId
     freight:bxr.MaterialId
     timer:bxr.MaterialId
@@ -236,6 +240,7 @@ pub fn Kit.new(mut w: bxr.World) -> Kit {
         mixer:w.mesh(spiral()),sausage:w.mesh(roast()),guard:w.mesh(sneeze_guard()),
         grip:w.mesh(steam_knob()),sauce:w.mesh(sauce()),
         steel:mat(mut w,24.0,0,1.0,1.0,0.244,0.91),
+        stain:w.mesh(puddle()),liner:w.mesh(refuse()),pail:w.mesh(bucket()),brush:w.mesh(mop_fibers()),
         board:mat(mut w,6.0,35),freight:mat(mut w,6.0,36,4.0,5.0,0.71),
         timer:mat(mut w,14.0,34,11.0,1.0,0.8,0.0,1.0,true),
         grill:mat(mut w,25.0,33,1.0,1.0,0.39),

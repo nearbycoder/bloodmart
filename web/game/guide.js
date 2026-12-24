@@ -121,7 +121,7 @@ export function guide(store) {
       if(v[S.TRASH])return task('incident','Empty bin','Inspection','Take out the trash.',[A.trash])
     }
     if(ev===EV.ghost&&v[S.CAMERA]!==3)return task('incident','Open cameras',event.name,event.description,['camera',3])
-    return task('incident',event.action,event.name,event.description,[A.fix,ev],['Details',...click])
+    return task('incident',event.action,event.name,event.description,[A.fix,ev],ev===EV.spill||ev===EV.trash?['Go to cleaning',A.teleport,8]:['Details',...click])
   }
   const issue=request(store)
   if(issue){

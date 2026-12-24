@@ -1,0 +1,306 @@
+/// Seated cleaning. The handle pivots at the mop head and the head stays
+/// on the tile. Travel through the liquid is measured in metres, independent
+/// of grip duration and headset refresh rate.
+namespace bloodmart
+
+pub fn spill_at() -> math.Vec3 {v(-0.918,0.012,0.684)}
+pub fn mop_at() -> math.Vec3 {v(-2.57,0.027,1.141)}
+pub fn mop_grip() -> math.Vec3 {v(-2.72,1.354,1.268)}
+pub fn waste_at() -> math.Vec3 {v(-2.096,0.0,0.086)}
+
+pub fn puddle() -> bxr.geo.Mesh {
+    let m=bxr.geo.Mesh.new()
+    let _=m.vertex(math.Vec3.Y.scale(0.003),math.Vec3.Y,0.5,0.5)
+    for j in 0..=66u64 {
+        let t=j.to_f32()/66.0*PI*2.0
+        let (x,z)=std.f32.sin_cos(t)
+        let r=0.428+0.084*std.f32.sin(t*3.0)+0.042*std.f32.sin(t*7.0)+0.039*std.f32.cos(t*9.0)+0.018*std.f32.cos(t*14.0)
+        let _=m.vertex(v(x*r,0.001,z*r*1.18),v(x*0.15,1.0,z*0.15),x*0.48+0.5,z*0.48+0.5)
+        if j>0 {m.triangle(0,j.to_u32(),j.to_u32()+1)}
+    }
+    m
+}
+
+pub fn bucket() -> bxr.geo.Mesh {
+    turned([v(0.0,-0.5,0.0),v(0.405,-0.498,0.405),v(0.419,-0.475,0.418),
+        v(0.482,0.424,0.482),v(0.503,0.434,0.503),v(0.504,0.484,0.504),
+        v(0.486,0.5,0.486),v(0.464,0.494,0.464),v(0.455,0.476,0.455),
+        v(0.391,-0.439,0.391),v(0.0,-0.442,0.0)],28)
+}
+
+/// Gathered HDPE liner. The same model sits inside the empty bin as a folded
+/// cuff and rises into a tied bag during collection.
+pub fn refuse() -> bxr.geo.Mesh {
+    let m=turned([v(0.0,-0.5,0.0),v(0.37,-0.46,0.37),v(0.438,-0.37,0.438),
+        v(0.466,-0.17,0.466),v(0.484,0.03,0.484),v(0.455,0.17,0.455),
+        v(0.413,0.24,0.413),v(0.281,0.339,0.281),v(0.068,0.399,0.068),
+        v(0.083,0.414,0.083),v(0.112,0.478,0.112),v(0.047,0.449,0.047),
+        v(0.0,0.44,0.0)],40)
+    for i in 0..m.vertex_count() {
+        let p=m.position(i)
+        let t=m.uv(i).x*2.0*PI
+        let wrinkle=std.f32.sin(13.0*t+p.y*3.84)
+        let fold=0.051*wrinkle+0.073*std.f32.cos(7.0*t-3.3*p.y)+0.033*std.f32.sin(4.0*t)
+        let size=1.0+fold*(1.17+p.y*1.61)
+        p.x*=size
+        p.z*=size
+        p.y+=0.018*wrinkle
+        m.set_position(i,p)
+    }
+    m.recompute_normals(0.632)
+    m
+}
+
+/// Loops of cotton yarn stitched into a flat backing.
+pub fn mop_fibers() -> bxr.geo.Mesh {
+    let m=bxr.geo.Mesh.new()
+    for j in 0..36u64 {
+        let d: f32=if j%2==0 {1.0} else {-1.0}
+        let x=(j.to_f32()-17.5)*0.0104
+        let length=0.084+0.054*bxr.geo.unit(bxr.geo.hash2(677,j.to_i32(),10))
+        let far=x+0.019*std.f32.sin(j.to_f32()*11.18)+0.191*x
+        let strip=wire([v(x,0.019,0.0),v(x,-0.001,0.064*d),v(far,-0.013,length*d),
+            v(far+0.018,-0.015,length*d),v(x+0.019,-0.004,0.058*d),v(x+0.03,0.018,0.001)],0.015,2,5)
+        m.append(strip,math.Transform.IDENTITY)
+    }
+    m
+}
+
+pub fn Plan.cleaning(mut p:Plan,mut w:bxr.World,k:Kit) {
+    let bin=waste_at()
+    let face=yaw(1.076)
+    let _=piece(mut w,k.pail,k.plastic,bin.add(v(0.0,0.361,0.0)),v(0.502,0.722,0.502),0x176059)
+    let _=piece(mut w,k.hoop,k.plastic,bin.add(v(0.0,0.691,0.0)),v(0.521,0.871,0.521),0x10131b)
+    let _=piece(mut w,k.liner,k.plastic,bin.add(v(0.0,0.676,0.0)),v(0.526,0.143,0.526),0x16151d)
+    let _=piece(mut w,k.rod,k.plastic,bin.add(v(0.0,0.685,0.0)),v(0.481,0.028,0.481),BLACK)
+    let _=piece(mut w,k.hoop,k.steel,bin.add(v(0.0,0.049,0.0)),v(0.435,0.524,0.435),CHROME)
+    let _=k.detail(mut w,5,bin.add(face.mul_vec3(v(0.0,0.377,0.236))),0.267,0.241,face)
+    let _=k.shade(mut w,bin.add(v(0.0,0.006,0.0)),0.876,0.893)
+    for i in 0..6u64 {
+        let a=i.to_f32()*2.42
+        let e=k.pack(mut w,[10u64,40u64,20u64,110u64,0u64,10u64][i],bin.add(v(std.f32.sin(a)*0.131,0.754+i.to_f32()*0.009,std.f32.cos(a)*0.137)),0.88,roll(a).mul(pitch(-0.696)))
+        p.bin.push(e)
+    }
+    p.sackful=k.root(mut w,bin.add(v(0.0,0.563,0.0)))
+    let start=w.slots()
+    let _=piece(mut w,k.liner,k.plastic,math.Vec3.ZERO,v(0.461,0.608,0.463),0x2f3242)
+    let _=piece(mut w,k.hoop,k.plastic,v(0.0,0.242,0.0),v(0.089,0.155,0.089),RED)
+    for side in [-1.0f32,1.0f32] {
+        let _=piece(mut w,k.hoop,k.plastic,v(side*0.039,0.254,0.001),v(0.097,0.092,0.097),RED,roll(side*0.786))
+    }
+    attach_range(mut w,p.sackful,start)
+    w.set_shown(p.sackful,false)
+    p.spot(HIT_TRASH,bin.add(v(0.0,0.448,0.0)),v(0.559,0.941,0.531))
+    p.wall(bin.add(v(0.0,0.388,0.0)),v(0.528,0.782,0.512))
+
+    // Yellow two-part bucket, water, wringer, rolling casters and drain.
+    let tub=v(-2.617,0.0,0.728)
+    let _=k.shade(mut w,tub.add(v(0.0,0.009,0.0)),0.964,0.92)
+    for x in [-0.145f32,0.145f32] {
+        for z in [-0.113f32,0.113f32] {
+            let _=piece(mut w,k.rod,k.plastic,tub.add(v(x,0.047,z)),v(0.092,0.036,0.092),BLACK,roll(HALF_PI))
+            let _=piece(mut w,k.rod,k.steel,tub.add(v(x,0.047,z)),v(0.042,0.041,0.042),CHROME,roll(HALF_PI))
+        }
+    }
+    let _=piece(mut w,k.pail,k.plastic,tub.add(v(0.0,0.244,0.0)),v(0.513,0.356,0.406),0xffb607)
+    let _=piece(mut w,k.rod,k.fluid,tub.add(v(0.0,0.314,0.0)),v(0.459,0.016,0.372),0x228686)
+    let _=piece(mut w,k.pail,k.plastic,tub.add(v(-0.096,0.493,0.0)),v(0.283,0.201,0.327),0xe58108)
+    for i in 0..7u64 {
+        let _=k.strut(mut w,tub.add(v(-0.178,0.542,-0.114+i.to_f32()*0.037)),tub.add(v(-0.003,0.542,-0.114+i.to_f32()*0.037)),0.016,0xfbba20)
+    }
+    let _=k.strut(mut w,tub.add(v(-0.223,0.489,-0.081)),tub.add(v(-0.349,0.887,-0.081)),0.029,CHROME,true)
+    let _=k.strut(mut w,tub.add(v(-0.349,0.887,-0.081)),tub.add(v(-0.349,0.887,0.068)),0.046,BLACK)
+    let _=k.detail(mut w,0,tub.add(v(0.249,0.254,0.001)),0.183,0.188,yaw(HALF_PI))
+
+    let blade=k.root(mut w,mop_at(),yaw(HALF_PI))
+    p.mop=blade
+    let first=w.slots()
+    let _=piece(mut w,k.brush,k.plain,math.Vec3.ZERO,math.Vec3.ONE,0xefe4c6)
+    let _=k.round(mut w,v(0.0,0.031,0.0),v(0.384,0.033,0.097),0xdeac2e)
+    let _=k.round(mut w,v(0.0,0.054,0.0),v(0.136,0.038,0.054),0x11625d)
+    let _=piece(mut w,k.rod,k.steel,v(0.0,0.069,0.0),v(0.029,0.112,0.029),CHROME,roll(HALF_PI))
+    let _=k.shade(mut w,v(0.0,-0.021,0.0),0.65,0.41)
+    attach_range(mut w,blade,first)
+    p.pole=k.root(mut w,mop_at().add(v(0.0,0.07,0.0)))
+    let mount=w.slots()
+    let _=piece(mut w,k.rod,k.steel,v(0.0,0.696,0.0),v(0.034,1.394,0.034),0xeddec8)
+    for h in [0.042f32,0.841f32,1.282f32] {
+        let _=piece(mut w,k.rod,k.plastic,v(0.0,h,0.0),v(0.046,if h>0.12 {0.201} else {0.086},0.046),PINE)
+        let _=piece(mut w,k.rod,k.plastic,v(0.0,h+0.054,0.0),v(0.048,0.027,0.048),GOLD)
+    }
+    let _=piece(mut w,k.hoop,k.plastic,v(0.0,1.412,0.0),v(0.074,0.119,0.074),PINE,pitch(HALF_PI))
+    attach_range(mut w,p.pole,mount)
+    p.mop_point=mop_at()
+    p.care.pole=mop_grip()
+    let pivot=mop_at().add(v(0.0,0.069,0.0))
+    let up=math.Quat.from_rotation_arc(math.Vec3.Y,mop_grip().sub(pivot).normalize_or_zero())
+    p.spot(HIT_MOP,pivot.lerp(mop_grip(),0.5),v(0.125,1.631,0.129),up)
+    p.spot(HIT_MOP,mop_at(),v(0.31,0.119,0.46))
+    let placard=v(-1.907,0.0,1.476)
+    let stand=k.root(mut w,placard,yaw(1.977))
+    let from=w.slots()
+    for d in [-1.0f32,1.0f32] {
+        let tilt=pitch(-0.245*d)
+        let _=k.round(mut w,v(0.0,0.362,0.086*d),v(0.343,0.568,0.023),0xffc315,tilt)
+        for x in [-0.156f32,0.156f32] {
+            let _=k.strut(mut w,v(x,0.013,0.176*d),v(x,0.717,0.0),0.041,0xfbaf15)
+        }
+        let _=k.feature(mut w,28,v(0.0,0.371,d*0.104),0.318,0.464,tilt.mul(yaw(if d>0.0 {0.0} else {PI})))
+    }
+    let _=piece(mut w,k.rod,k.plastic,v(0.0,0.723,0.0),v(0.048,0.349,0.048),0xffc51b,roll(HALF_PI))
+    let _=k.shade(mut w,v(0.0,0.01,0.0),0.658,0.617)
+    attach_range(mut w,stand,from)
+    p.caution=stand
+    let spill=k.root(mut w,spill_at())
+    p.puddle=spill
+    let pool=w.slots()
+    let _=piece(mut w,k.stain,k.fluid,math.Vec3.ZERO,math.Vec3.ONE,0x942144)
+    for j in 0..19u64 {
+        let a=j.to_f32()*5.311
+        let width=0.016+0.064*bxr.geo.unit(bxr.geo.hash2(j.to_u32(),19,371))
+        let point=v(0.54*std.f32.sin(a),0.001,0.597*std.f32.cos(a))
+        let _=piece(mut w,k.bead,k.fluid,point,v(width*1.228,0.006,width),0xba2e42,yaw(a))
+    }
+    attach_range(mut w,spill,pool)
+    p.dropped=piece(mut w,k.goblet,k.label,spill_at().add(v(0.198,0.059,0.019)),v(0.124,0.201,0.124),WHITE,roll(1.704).mul(yaw(-0.71)),121.0)
+    p.spot(HIT_SPILL,spill_at(),v(1.05,0.095,1.103))
+}
+
+pub struct Cleaning {
+    hand:i32= -1
+    key:i32=0
+    down:f32=0.0
+    start:math.Vec3=math.Vec3.ZERO
+    origin:math.Vec3=math.Vec3.ZERO
+    active:bool=false
+    moved:f32=0.0
+    distance:f32=0.0
+    previous:math.Vec3=math.Vec3.ZERO
+    delay:f32=0.0
+    raise:f32=0.0
+    flick:f32=0.0
+    shake:f32=0.0
+    pole:math.Vec3=math.Vec3.ZERO
+}
+
+/// Consecutive short movements near the spill count. Tracking jumps, waving
+/// above the bin and holding the tip stationary cannot complete a stroke.
+pub fn Cleaning.stroke(mut c:Cleaning,at:math.Vec3,dt:f32) -> bool {
+    let delta=at.distance(c.previous)
+    c.previous=at
+    c.delay=std.f32.max(0.0,c.delay-dt)
+    if at.distance(spill_at())>0.565 {c.distance=0.0;return false}
+    if delta>0.256 || delta<0.0016 || c.delay>0.0 {return false}
+    c.distance+=delta
+    if c.distance<0.274 {return false}
+    c.distance=0.0
+    c.delay=0.146
+    true
+}
+
+pub fn Game.pick_cleaner(mut g:Game,a:bxr.interact.Actor,key:i32,ray:Aim) {
+    g.p.care=Cleaning {hand:a.hand.to_i32(),key,down:g.time,start:ray.dir,origin:a.pinch,previous:mop_at(),pole:mop_grip()}
+}
+
+pub fn Game.clean_floor(mut g:Game,mut w:bxr.World,a:bxr.interact.Actor,ray:Aim,dt:f32,lost:bool) {
+    let hand=a.hand
+    let action=g.p.care.key
+    g.controls.held=action
+    let pressed=a.select.held || a.grab.held
+    let travel=ray.dir.distance(g.p.care.start)
+    if g.vr {travel=std.f32.max(travel,a.pinch.distance(g.p.care.origin))}
+    g.p.care.moved=std.f32.max(travel,g.p.care.moved)
+    let click=g.p.care.moved<(if g.vr {0.056f32} else {0.022f32}) && g.time-g.p.care.down<0.376
+    if lost || (a.active && !pressed) || (!g.vr && !pressed) {
+        if !lost && click {
+            let ok=g.s.act(if action==HIT_MOP {A_MOP} else {A_TRASH},0,0)
+            if ok {w.haptic(hand,0.37,71.0)}
+        } else if !lost && action==HIT_TRASH && g.p.care.raise>=0.27 && g.s.v[S_TRASH]>0 {
+            let _=g.s.act(A_TRASH,0,0)
+            w.haptic(hand,0.39,66.0)
+        }
+        g.p.care.hand= -1
+        g.p.care.active=false
+        g.controls.held= -1
+        return
+    }
+    if click || !a.active || !pressed {return}
+    g.p.care.active=true
+    if action==HIT_TRASH {
+        let amount=if g.vr {std.f32.max(a.pinch.y-g.p.care.origin.y,(ray.dir.y-g.p.care.start.y)*1.8)} else {(ray.dir.y-g.p.care.start.y)*3.1}
+        let up=std.f32.clamp(amount,0.014,0.653)
+        if up>=0.27 && g.p.care.raise<0.27 {w.haptic(hand,0.385,43.0)}
+        g.p.care.raise=up
+        return
+    }
+    let spot=plane(ray,0.031,3.3)
+    spot.x=std.f32.clamp(spot.x,-2.696,1.19)
+    spot.z=std.f32.clamp(spot.z,0.011,2.087)
+    spot.y=0.027
+    if g.vr {
+        // A ray from the wrist gives seated players enough reach for the
+        // whole puddle. Within the pole's length, the upper grip follows it.
+        let diff=spot.sub(a.pinch)
+        if diff.length()>1.935 {spot=a.pinch.add(diff.normalize_or_zero().scale(1.935));spot.y=0.027}
+        g.p.care.pole=a.pinch
+    } else {
+        g.p.care.pole=spot.lerp(ray.origin,0.49)
+        g.p.care.pole.y=1.25
+    }
+    g.p.mop_point=g.p.mop_point.lerp(spot,1.0-std.f32.exp(-26.0*dt))
+    if g.p.care.stroke(g.p.mop_point,dt) {
+        if g.s.v[S_SPILL]==0 {
+            if g.s.freeplay() {w.sound(C_MOP.to_u32(),g.p.mop_point,0.389,1.034)}
+            return
+        }
+        let ok=g.s.act(A_MOP,0,0)
+        if ok { w.haptic(hand,0.32,68.0) }
+    }
+}
+
+pub fn Plan.scrub(mut p:Plan,mut w:bxr.World,s:Sim,dt:f32) {
+    let lifting=p.care.active && p.care.key==HIT_TRASH
+    let mopping=p.care.active && p.care.key==HIT_MOP
+    let spill=s.v[S_SPILL]>0
+    w.set_shown(p.puddle,spill)
+    w.set_shown(p.caution,spill)
+    w.set_shown(p.dropped,spill)
+    let size=0.292+0.269*s.v[S_SPILL].to_f32()
+    let radius=approach(w.scale(p.puddle).x,size,10.82,dt)
+    w.set_scale(p.puddle,v(radius,1.0,radius))
+    if !mopping {
+        let target=mop_at()
+        let grip=mop_grip()
+        if p.care.flick>0.0 {
+            p.care.flick=std.f32.max(0.0,p.care.flick-dt)
+            let t=1.0-p.care.flick/0.649
+            target=spill_at().add(v(0.445*std.f32.sin(t*PI*2.0),0.016,-0.316*std.f32.cos(t*PI)))
+            grip=target.add(v(0.593,1.21,0.171))
+        }
+        p.mop_point=p.mop_point.lerp(target,1.0-std.f32.exp(-13.0*dt))
+        p.care.pole=p.care.pole.lerp(grip,1.0-std.f32.exp(-12.3*dt))
+    }
+    w.set_pos(p.mop,p.mop_point)
+    let joint=p.mop_point.add(v(0.0,0.069,0.0))
+    w.set_pos(p.pole,joint)
+    let direction=p.care.pole.sub(joint)
+    direction.y=std.f32.max(0.36,direction.y)
+    let axis=math.Quat.from_rotation_arc(math.Vec3.Y,direction.normalize_or_zero())
+    w.set_rot(p.pole,axis)
+    let turn=std.f32.atan2(direction.x,direction.z)
+    w.set_rot(p.mop,w.rot(p.mop).slerp(yaw(turn),1.0-std.f32.exp(-10.61*dt)))
+    if p.care.shake>0.0 {p.care.shake=std.f32.max(0.0,p.care.shake-dt)}
+    let tossing=p.care.shake>0.0
+    if !lifting {p.care.raise=approach(p.care.raise,0.0,8.35,dt)}
+    let bag=lifting || tossing || p.care.raise>0.013
+    for i in 0..p.bin.len() { w.set_shown(p.bin[i],!bag && i.to_i32()<s.v[S_TRASH]) }
+    w.set_shown(p.sackful,bag)
+    if bag {
+        let phase=if tossing {1.0-p.care.shake/0.653} else {0.0f32}
+        let y=p.care.raise+std.f32.sin(phase*PI)*0.662
+        w.set_pos(p.sackful,waste_at().add(v(-0.858*phase*phase,0.581+y,-0.264*phase)))
+        w.set_rot(p.sackful,roll(phase*0.71))
+        let r=1.0-phase*phase
+        w.set_scale(p.sackful,math.Vec3.splat(r))
+    }
+}

@@ -272,7 +272,7 @@ pub fn Game.handle(mut g:Game,mut w:bxr.World,f:bxr.input.Frame) {
         let id=h.to_i32()
         let held:i32= -1
         for i in 0..5u64 { if g.belt.items[i].palm==id { held=i.to_i32() } }
-        let gripping=held>=0 || g.controls.scanner==id || g.controls.tender==id
+        let gripping=g.p.care.hand==id || held>=0 || g.controls.scanner==id || g.controls.tender==id
         let finger=f.has_joints(h)
         let panel=hit.key==HIT_POS || hit.key==HIT_PANEL || hit.key==HIT_KEYBOARD || hit.key==HIT_FUEL || hit.key==HIT_CARD
         let contact=if hit.touch && panel && finger && hit.distance<=0.004 { hit.key } else { 0 }
@@ -297,7 +297,9 @@ pub fn Game.handle(mut g:Game,mut w:bxr.World,f:bxr.input.Frame) {
         g.controls.misses[h]=if a.active { 0.0 } else { g.controls.misses[h]+dt }
         let lost=g.controls.misses[h]>0.164 || menu || paused
         if gripping {
-            if held>=0 {
+            if g.p.care.hand==id {
+                g.clean_floor(mut w,a,ray,dt,lost)
+            } else if held>=0 {
                 g.controls.held=held+PRODUCT_HIT
                 g.hold(mut w,f,ray,hit,a,held.to_u64(),lost)
             } else if g.controls.scanner==id {
@@ -312,6 +314,11 @@ pub fn Game.handle(mut g:Game,mut w:bxr.World,f:bxr.input.Frame) {
         if !press || !a.active || aiming_arc || hit.key==0 || (paused && hit.key!=HIT_PANEL) { continue }
         if hit.key>=PRODUCT_HIT && hit.key<PRODUCT_HIT+5 {
             g.grasp(mut w,ray,hit,a,(hit.key-PRODUCT_HIT).to_u64())
+        } else if hit.key==HIT_MOP || hit.key==HIT_TRASH && g.s.v[S_TRASH]>0 {
+            if g.p.care.hand<0 {
+                g.pick_cleaner(a,hit.key,ray)
+                if hit.key==HIT_MOP {w.haptic(a.hand,0.198,30.0)}
+            }
         } else if hit.key==HIT_HANDSCANNER {
             g.controls.scanner=id
             g.controls.reader_time=g.time

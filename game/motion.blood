@@ -67,6 +67,8 @@ pub fn Plan.animate(mut p: Plan, mut w: bxr.World, s: Sim, t: f32, dt: f32, head
     if p.old_signal != s.v[S_SIGNAL] {
         p.old_signal = s.v[S_SIGNAL]
         if method!=PAY_CARD && open { p.counted(mut w,s) }
+        if s.v[S_NOTE]==N_TRASH {p.care.shake=0.653}
+        if (s.v[S_NOTE]==N_CLEANING || s.v[S_NOTE]==N_SPILL) && !p.care.active {p.care.flick=0.649}
         if s.v[S_NOTE] == N_SCAN { p.flash = 0.197 }
         if s.v[S_NOTE] == N_BAG { p.lift = 0.34 }
     }
@@ -120,10 +122,7 @@ pub fn Plan.animate(mut p: Plan, mut w: bxr.World, s: Sim, t: f32, dt: f32, head
         w.set_pos(p.rodent,v(-1.89+0.716*std.f32.sin(t*1.39),0.09*std.f32.sin(t*7.44).abs(),-1.73))
         w.set_rot(p.rodent,yaw(0.51+0.603*std.f32.cos(t*1.39)).mul(roll(0.116*std.f32.cos(t*7.44))))
     }
-    w.set_shown(p.puddle,s.v[S_SPILL] > 0)
-    let size = 0.46+0.18*s.v[S_SPILL].to_f32()
-    w.set_scale(p.puddle,v(size,1.0,size))
-    for i in 0..p.bin.len() { w.set_shown(p.bin[i],i.to_i32() < s.v[S_TRASH]) }
+    p.scrub(mut w,s,dt)
     for i in 0..p.nozzles.len() {
         let e=p.nozzles[i]
         let active=p.nozzles.len().to_i32()-i.to_i32()==s.v[S_PUMP] && s.v[S_PRICE_LOCK]==1 && open

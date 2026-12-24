@@ -12,6 +12,8 @@ const hardware=[HIT.spill,HIT.breaker,HIT.cooler,HIT.scanner,HIT.sign,HIT.stock,
 export function hitLabel(s,key,option){
   const {v}=s
   if(!key)return ''
+  if(key===HIT.mop)return 'Drag across the spill'
+  if(key===HIT.trash&&v[S.TRASH])return 'Lift trash bag'
   const cap=keyLabel(s,key,option)
   if(cap)return cap
   if(key>=200&&key<=207)return 'Take '+money(denominations[key-200])

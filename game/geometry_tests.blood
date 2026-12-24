@@ -169,3 +169,13 @@ test "storage pages skip empty and open cartons and wrap in both directions" {
     assert s.v[S_BOX_ID]== -1 && s.v[S_BOX_QTY]==0
     assert s.bins()[10]==0
 }
+
+test "mopping requires a contact path and rejects tracking jumps" {
+    let c=Cleaning {previous:spill_at()}
+    for n in 0..74u64 {assert !c.stroke(spill_at(),1.0/90.0)}
+    assert !c.stroke(spill_at().add(v(0.39,0.0,0.0)),0.02)
+    assert !c.stroke(spill_at().add(v(0.272,0.0,0.0)),0.02)
+    assert !c.stroke(spill_at().add(v(0.142,0.0,0.0)),0.02)
+    assert c.stroke(spill_at(),0.02)
+    assert !c.stroke(spill_at().add(v(0.12,0.0,0.0)),0.02)
+}

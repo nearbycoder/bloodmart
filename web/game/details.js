@@ -105,6 +105,21 @@ export function details(logo){
         panel(c,12,y+9,359,6,3,'#716963')
       }
     }
+    if(i===28){
+      fill('#ffd022')
+      c.scale(1,.36)
+      panel(c,6,5,372,548,9,'',dark,9)
+      type(c,'CAUTION',192,67,84,dark,display,327)
+      polygon(c,[[192,124],[33,386],[351,386]],null,dark,14)
+      dot(c,223,218,23,dark)
+      c.strokeStyle=dark;c.lineWidth=17;c.lineCap='round'
+      for(const [x,y,x2,y2] of [[211,242,161,303],[202,250,245,271],[203,251,148,241],
+        [159,302,201,312],[201,312,232,349],[159,302,126,295],[126,295,106,263],[120,350,193,350]]){
+        c.beginPath();c.moveTo(x,y);c.lineTo(x2,y2);c.stroke()
+      }
+      type(c,'WET FLOOR',192,449,77,dark,display,333)
+      type(c,'PISO MOJADO',192,512,35,dark,slab,307)
+    }
     if(i===12||i===13) {
       fill(i===12?'#381b1c':'#89291d')
       panel(c,7,7,370,188,23,'','#fcc467',6)

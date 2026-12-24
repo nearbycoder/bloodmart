@@ -53,34 +53,7 @@ pub fn Plan.stockroom(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
 }
 
 pub fn Plan.utility(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
-    let bin = v(-2.121,0.37,0.064)
-    let _ = piece(mut w,k.rod,k.plastic,bin,v(0.512,0.738,0.512),0x204948)
-    let _ = piece(mut w,k.rod,k.plastic,bin.add(v(0.0,0.38,0.0)),v(0.558,0.062,0.558),BLACK)
-    let _ = k.detail(mut w,5,bin.add(v(0.0,0.0,0.26)),0.284,0.284)
-    let _ = k.shade(mut w,v(bin.x,0.005,bin.z),1.05,1.01)
-    for i in 0..6u64 {
-        let a = i.to_f32()*2.12
-        let e = k.pack(mut w,[10u64,40u64,20u64,110u64,0u64,10u64][i],bin.add(v(std.f32.sin(a)*0.131,0.424+i.to_f32()*0.009,std.f32.cos(a)*0.137)),0.88,roll(a))
-        p.bin.push(e)
-    }
-    p.spot(HIT_TRASH,bin.add(v(0.0,0.134,0.0)),v(0.559,0.963,0.531))
-    p.wall(bin,v(0.528,0.736,0.512))
-    let mop = v(-2.65,0.729,0.281)
-    let _ = piece(mut w,k.rod,k.metal,mop,v(0.048,1.41,0.048),CHROME,roll(0.214))
-    let _ = k.round(mut w,v(-2.49,0.064,0.281),v(0.434,0.086,0.24),GOLD)
-    let _ = k.round(mut w,v(-2.8,1.331,0.281),v(0.079,0.232,0.071),PINE,roll(0.214))
-    p.spot(HIT_MOP,mop,v(0.294,1.52,0.25),roll(0.214))
-    let puddle = k.root(mut w,v(-0.932,0.013,0.626))
-    p.puddle = puddle
-    let start = w.slots()
-    for i in 0..9u64 {
-        let a = i.to_f32()*3.27
-        let radius = if i < 4 { 0.317f32 } else { 0.102f32 }
-        let _ = piece(mut w,k.rod,k.fluid,v(std.f32.sin(a)*0.163,0.001*i.to_f32(),std.f32.cos(a)*0.266),v(radius*1.6,0.007,radius),0xae1c47,yaw(a))
-    }
-    let _ = k.pack(mut w,120,v(0.22,0.053,0.0),1.0,roll(HALF_PI))
-    attach_range(mut w,puddle,start)
-    p.spot(HIT_SPILL,w.pos(puddle),v(0.858,0.123,0.93))
+    p.cleaning(mut w,k)
     let kiosk = v(p.left+1.28,1.206,-2.811)
     let _ = k.round(mut w,kiosk.add(v(0.0,-0.73,0.0)),v(0.707,0.951,0.506),p.brand)
     let _ = k.round(mut w,kiosk.add(v(0.0,-0.238,0.0)),v(0.779,0.081,0.647),CHROME)

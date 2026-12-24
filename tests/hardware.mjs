@@ -138,4 +138,32 @@ try{
   assert.equal(after.left,3)
   assert.equal(after.hover,61)
   console.log('✓ A physical case travels to the cooler and one bottle lands on the exact shelf under the pointer')
+  await page.setViewportSize({width:1200,height:750})
+  await rig.location(0,{mode:3,seed:33,running:true})
+  await page.evaluate(async()=>{
+    const {store:s,A,step,camera,canvas}=studio
+    const {EV}=await import('../game/ids.js')
+    canvas.width=1200;canvas.height=750
+    s.act(A.incident,EV.inspection)
+    camera([0,1.514,.39],[0,1.514-Math.tan(.393),-.61],1.21)
+    s.act(A.teleport,8)
+    for(let i=0;i<40;i++)step(1/30)
+  })
+  async function drag(points){
+    const [first,...rest]=points
+    await page.mouse.move(...first)
+    await step(10)
+    await page.mouse.down()
+    await step(2)
+    for(const point of rest){await page.mouse.move(...point);await step(11)}
+    await page.mouse.up()
+    await step(9)
+    return page.evaluate(()=>{
+      const {S,store:{v}}=studio
+      return [v[S.SPILL],v[S.TRASH],v[S.TIDIED]]
+    })
+  }
+  assert.deepEqual(await drag([[460,264],[635,593],[747,598],[515,581],[746,609]]),[0,6,1])
+  assert.deepEqual(await drag([[675,372],[675,188]]),[0,0,2])
+  console.log('✓ Dragging the mop across a spill then lifting the full bag performs both inspection chores')
 }finally{await rig.close()}
