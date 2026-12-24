@@ -129,6 +129,7 @@ pub fn Game.update_line(mut g: Game, mut w: bxr.World, viewer:math.Vec3, dt:f32)
         let amt: f32 = 0.0
         let turn: f32 = 0.0
         let pos = math.Vec3.ZERO
+        let entering= -1.0f32
         if i>=DEPARTURE {continue}
         if i==DRIVER {
             b.at_window(mut w,g.p,g.s,viewer,t,dt,uniform)
@@ -149,6 +150,22 @@ pub fn Game.update_line(mut g: Game, mut w: bxr.World, viewer:math.Vec3, dt:f32)
             pos = v(-g.p.side*(i.to_f32()*0.962+delay*0.962),0.0,-1.78-0.286*(i.to_f32()+delay))
             turn = g.p.side * 0.39
             amt = saturate(delay*3.15)*fade01(elapsed/0.207)
+            // Whoever is new comes in out of the weather. The rest shuffle up.
+            let second=(remaining>=2 || busy) && (busy || g.s.v[S_SITE]!=0)
+            if i==2 || !second || g.s.v[S_ARRIVALS]<=1 {
+                let spot=v(-g.p.side*(i.to_f32()*0.962),0.0,-1.78-0.286*i.to_f32())
+                let (at,heading,left)=g.p.way_in(spot,elapsed*1.34-(if g.s.v[S_ARRIVALS]<=1 && i==2 {1.7} else {0.0}))
+                pos=at
+                amt=saturate(left*2.6)
+                if at.x<g.p.left { pos.y= -0.021 }
+                if (at.x-g.p.left).abs()<0.95 { g.p.walker=0.419 }
+                let goal=if left>0.35 {heading} else {turn}
+                let off=goal-b.heading
+                off-=2.0*PI*std.f32.floor((off+PI)/(2.0*PI))
+                b.heading=if b.serial==order && dt>0.0 {b.heading+off*(1.0-std.f32.exp(-dt*6.0))} else {b.heading+off}
+                turn=b.heading
+                entering=elapsed*1.34*5.913
+            }
         } else if i>=3 && i<DRIVER && g.s.staffed((i-3).to_u64()) {
             id = (6+(i-3)*5)%PEOPLE.to_i32()
             let wave = t*0.372+3.254*i.to_f32()
@@ -184,9 +201,13 @@ pub fn Game.update_line(mut g: Game, mut w: bxr.World, viewer:math.Vec3, dt:f32)
         }
         b.animate(mut w,t,if i==0 { elapsed } else { 4.0 },if i==0 { anger } else { 0.0 },amt,false)
         if i==0 {
-            b.stride(7.36*fade01(elapsed/1.136),amt)
+            let phase=7.36*fade01(elapsed/1.136)
+            b.stride(phase,amt)
+            b.footfall(mut w,pos,phase,amt)
         } else if i<3 {
-            b.stride(6.493*fade01(elapsed/1.355),amt)
+            let phase=if entering>=0.0 {entering} else {6.493*fade01(elapsed/1.355)}
+            b.stride(phase,amt)
+            if pos.x>g.p.left { b.footfall(mut w,pos,phase,amt) }
         }
         if i<3 {
             if amt<0.1 && dt>0.0 && g.s.v[S_PAID]==0 { b.fidget(if i==0 {anger} else {anger*0.7},i==0,dt) }
@@ -198,7 +219,7 @@ pub fn Game.update_line(mut g: Game, mut w: bxr.World, viewer:math.Vec3, dt:f32)
     w.set_shown(g.bubble,show)
     if show {
         let top = 1.86*SHOP_HEIGHT[n.to_u64()].to_f32()/175.0
-        w.set_pos(g.bubble,v(-0.17*g.p.side,top+0.218,-1.367))
+        w.set_pos(g.bubble,v(-0.17*g.p.side,top+0.235,-1.19))
     }
     w.set_shown(g.focus,serving && g.vr && g.s.v[S_VIEW_ID]==1 && g.s.v[S_VERIFIED]==0 && g.s.v[S_UI]==0 && g.controls.tender<0)
     w.set_pos(g.focus,v(-0.226*g.p.side,1.313,-0.525))

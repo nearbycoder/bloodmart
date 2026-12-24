@@ -22,7 +22,8 @@ export async function makeTextures(renderer,store){
   const art=await Promise.all([0,1,2,3].map(i=>loadArt('labels-'+i+'.webp')))
   const set=(id,source)=>renderer.setTexture(id,source)
   const low=navigator.deviceMemory<=4||navigator.hardwareConcurrency<5
-  const W=low?96:144,H=low?80:128
+  // Big enough to read a flavour from an arm's length, small enough to fit 4096.
+  const W=low?96:200,H=low?80:176
   const shelves=surface(W*20,H*18),groceries=surface(800*4,448*2)
   const paint=(id,name)=>drawCell(shelves,id,20,W,H,id,logo,false,name,art)
   for(const p of products)paint(p.id,'')

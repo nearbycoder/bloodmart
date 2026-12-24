@@ -4,15 +4,26 @@
 import * as abi from '../engine/abi.js'
 import {S,C,N,A} from './ids.js'
 import {cues,tones} from '../content/rules.mjs'
+import {locations} from '../content/world.mjs'
 import {tones as synthesize,room,broadcast} from './synth.js'
 
 const names=[...cues.slice(1),'rain','cooler']
 const every=[...cues,...tones]
 // Tuned sounds may be bent further than recordings.
 const tuned=new Set(tones)
-const dry=new Set(['tap','rain','cooler','dial'])
-const loudness={chime:.42,chord:.5,bell:.36,plink:.4,stamp:.8,shutter:.5,voice:.5,grumble:.55,whoosh:.4,dial:.35,tap:.57,beep:.86,door:.59,thud:.66,print:.7,buzz:.49,traffic:.54,power:.56,spook:.53,coin:.69,glass:.58}
+const dry=new Set(['tap','rain','cooler','dial','thunder'])
+const loudness={chime:.42,chord:.5,bell:.36,plink:.4,stamp:.8,shutter:.5,voice:.5,grumble:.55,whoosh:.4,dial:.35,step:.62,thunder:1.1,tap:.57,beep:.86,door:.59,thud:.66,print:.7,buzz:.49,traffic:.54,power:.56,spook:.53,coin:.69,glass:.58}
 const bound=(n,a,b)=>Math.max(a,Math.min(n,b))
+// Where something is from the listener's own point of view: right, up, back.
+function facing(h,x,y,z){
+  const i=abi.IN_HEAD,dx=x-h[i],dy=y-h[i+1],dz=z-h[i+2]
+  const qx=h[i+3],qy=h[i+4],qz=h[i+5],qw=h[i+6]
+  return [
+    dx*(1-2*(qy*qy+qz*qz))+dy*2*(qx*qy+qz*qw)+dz*2*(qx*qz-qy*qw),
+    dx*2*(qx*qy-qz*qw)+dy*(1-2*(qx*qx+qz*qz))+dz*2*(qy*qz+qx*qw),
+    dx*2*(qx*qz+qy*qw)+dy*2*(qy*qz-qx*qw)+dz*(1-2*(qx*qx+qy*qy))
+  ]
+}
 export class AudioBank {
   ctx=null
   muted=false
@@ -74,17 +85,23 @@ export class AudioBank {
     quiet.value=0
     source.buffer=this.clips.get(name)
     source.loop=true
-    source.connect(level).connect(this.output)
+    const lean=c.createStereoPanner?.()
+    source.connect(level)
+    if(lean)level.connect(lean).connect(this.output)
+    else level.connect(this.output)
     source.start()
-    this.beds.set(name,{source,quiet})
+    this.beds.set(name,{source,quiet,lean:lean?.pan})
     quiet.setTargetAtTime(this[name],c.currentTime,.55)
   }
-  bed(name,value){
-    if(value===this[name])return
+  // A bed leans towards the wall it comes from.
+  bed(name,value,lean=0){
+    const b=this.beds.get(name)
+    if(b?.lean&&Math.abs(lean-(b.at??0))>.03){b.at=lean;b.lean.setTargetAtTime(lean,this.ctx.currentTime,.1)}
+    if(Math.abs(value-this[name])<(value?.004:1e-6))return
     this[name]=value
     this.beds.get(name)?.quiet.setTargetAtTime(value,this.ctx.currentTime,.3)
   }
-  play(name,volume=1,rate=1,pan=0){
+  play(name,volume=1,rate=1,pan=0,from=null){
     const c=this.ctx,babble=this.talk?.[name],clip=babble?babble[Math.floor(Math.random()*babble.length)]:this.clips.get(name)
     if(!c||!clip||!this.volume||this.muted||this.playing.size>18)return
     const source=c.createBufferSource()
@@ -93,7 +110,14 @@ export class AudioBank {
     const gain=c.createGain()
     gain.gain.value=bound(volume,0,1.25)*(loudness[name]||.81)
     source.connect(gain)
-    if(Math.abs(pan)>.01&&c.createStereoPanner){
+    // In a headset you should be able to point at a sound with your eyes shut.
+    // Each of these is a convolution, so a pile-up falls back to panning.
+    if(from&&this.placed<7){
+      const spot=new PannerNode(c,{panningModel:'HRTF',rolloffFactor:0,positionX:from[0],positionY:from[1],positionZ:from[2]})
+      this.placed++
+      source.addEventListener('ended',()=>{this.placed--;spot.disconnect()})
+      gain.connect(spot).connect(this.output)
+    }else if(Math.abs(pan)>.01&&c.createStereoPanner){
       const spatial=c.createStereoPanner()
       spatial.pan.value=bound(pan,-.85,.85)
       gain.connect(spatial).connect(this.output)
@@ -111,6 +135,7 @@ export class AudioBank {
     g.setTargetAtTime(this.loud*.55,c.currentTime,.06)
     g.setTargetAtTime(this.loud,c.currentTime+.7,.5)
   }
+  placed=0
   loud=0
   station=-1
   async tune(index){
@@ -131,28 +156,23 @@ export class AudioBank {
   // The set stays where it is on the counter while you walk away from it.
   place(x,left,playing){
     if(!this.stage)return
-    const h=x.input,i=abi.IN_HEAD
-    const dx=(left?-1.44:1.44)-h[i],dy=1.03-h[i+1],dz=-.345-h[i+2]
-    const [qx,qy,qz,qw]=[h[i+3],h[i+4],h[i+5],h[i+6]]
-    const right=dx*(1-2*(qy*qy+qz*qz))+dy*2*(qx*qy+qz*qw)+dz*2*(qx*qz-qy*qw),far=Math.hypot(dx,dy,dz)
+    const h=x.input
+    const [right,up,back]=facing(h,left?-1.44:1.44,1.03,-.345),far=Math.hypot(right,up,back)
     const loud=playing&&this.song&&Number.isFinite(far)?.4/Math.max(1,far*.62):0
     if(Math.abs(loud-this.loud)>.012){this.loud=loud;this.stage.gain.setTargetAtTime(loud,this.ctx.currentTime,.12)}
     const pan=bound(right/Math.max(1.1,far),-.7,.7)
     if(this.side.pan&&Math.abs(pan-(this.panned??9))>.02){this.panned=pan;this.side.pan.setTargetAtTime(pan,this.ctx.currentTime,.05)}
   }
   events(x,pulse){
-    const u=x.events,f=x.eventFloats,head=abi.IN_HEAD,h=x.input
+    const u=x.events,f=x.eventFloats,h=x.input,vr=h[abi.IN_VIEW_COUNT]>1
     const count=x.out[abi.OUT_EVENTS]
     for(let i=0;i<count*abi.EVENT_STRIDE;i+=abi.EVENT_STRIDE){
       const a=u[i+1]
       if(u[i]===abi.EVENT_HAPTIC)pulse?.(a,f[i+2],f[i+3])
       if(u[i]!==abi.EVENT_SOUND)continue
-      const dx=f[i+4]-h[head],dy=f[i+5]-h[head+1],dz=f[i+6]-h[head+2]
-      const dist=Math.hypot(dx,dy,dz)
-      const qx=h[head+3],qy=h[head+4],qz=h[head+5],qw=h[head+6]
-      const right=dx*(1-2*(qy*qy+qz*qz))+dy*2*(qx*qy+qz*qw)+dz*2*(qx*qz-qy*qw)
-      const fade=Number.isFinite(dist)?1/Math.max(1,dist*.85):1
-      this.play(every[a],f[i+2]*fade,f[i+3],Number.isFinite(dist)?right/Math.max(.68,dist):0)
+      const at=facing(h,f[i+4],f[i+5],f[i+6]),dist=Math.hypot(...at),known=Number.isFinite(dist)
+      const fade=known?1/Math.max(1,dist*.85):1
+      this.play(every[a],f[i+2]*fade,f[i+3],known?at[0]/Math.max(.68,dist):0,vr&&known&&dist>.05?at:null)
     }
   }
   state(s,pulse){
@@ -160,8 +180,13 @@ export class AudioBank {
     this.tune(v[S.STATION]>2?-1:v[S.STATION])
     this.place(s.x,v[S.LEFT]===1,!v[S.BLACKOUT]&&!v[S.PAUSE])
     if(v[S.VOLUME]!==this.volume*100)this.level(v[S.VOLUME]/100)
-    this.bed('rain',v[S.WEATHER]*(zone===5?.23:.1))
-    this.bed('cooler',v[S.BLACKOUT]||v[S.BREAKDOWN]?0:zone===2||zone===9?.25:zone===5?.038:.095)
+    // Rain is at the front glass and the compressors are along the back wall.
+    // Walk up to either and it grows.
+    const h=s.x.input,i=abi.IN_HEAD,[wide,deep]=locations[v[S.SITE]].plan,x=Number.isFinite(h[i])?h[i]:0,z=Number.isFinite(h[i+2])?h[i+2]:0
+    const glass=Math.max(0,x+wide/2+Number(s.has(1))),cases=Math.max(0,z-2.25+deep-.8)
+    const left=facing(h,h[i]-1,h[i+1],h[i+2])[0],rear=facing(h,h[i],h[i+1],h[i+2]-1)[0]
+    this.bed('rain',v[S.WEATHER]*(zone===5?.23:.055+.12/(1+.35*glass*glass)),bound(left*.7/(1+.12*glass),-.6,.6)||0)
+    this.bed('cooler',v[S.BLACKOUT]||v[S.BREAKDOWN]?0:zone===5?.03:.055+.26/(1+.3*cases*cases),bound(rear*.55,-.5,.5)||0)
     const signal=v[S.SIGNAL]
     if(this.signal===signal)return
     const present=this.signal!==undefined

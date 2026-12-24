@@ -42,7 +42,7 @@ export const actions=`
 export const cues=`none beep bag drawer tap coin print door cup mop crate fry buzz glass thud
   pennies oven slush spook power traffic trash till splash`.split(/\s+/)
 // Sounds the browser makes from arithmetic at start-up instead of a file.
-export const tones='chime chord bell plink stamp shutter voice grumble whoosh dial'.split(' ')
+export const tones='chime chord bell plink stamp shutter voice grumble whoosh dial step thunder'.split(' ')
 export const goals=['line','brisk','streak','tips','scans','stock','tidy']
 export const notes={
   none:'',sample:'Staff sample collected',open:'Open for business',close:'Shift complete',newshift:'Ready to open',

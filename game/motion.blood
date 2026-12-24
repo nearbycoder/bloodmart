@@ -50,9 +50,14 @@ pub fn Plan.animate(mut p: Plan, mut w: bxr.World, s: Sim, t: f32, dt: f32, head
     p.lift = std.f32.max(0.0,p.lift-dt)
     p.open_for = std.f32.max(0.0,p.open_for-dt)
     p.flash = std.f32.max(0.0,p.flash-dt)
-    let light: f32 = if dark { 0.154 } else if ghost { 0.81+0.08*std.f32.sin(t*1.35) } else { 1.0 }
+    // Flipping the sign brings the ceiling on, a fitting at a time.
+    if s.unlit() { p.warm=std.f32.max(0.0,std.f32.min(p.warm,1.5)-dt*1.8) } else {
+        if p.warm<=0.0 && dt>0.0 { w.sound(C_POWER.to_u32(),v(0.0,3.0,-2.7),0.34,1.27) }
+        p.warm=std.f32.min(9.0,p.warm+dt)
+    }
+    let light: f32 = if dark { 0.154 } else if ghost { 0.81+0.08*std.f32.sin(t*1.35) } else { 0.52+0.48*fade01(p.warm/1.45) }
     w.env.sun_color = v(light*2.0,1.86,1.78)
-    w.env.sky_top = v(0.013,0.018,0.045)
+    w.env.sky_top = v(0.013+p.lightning(mut w,s,t,dt),0.018,0.045)
     w.env.sky_horizon = v(0.165,0.075,0.116)
     w.env.sky_ground = v(0.012,0.012,0.022)
     let ok = p.flash > 0.0
@@ -122,7 +127,13 @@ pub fn Plan.animate(mut p: Plan, mut w: bxr.World, s: Sim, t: f32, dt: f32, head
         if m.key == HIT_BOX { w.set_rot(m.entity,m.turn.mul(roll((if m.origin.x<0.0 { 2.223f32 } else { -2.223f32 })*m.state))) }
     }
     p.run_kitchen(mut w,s,t,dt,dark)
-    for e in p.lamps { w.set_shown(e,!dark) }
+    for i in 0..p.lamps.len() {
+        let e=p.lamps[i]
+        let at=w.pos(e)
+        // The cases never go off. Neighbouring tubes strike together.
+        let ready=at.y<3.0 || p.warm>0.12+1.15*bxr.geo.unit(bxr.geo.hash2(77,std.f32.floor(at.x*0.7+20.0).to_i32(),std.f32.floor(at.z*0.37+40.0).to_i32()))
+        w.set_shown(e,!dark && ready)
+    }
     let weather = s.v[S_WEATHER]
     for i in 0..p.rain.len() {
         let e = p.rain[i]
@@ -140,3 +151,25 @@ pub fn Plan.animate(mut p: Plan, mut w: bxr.World, s: Sim, t: f32, dt: f32, head
         w.set_pos(p.neighbors[1],v(p.left-10.0,0.0,14.7-phase*6.17))
     }
 }
+
+/// One soft flash in a storm now and then, with the thunder a little behind.
+/// Never two close together: a strobe is no fun for anyone.
+priv fn Plan.lightning(mut p:Plan,mut w:bxr.World,s:Sim,t:f32,dt:f32) -> f32 {
+    if s.v[S_WEATHER]!=2 || s.v[S_QUIET]==1 { p.rumble=0.0; return 0.0 }
+    let every:f32=17.0
+    let slot=std.f32.floor(t/every).to_i32()
+    let h=bxr.geo.hash2(90210,slot,s.v[S_DATE])
+    let since=t-slot.to_f32()*every-3.0-9.0*bxr.geo.unit(h)
+    let far=bxr.geo.unit(bxr.geo.hash2(h,5,2))
+    if since>0.0 && p.squall!=slot { p.squall=slot; if since<0.5 {p.rumble=0.5+2.1*far} }
+    if p.rumble>0.0 && dt>0.0 {
+        p.rumble-=dt
+        if p.rumble<=0.0 { w.sound(C_THUNDER.to_u32(),v(p.left-1.0,2.0,-2.6),0.95-0.45*far,1.08-0.25*far) }
+    }
+    if since<=0.0 { return 0.0 }
+    let rise=saturate(since/0.09)
+    rise*std.f32.exp(-since/0.42)*(0.95-0.5*far)
+}
+
+/// The store before opening and after closing: just the cases and the neon.
+pub fn Sim.unlit(s:Sim) -> bool { (s.v[S_PHASE]==PH_CLOSED || s.v[S_PHASE]==PH_REPORT) && s.v[S_MODE]!=M_TRAINING }

@@ -8,8 +8,8 @@ same MIT license as the rest of the project.
 
 Everything else you hear is made while the game runs, by original code in
 `web/game/synth.js`: the scan melody, chimes, coins landing in the tip jar, the
-camera shutter, the customers' mumbled voices, the echo of the room and the
-three radio stations (Night Drip, Aisle Five and Tail Lights). Nothing in it is
+camera shutter, footsteps on the tiles, distant thunder, the customers' mumbled
+voices, the echo of the room and the three radio stations (Night Drip, Aisle Five and Tail Lights). Nothing in it is
 sampled or copied from a recording.
 
 ## bag.mp3

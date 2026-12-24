@@ -53,11 +53,16 @@ export function student({Q,S,PH,WORDS}){
     const [x,y,z]=d.map(k=>k/n),w=1-z,l=Math.hypot(y,x,w)
     window.hand.quaternion.set(y/l,-x/l,0,w/l)
   }
+  // Tests work as fast as the store allows. A camera wants a human tempo.
+  const tempo=()=>window.tempo??1
+  const waitViews=n=>window.waitViews(Math.round(n*tempo()))
   const glide=async(p,toward,steps=10)=>{
-    const a=at
+    const a=at,slow=tempo()>1
+    steps=Math.round(steps*tempo())
     for(let i=1;i<=steps;i++){
-      pose(a.map((k,j)=>k+(p[j]-k)*i/steps),toward)
-      await waitViews(1)
+      const t=i/steps,f=slow?t*t*(3-2*t):t
+      pose(a.map((k,j)=>k+(p[j]-k)*f),toward)
+      await window.waitViews(1)
     }
   }
   const squeeze=async on=>{trigger(on?1:0);await waitViews(4)}
@@ -66,14 +71,14 @@ export function student({Q,S,PH,WORDS}){
   const click=async t=>{await pick(t);await squeeze(false)}
   // Watch where the thing in the hand really is and steer it, as people do.
   const steer=async(goal,id,row)=>{
-    for(let i=0;i<70;i++){
+    for(let i=0;i<70*tempo();i++){
       const c=look()
       if(c.id!==id)return true
       const d=[0,1,2].map(k=>goal(c)[k]-c.from[k])
       if(Math.hypot(...d)<.02)return true
-      const n=Math.min(1,.055/Math.hypot(...d))
+      const n=Math.min(1/tempo(),.055/tempo()/Math.hypot(...d))
       pose(at.map((k,j)=>k+d[j]*n))
-      await waitViews(1)
+      await window.waitViews(1)
     }
     return false
   }

@@ -72,6 +72,20 @@ export function tones(ctx){
         out[i]=low*(hit+back*.8)*1.7+motor+low*Math.abs(motor)*.9
       }
     }),
+    // A rubber sole on vinyl: a soft slap, the weight behind it and a hint of squeak.
+    step:pcm(ctx,.16,out=>{let a=0,b=0;for(let i=0;i<out.length;i++){const t=i/RATE;a+=.34*(rng()-a);b+=.05*(rng()-b);out[i]=a*Math.exp(-t/.011)*.8+b*3.4*Math.exp(-t/.034)+.55*Math.sin(TAU*(92-150*t)*t)*Math.exp(-t/.03)+a*.22*Math.exp(-(((t-.062)/.016)**2))}}),
+    // Thunder: a crack that has lost its edge, then rolls of low noise.
+    thunder:pcm(ctx,5.2,out=>{
+      let a=0,b=0,c=0
+      const rolls=[[.05,1,.5],[.62,.8,.75],[1.5,.95,.9],[2.5,.5,1.1],[3.3,.3,1.2]]
+      for(let i=0;i<out.length;i++){
+        const t=i/RATE,w=rng()
+        a+=.018*(w-a);b+=.03*(a-b);c+=.16*(w-c)
+        let env=0
+        for(const [at,level,size] of rolls)if(t>at)env+=level*Math.min(1,(t-at)/.09)*Math.exp(-(t-at)/(size*.62))
+        out[i]=(b*9+a*1.6)*env+c*.09*Math.exp(-t/.22)
+      }
+    }),
     whoosh:pcm(ctx,.45,out=>{let a=0;for(let i=0;i<out.length;i++){const f=i/out.length;a+=(.03+.22*Math.sin(f*Math.PI))*(rng()-a);out[i]=a*Math.sin(f*Math.PI)**2}}),
     dial:pcm(ctx,.42,out=>{for(let i=0;i<out.length;i++){const t=i/RATE;out[i]=rng()*.3*Math.sin(Math.min(1,t/.42)*Math.PI)*(1+Math.sin(t*170))+.4*Math.exp(-t/.004)*rng()+.16*Math.sin(TAU*(900+2400*t)*t)*Math.exp(-t/.13)}})
   }

@@ -32,6 +32,8 @@ pub struct Person {
     grip: f32 = 0.0
     present: f32 = 0.0
     act:Acting=Acting {}
+    heading:f32=0.0
+    tread:i32=0
 }
 
 pub fn Person.new(mut w: bxr.World, k: Kit, role: i32, simple: bool = false) -> Person {

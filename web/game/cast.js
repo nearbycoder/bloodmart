@@ -15,6 +15,9 @@ export class Company {
     this.x=store.x
     this.r=renderer
     this.at=this.x.e.blood_alloc(SLOTS*STRIDE*4,16)>>>0
+    // Fresh memory holds whatever was there before. A pose nobody writes in full,
+    // like the raccoon's, would otherwise inherit it and fold up into nothing.
+    new Float32Array(this.x.e.memory.buffer,this.at,SLOTS*STRIDE).fill(0)
     this.cache=new Map()
     this.requested=new Map()
     this.roles=Array.from({length:SLOTS},()=>({id:-1,far:false}))

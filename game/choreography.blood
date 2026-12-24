@@ -61,6 +61,44 @@ pub fn Person.stride(mut b:Person,phase:f32,power:f32) {
     }
 }
 
+/// One footfall each time the weight changes over, if it is close enough to
+/// matter. Rubber on vinyl, slightly different for every foot and person.
+pub fn Person.footfall(mut b:Person,mut w:bxr.World,at:math.Vec3,phase:f32,power:f32) {
+    let k=std.f32.floor(phase/PI).to_i32()
+    if k==b.tread {return}
+    b.tread=k
+    if power<0.3 || b.distance>6.5 {return}
+    w.sound(C_STEP.to_u32(),v(at.x,0.02,at.z),0.34*power,0.9+0.07*(b.id%4).to_f32()+(if k%2==0 {0.0} else {0.045}))
+}
+
+/// The way in from the parking lot to a place in the line, by distance walked.
+/// Returns where they are, which way that is heading and how far is left.
+pub fn Plan.way_in(p:Plan,spot:math.Vec3,walked:f32) -> (math.Vec3,f32,f32) {
+    let door=v(p.left-0.05,0.0,-0.80)
+    // A till on the other side means going round behind whoever is paying.
+    let bend=if p.side>0.0 {door.lerp(spot,0.5)} else {v(0.0,0.0,-2.05)}
+    let points=[v(p.left-LOT_WALK,0.0,-2.95),door,bend,spot]
+    let rest=std.f32.max(0.0,walked)
+    let left=0.0f32
+    let at=spot
+    let heading=0.0f32
+    let found=false
+    for i in 0..3u64 {
+        let leg=points[i+1].sub(points[i])
+        let size=std.f32.max(0.001,leg.length())
+        if found { left+=size; continue }
+        heading=std.f32.atan2(leg.x,leg.z)
+        if rest<size {
+            at=points[i].add(leg.scale(rest/size))
+            left=size-rest
+            found=true
+        }
+        rest-=size
+    }
+    (at,heading,left)
+}
+pub const LOT_WALK:f32=5.7
+
 /// Two twisted handles gather at the grip, leaving clearance for the goods.
 pub fn bag_loop() -> bxr.geo.Mesh {
     wire([v(-0.067,0.155,0.121),v(-0.067,0.189,0.121),v(-0.057,0.233,0.087),
@@ -171,6 +209,7 @@ pub fn Departure.walk(mut d:Departure,mut b:Person,mut w:bxr.World,mut p:Plan,vi
     b.lean= -0.162*lean
     b.animate(mut w,t,dt+4.5,if d.paid {0.0} else {0.811},step,false)
     b.stride(gait,step)
+    if outside<=0.0 { b.footfall(mut w,pos,gait,step) }
     // A wave over the shoulder, or both hands thrown up.
     let show=fade01((dt-0.62)/0.3)*fade01((2.3-dt)/0.35)
     let face=b.point(3).y+0.11

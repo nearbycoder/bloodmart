@@ -50,8 +50,9 @@ vec3 wetRoad(highp vec3 p, vec3 ray, vec3 surface, float edge) {
   float bay=smoothstep(.02,.31,ray.x)*along*(1.-smoothstep(.9,1.13,uv.y))*smoothstep(-.11,.11,uv.y);
   vec2 offset=vec2(.18*ripple,ripple+.027*sin(p.z*37.)+.019*cos(41.*p.x));
   vec3 facade=textureLod(u_facade,clamp(uv+offset,.003,.997),1.5+(1.-water)*3.4).rgb;
-  vec3 sky=mix(vec3(.052,.07,.19),vec3(.73,.74,.86),sun);
-  vec3 asphalt=surface*(.165+.47*sun)*(.62+.56*(1.-water));
+  float flash=max(0.,e_top.r-.02);
+  vec3 sky=mix(vec3(.052,.07,.19),vec3(.73,.74,.86),sun)+flash*vec3(.7,.8,1.1);
+  vec3 asphalt=surface*(.165+.47*sun+flash*.8)*(.62+.56*(1.-water));
   float lane=abs(p.x-shopFront.x+9.64);
   float street=1.-smoothstep(2.3,3.1,lane);
   asphalt*=1.-.58*street;
@@ -61,6 +62,19 @@ vec3 wetRoad(highp vec3 p, vec3 ray, vec3 surface, float edge) {
   vec3 color=asphalt+image*(.15+.59*edge)*(.08+water*.85);
   float lamp=max(0.,cos((p.z+2.72)*.76));
   color+=vec3(.078,.042,.02)*lamp*lamp*smoothstep(2.0,5.0,lane);
+  // Long streaks under the lamps across the lot, and red under the pole sign.
+  vec2 heading=normalize(ray.xz+vec2(ripple*.5,ripple));
+  float grazing=water*(1.-.75*sun)*(1.-smoothstep(.1,.75,ray.y));
+  for(int i=0;i<3;i++) {
+    highp vec2 to=vec2(shopFront.x-(i==2?7.05:8.66),i==0?-10.29:i==1?3.99:-8.62)-p.xz;
+    highp float gone=length(to);
+    float aim=max(0.,dot(heading,vec2(to/gone)));
+    vec3 tint=i==2?vec3(.95,.07,.06):vec3(1.,.68,.30);
+    float width=i==2?130.:700.;
+    color+=tint*pow(aim,width)*grazing*(1.-smoothstep(.0,.9,abs(ray.y-(i==2?3.8:5.3)/gone)))*1.9;
+    // And a pool on the ground itself.
+    if(i<2) color+=surface*vec3(1.,.70,.36)*1.5*(1.-sun)/(1.+.32*gone*gone);
+  }
   return color;
 }
 
@@ -90,14 +104,77 @@ float shopOcclusion(highp vec3 p, vec3 normal) {
   }
   return clamp(ao,0.0,.84);
 }
-// Reflections of the fluorescent strips in a grid over the sales floor. The
-// calculation is analytic, avoiding render-to-texture per eye on mobile GPUs.
+// The ceiling fittings sit every 2.9 by 2.7 metres. An even number of columns
+// straddles the middle of the room. Nothing hangs over the back wall.
+highp vec2 underLamps(highp vec2 xz) {
+  highp float columns=floor(-shopFront.x*.68966+.001);
+  return vec2(xz.x+1.45*(1.-mod(columns,2.)),min(xz.y,1.35));
+}
+// Reflections of the tubes. The calculation is analytic, avoiding
+// render-to-texture per eye on mobile GPUs.
 float shopLamps(highp vec3 at, vec3 ray, float rough) {
-  highp vec2 hit = at.xz + ray.xz * ((3.18 - at.y) / max(0.07,ray.y));
+  highp vec2 hit = underLamps(at.xz + ray.xz * ((3.18 - at.y) / max(0.07,ray.y)));
   highp vec2 q = abs(fract((hit + vec2(1.45,1.35)) / vec2(2.9,2.7)) - 0.5);
-  vec2 f = vec2(0.06,0.035)*rough + 0.009;
-  vec2 mask = 1.0 - smoothstep(vec2(0.22,0.026)-f,vec2(0.22,0.026)+f,q);
+  vec2 f = vec2(0.06,0.055)*rough + 0.009;
+  vec2 mask = 1.0 - smoothstep(vec2(0.25,0.055)-f,vec2(0.25,0.055)+f,q);
   return mask.x * mask.y * smoothstep(0.07,0.34,ray.y);
+}
+// Rain on the inside of nothing: beads that cling and drops that run, each a
+// tiny lens with the neon on one side and the street lamps on the other.
+// Returns the light in rgb and how much of the pane is water in a.
+float speck(highp vec2 id) { return float(fract(sin(dot(mod(id,vec2(289.,211.)),vec2(12.9898,78.233)))*43758.5453)); }
+vec4 rainPane(highp vec2 at, float wet) {
+  highp vec2 g=vec2(at.x*19.,at.y*3.4);
+  highp float column=floor(g.x);
+  float a=speck(vec2(column,7.));
+  // Runs come and go: a drop waits, then slides.
+  highp float slide=e_lamp_color.w*(.08+.34*a);
+  g.y+=a*9.+slide+.16*sin(6.283*slide);
+  highp vec2 id=vec2(column,floor(g.y));
+  float b=speck(id+vec2(3.,41.));
+  vec2 q=vec2(fract(g))-.5;
+  q.x+=.05*sin(at.y*31.+b*6.);
+  vec2 off=q-vec2((b-.5)*.5,-.18);
+  float shown=step(1.-.62*wet,b);
+  float size=.10+.09*a;
+  float body=(1.-smoothstep(size*.75,size,length(off*vec2(1.,4.6))))*shown;
+  float tail=(1.-smoothstep(.02,.055,abs(off.x)))*smoothstep(0.,.05,off.y)*(1.-smoothstep(.1,.62,off.y))*shown*.34;
+  highp vec2 fine=at*62.;
+  float k=speck(floor(fine)+vec2(17.,5.));
+  vec2 bead=vec2(fract(fine))-.5-vec2(k-.5,fract(k*7.3)-.5)*.5;
+  float dot2=(1.-smoothstep(.09+.12*k,.15+.12*k,length(bead)))*step(1.-.42*wet,k);
+  float keep=1.-smoothstep(.18,.62,fwidth(g.x));
+  float keepFine=1.-smoothstep(.2,.7,fwidth(fine.x));
+  vec2 lens=body>.02?off*vec2(1.,4.6)/size:bead*4.5;
+  float glint=smoothstep(.15,.9,dot(lens,vec2(-.55,.75)));
+  float under=smoothstep(.1,.95,dot(lens,vec2(.5,-.8)));
+  vec3 light=vec3(.05,.07,.13)+max(0.,e_top.r-.02)*vec3(.8,.9,1.)+vec3(1.,.93,.82)*glint*1.1+vec3(1.,.42,.22)*under*.55;
+  return vec4(light,clamp(max(body*keep,dot2*keepFine*.8),0.,1.)+tail*keep*.6);
+}
+// What polished vinyl sees along the ray: glowing cases with dark uprights,
+// the lit soffit, and night behind the front glass. The coarse occupancy grid
+// stands in for whatever is in the way.
+vec3 shopMirror(highp vec3 p, vec3 ray) {
+  highp float back=2.25-shopFront.y+1.08;
+  highp float t=(back-p.z)/min(-.04,ray.z);
+  highp vec2 hit=p.xy+ray.xy*t;
+  float soft=.05+.05*min(t,6.);
+  float ahead=smoothstep(.03,.2,-ray.z)*step(0.,t);
+  float inside=1.-smoothstep(-.1,.35,abs(hit.x)+shopFront.x+.7);
+  float glass=smoothstep(.12-soft,.12+soft,hit.y)*(1.-smoothstep(2.1-soft,2.1+soft,hit.y));
+  float post=smoothstep(.37-soft,.5,abs(fract(hit.x*.9804)-.5));
+  float soffit=smoothstep(2.4-soft,2.4+soft,hit.y)*(1.-smoothstep(2.98-soft,2.98+soft,hit.y));
+  vec3 c=(vec3(.40,.78,1.)*glass*(1.-.8*post)*2.7+vec3(.72,.08,.06)*soffit*1.2)*inside*ahead;
+  // Front windows, on the left as you stand at the till.
+  highp float s=(shopFront.x-p.x)/min(-.04,ray.x);
+  highp vec2 pane=vec2(p.z,p.y)+vec2(ray.z,ray.y)*s;
+  float side=smoothstep(.05,.3,-ray.x)*step(0.,s);
+  float open=smoothstep(.9,1.05,pane.y)*(1.-smoothstep(2.3,2.45,pane.y));
+  c+=side*open*((mix(vec3(.05,.08,.21),vec3(.95,.97,1.),shopFront.w)+max(0.,e_top.r-.02)*vec3(.9,1.,1.3))+vec3(.8,.04,.07)*exp(-3.*(pane.x+2.56)*(pane.x+2.56)));
+  highp vec3 cell=(p+ray*1.15+vec3(10.0,.375,13.0))*vec3(.05,.25,.0625);
+  highp vec3 far=(p+ray*2.5+vec3(10.0,.375,13.0))*vec3(.05,.25,.0625);
+  float clear=1.-clamp(2.2*max(textureLod(u_room,cell,2.).r,textureLod(u_room,far,2.).r),0.,1.);
+  return c*clear;
 }
 vec3 retail(vec3 base, vec3 n, vec3 v, inout float alpha) {
   highp vec3 p = v_store;
@@ -108,29 +185,49 @@ vec3 retail(vec3 base, vec3 n, vec3 v, inout float alpha) {
   float edge = (1.0-facing)*(1.0-facing);
   float power = max(0.035, e_sun_color.r * 0.5);
   float shadow = shopOcclusion(p,n);
-  float pool = max(0.0,cos(2.167*p.x)*.45+cos(2.327*p.z)*.55);
-  float sides = smoothstep(1.36,4.6,abs(p.x));
-  vec3 cool = vec3(0.26,0.58,1.0);
+  float day = shopFront.w;
+  highp vec2 under = underLamps(p.xz)*vec2(2.16662,2.32711);
+  vec2 across = sin(under), along = cos(under)*.5+.5;
+  float pool = along.x*along.y;
+  highp float back = p.z-(2.25-shopFront.y);
+  vec3 cool = vec3(0.30,0.66,1.0);
   vec3 warm = vec3(1.0,0.81,0.61);
   vec3 rose = vec3(1.0,0.055,0.025);
-  // One small warm key at the register, blue case lights, red signage and
-  // a row of ceiling lights. Light falloff stays local even after a teleport.
   float center = 1.0 / (1.0 + 0.58*dot(p.xz+vec2(0.0,0.67),p.xz+vec2(0.0,0.67)));
-  float cooler = smoothstep(3.8,7.5,-p.z);
-  vec3 rig = normalize(vec3(-0.42,0.88,0.52));
+  // Fridge light reaches about three metres into the room.
+  float cooler = 1.-smoothstep(1.0,4.8,back);
+  cooler *= cooler;
   float hemi = n.y * 0.5 + 0.5;
-  vec3 key = mix(vec3(0.085,0.068,0.107),vec3(0.67,0.62,0.67),hemi);
-  key += warm * (max(dot(rig,n)*0.88+0.12,0.0)*(1.08+pool*.57) + center*0.27);
-  key += vec3(.11,.14,.24)*max(0.0,-n.x)*sides;
-  key += warm*max(n.y,0.0)*pool*.47;
-  key *= .82+center*.11+.17*pool;
-  key += cool*cooler*.28;
-  key += cool * (0.16+0.55*cooler) * max(dot(n,vec3(-0.72,0.18,-0.60)),0.0);
-  key += (0.16 + edge*0.48)*rose*max(n.x,0.0);
+  // The nearest fitting overhead, leaning towards it between two.
+  vec3 rig = normalize(vec3(-.62*across.x,1.0,-.62*across.y));
+  float over = max(dot(rig,n)*.84+.16,0.0);
+  vec3 key = mix(vec3(.085,.055,.085),vec3(.17,.18,.29),hemi);
+  key += vec3(1.0,.87,.68)*over*(.42+1.5*pool);
+  float flash = max(0.,e_top.r-.02);
+  key += flash*vec3(.62,.75,1.05)*(.18+1.5*max(-n.x,0.))/(1.+.05*(p.x-shopFront.x)*(p.x-shopFront.x));
+  key += day*vec3(.55,.6,.68)*(.3+.7*max(-n.x,0.))*(1.-smoothstep(0.,8.,p.x-shopFront.x));
+  // A pendant over the till. It is what puts light on the customer's face.
+  highp vec3 till = vec3(0.05,2.2,-.28)-p;
+  highp float reach = dot(till,till);
+  key += vec3(1.0,.80,.58)*(max(dot(n,normalize(till))*.8+.2,0.)*1.9/(1.+.95*reach));
+  // Open cases throw cold light forward, and up under a chin.
+  key += cool*cooler*(max(-n.z,0.)*2.1+max(n.y,0.)*.62+.34);
+  // Red neon in the front window, amber heat lamps along the right-hand wall.
+  highp float front = p.x-shopFront.x;
+  highp vec2 neon = vec2(front,p.z+2.56);
+  key += rose*(max(-n.x,0.)*1.7+.3)/(1.+.62*dot(neon,neon));
+  highp vec2 deli = vec2(p.x+shopFront.x+.4,(p.z+2.6)*.62);
+  key += vec3(1.,.52,.18)*(1.25*max(n.x*.7+n.y*.3+.2,0.))/(1.+1.2*dot(deli,deli));
+  // The picture light over the regulars.
+  highp vec2 board = vec2(p.x-.78,(p.y-1.85)*1.3);
+  key += vec3(1.,.83,.58)*2.3*exp(-1.3*dot(board,board))*smoothstep(1.6,2.1,p.z)*max(.25,-n.z);
   if (style == 2.0 || style == 16.0) {
     // Skin and cloth have a wide key, soft warm scatter and a cool edge.
-    key += vec3(0.34,0.16,0.1) * (1.0-hemi) + vec3(0.2,0.43,0.8) * edge;
-    key += vec3(.48,.14,.019)*pow(max(n.x,0.0),2.0);
+    // Light bleeds red through skin where it turns away from the lamp.
+    float turn = dot(n,rig);
+    key += vec3(.24,.115,.075)*(1.0-hemi) + vec3(.2,.43,.8)*edge*(.7+.8*cooler);
+    key += vec3(.26,.075,.03)*exp(-7.*turn*turn);
+    if (style == 16.0) key += (vec3(.13,.105,.095)+vec3(1.,.83,.64)*max(dot(n,normalize(till+vec3(0.,-.55,.2))),0.)*.75)/(.55+.4*reach);
   }
   float nearFloor = smoothstep(-0.1,0.60,p.y);
   vec3 c = base * key * mix(0.59,1.0,nearFloor);
@@ -139,11 +236,14 @@ vec3 retail(vec3 base, vec3 n, vec3 v, inout float alpha) {
   float highlight = gloss * (1.0-rough)*(1.0-rough);
   c += warm * highlight * 0.52;
   if (style == 16.0) {
-    float rim = edge * max(-n.x,0.0);
-    c += vec3(.065,.21,.4)*rim+rose*edge*max(n.x,0.0)*.14;
-    c += warm*pow(max(0.0,dot(halfEye,n)),65.0)*.049;
+    // The cases behind them pick people out of a busy shop, and the pendant
+    // leaves a soft sheen on foreheads, cheekbones and leather.
+    float behind = smoothstep(-.45,.55,-n.z);
+    c += (vec3(.10,.30,.50)*behind*(.45+.8*cooler)+rose*max(-n.x,0.)*.10)*edge*(.5+edge)*(base*2.+.18);
+    float lit = max(0.0,dot(normalize(normalize(till)+v),n));
+    c += warm*(pow(lit,22.0)*.085+pow(lit,90.0)*.09)/(.45+.6*reach);
   }
-  if (rough < 0.5 || style == 4.0 || style == 5.0) {
+  if (rough < 0.5 && style != 4.0 || style == 5.0) {
     float strips = shopLamps(p,bounce,rough);
     float shiny = (1.0-rough)*0.55;
     c += vec3(1.0,0.97,0.84) * strips * (0.13+edge*0.58+0.71*m_emissive.w) * shiny;
@@ -152,16 +252,27 @@ vec3 retail(vec3 base, vec3 n, vec3 v, inout float alpha) {
     c += (cool*max(0.0,-bounce.x)+rose*max(0.0,bounce.x))*(0.12*edge + 0.08*m_emissive.w);
   }
   if (style == 4.0) {
-    // Polished vinyl. Glazing at shallow angles picks up the coolers.
-    c *= 0.90 + 0.17*cos(p.x*2.17)*cos(p.z*2.327);
-    c += cool*edge*0.19 + rose*0.06*smoothstep(0.55,0.94,edge);
+    // Polished vinyl. Wear shows in the tiles, never in the grout, and rain
+    // comes in on people's shoes.
+    float polish = smoothstep(.10,.42,dot(base,vec3(.3,.5,.2)));
+    float damp = shopFront.z*exp(-.9*front)*(1.-smoothstep(.6,3.2,abs(p.z+.72)));
+    vec3 ray = normalize(bounce+vec3(sin(p.x*13.+p.z*3.),0.,cos(p.z*11.7-p.x*5.))*.011*(1.-damp));
+    float sheen = (.085+.80*edge+.25*damp)*(.35+.65*polish);
+    c *= 1.-.28*damp;
+    c = c*(1.-.45*edge)+shopMirror(p,ray)*sheen;
+    c += vec3(1.,.93,.78)*shopLamps(p,ray,1.1)*sheen*2.4;
   }
   if (style == 9.0) c = wetRoad(p,bounce,base,edge);
   if (style == 5.0) {
     highp float streak = abs(fract((p.x+p.z+0.48*p.y+v.x*0.15)*0.72)-0.5);
     float stripe = 1.0-smoothstep(0.04,0.09,streak);
-    c += cool*(0.21+edge*0.74)+vec3(stripe*0.48);
+    c = c*.45+cool*(0.07+edge*0.62)+vec3(stripe*0.40);
     alpha = min(0.58,alpha+0.10*stripe+0.23*edge);
+    if (abs(front)<.3 && shopFront.z>.2) {
+      vec4 rain = rainPane(p.zy,shopFront.z);
+      c = mix(c,rain.rgb,min(1.,rain.a*1.3));
+      alpha = max(alpha,rain.a*.78);
+    }
   }
   if(style==21.0){
     highp float rib=(p.z+.6*p.x)*9.4;
@@ -175,15 +286,18 @@ vec3 retail(vec3 base, vec3 n, vec3 v, inout float alpha) {
   }
   if(style==19.0||style==22.0){
     float lamp=max(.0,cos(3.217*(p.z+1.017)));
-    float pool=1.-smoothstep(.22,1.4,abs(shopFront.x-p.x-.75));
+    float spill=1.-smoothstep(.22,1.4,abs(shopFront.x-p.x-.75));
     c*=vec3(1.14,.89,.7)*(.54+.83*lamp+.37*shopFront.w)+vec3(.15,.17,.32);
-    c+=warm*pool*lamp*.067;
+    c+=warm*spill*lamp*.067;
     c+=rose*edge*.09;
   }
-  if (style == 12.0) c *= 0.68 + 0.53*max(0.0,cos(2.17*p.x)*cos(2.327*p.z));
+  if (style == 12.0) {
+    // Light that came back up off the floor, and a halo round each fitting.
+    c = base*(vec3(.085,.08,.125)+vec3(1.,.80,.55)*(pool*pool*.95)+cool*cooler*.5+vec3(.32,.035,.03)/(1.+.8*dot(neon,neon)));
+  }
   if (style == 6.0) c *= 1.10;
   if (style == 7.0) {
-    c += base*(0.38+0.65*cooler);
+    c += base*(.34+1.75*(1.-smoothstep(.9,1.3,back)));
     c += vec3(0.03,0.035,0.055)*pow(edge,3.0);
   }
   if (m_emissive.w > 0.5) {
@@ -238,10 +352,11 @@ vec3 retail(vec3 base, vec3 n, vec3 v, inout float alpha) {
     c+=warm*highlight*.52;
   }
   c *= power * (1.0-shadow*vec3(1.0,1.02,.94));
+  // A photographic toe. Blacks settle and colours deepen without dimming labels.
+  c *= (c+.012)/(c+(style==16.0?.026:.062));
   // A little reflected skyline on horizontal polished surfaces.
   if (style==1.0 && rough<.5) c+=cool*.026*edge;
   if (style==7.0) c+=warm*.021*edge;
-  c *= vec3(1.026,1.0,.98);
   // The red light in the scanner is also a moving light for held items.
   highp vec3 d = e_lamp.xyz - p;
   float falloff = max(0.0,1.0-dot(d,d)*e_lamp.w);

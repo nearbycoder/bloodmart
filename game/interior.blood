@@ -34,7 +34,7 @@ pub fn Plan.shell(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
             for offset in [-0.105f32,0.0f32,0.105f32] {
                 p.light(mut w,k,v(x,3.18,z+offset),v(1.454,0.028,0.075),0xfff1d1)
             }
-            let _ = piece(mut w,k.floor,k.halo,v(x,3.144,z),v(2.8,1.0,1.16),0xffc889,pitch(PI))
+            p.lamps.push(piece(mut w,k.floor,k.halo,v(x,3.144,z),v(2.8,1.0,1.16),0xffc889,pitch(PI)))
         }
     }
     // A lit border under the soffit doubles as the overnight emergency light.
@@ -198,6 +198,6 @@ pub fn Plan.islands(mut p: Plan, mut w: bxr.World, k: Kit) {
         p.aisle(mut w,k,v(x+shift,0.0,z+stagger),if horizontal { 0.0 } else { HALF_PI },i,size)
     }
     if p.layout == 1 {
-        let _ = k.detail(mut w,29,v(0.0,2.698,p.rear+0.055),0.432,0.432)
+        let _ = k.detail(mut w,29,v(0.93,2.698,p.rear+0.055),0.41,0.41)
     }
 }

@@ -716,6 +716,7 @@ void main() {
       float light = style == 14.0 ? 1.0 : clamp(e_sun_color.r*0.55,0.09,1.0);
       c = c / (max(1.0 - c, 0.016) * e_sun.w) * light;
       if (style == 13.0) c *= 1.34;
+      if (style == 15.0) c = c * (1.0 + 2.2 * max(0.0, e_top.r - 0.02)) + vec3(0.05, 0.065, 0.10) * max(0.0, e_top.r - 0.02);
     }
   }
 #endif

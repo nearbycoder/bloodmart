@@ -129,7 +129,8 @@ export class Textures {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
       // Enough for a floor or a slanted panel. A Quest 2 pays for every further step.
-      if (this.aniso) gl.texParameterf(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 2);
+      // Shelf labels and price tags are read along an aisle, so they get two more.
+      if (this.aniso) gl.texParameterf(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, id === 2 || id === 27 ? 4 : 2);
     }
 
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);

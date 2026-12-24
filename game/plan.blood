@@ -97,6 +97,10 @@ pub struct Plan {
     kiosk_slip:bxr.Entity=bxr.Entity {slot:0,gen:0}
     weigh:bxr.Entity=bxr.Entity {slot:0,gen:0}
     walker:f32=0.0
+    /// Seconds since the lights were switched on.
+    warm:f32=0.0
+    squall:i32= -1
+    rumble:f32=0.0
     weighed:f32=0.0
     lane_product:i32= -1
     drive_product:i32= -1
@@ -152,6 +156,7 @@ pub fn Plan.new(s: Sim) -> Plan {
         width, depth, left: -width * 0.5, right: width * 0.5, rear: 2.25 - depth
         rows, layout: s.v[h + L_FLOOR], brand: theme, accent: LOC_ACCENT[site]
         side: if s.v[S_LEFT] == 1 { -1.0 } else { 1.0 }
+        warm: if s.unlit() { 0.0 } else { 9.0 }
     }
     p.floor.push(bxr.interact.Ground { center: v(0.0,0.0,2.25 - depth * 0.5), half: math.Vec2.new(width * 0.5 - 0.25,depth * 0.5 - 0.25) })
     p.floor.push(bxr.interact.Ground { center: v(p.left - 3.3,0.0,-4.85), half: math.Vec2.new(3.85,6.43) })
