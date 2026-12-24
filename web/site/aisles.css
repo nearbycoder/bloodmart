@@ -34,6 +34,11 @@ h3{font-size:clamp(36px,3.55vw,64px)}
 .stub h3{margin:6px 0 12px}
 .stub p,.store-box .branches p:last-child{font-size:clamp(16px,1.26vw,22px)}
 #mode-n{color:var(--wine)}
+.perks{list-style:none;margin:clamp(48px,5vw,92px) 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(20px,2.4vw,44px)}
+.perks li{border-top:6px solid var(--ink);padding-top:16px}
+.perks li:nth-child(even){border-color:var(--red)}
+.perks h3{font-size:clamp(27px,2.3vw,42px)}
+.perks p{font-size:clamp(16px,1.16vw,20px);margin:10px 0 0}
 .round-link{background:var(--gold);color:var(--ink);width:clamp(54px,4.7vw,84px);aspect-ratio:1;border:2px solid var(--ink);border-radius:50%;box-shadow:1px 3px 0 var(--ink);display:grid;place-items:center;flex:none;transition:transform .16s}
 .round-link .icon{width:42%;height:42%}
 .round-link:hover{transform:translateY(-4px) rotate(6deg)}
@@ -133,6 +138,7 @@ dialog .cta{width:max-content;margin:19px auto 0;min-height:50px;font-size:21px}
   .endcap{padding-right:2%;grid-template-columns:1fr 1.14fr .79fr;gap:4%}
 }
 @media(max-width:940px){
+  .perks{grid-template-columns:1fr 1fr}
   .split{grid-template-columns:1fr;gap:27px}
   .job p{max-width:unset}
   #modes{grid-template-columns:repeat(3,1fr)}
@@ -194,6 +200,7 @@ dialog .cta{width:max-content;margin:19px auto 0;min-height:50px;font-size:21px}
   footer{position:relative}footer p{width:100%;font-size:14px}
   footer a{font-size:16px}.back{position:absolute;top:39px;right:6vw}
 }
+@media(max-width:560px){.perks{grid-template-columns:1fr}}
 @media(max-width:385px){
   .store-box{justify-content:center;gap:22px}
   .store-box .cta{margin:0;width:90%}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {errors} from './support.mjs'
 import {iwer,rig} from './xr.mjs'
 import {student} from './student.mjs'
-import {Q,S,PH,WORDS} from '../dist/game/ids.js'
+import {Q,S,PH,EV,WORDS} from '../dist/game/ids.js'
 
 export async function shift(env,hands,{mode='career',shots}={}){
   const page=await env.browser.newPage({viewport:shots?{width:1200,height:720}:{width:480,height:288}}),faults=errors(page)
@@ -66,6 +66,30 @@ export async function fuel(env,hands){
     }
     assert.deepEqual(faults,[])
     console.log('✓ Pumps started from the fuel desk with '+(hands?'bare hands':'controllers'))
+  }finally{await page.close()}
+}
+// Everything that can go wrong in the store, put right by following the hints.
+export async function troubles(env,hands){
+  const page=await env.browser.newPage({viewport:{width:480,height:288}}),faults=errors(page)
+  try{
+    await page.addInitScript(()=>localStorage.setItem('bloodmart/1/trained','1'))
+    await page.addInitScript({content:iwer+';('+rig.toString()+')('+hands+');('+student.toString()+')('+JSON.stringify({Q,S,PH,WORDS})+')'})
+    await page.goto(env.url+'/play.html?mode=horror')
+    await page.locator('#vr').click()
+    await page.waitForFunction(()=>window.stereo>10,null,{polling:100})
+    await page.evaluate(()=>study())
+    for(const [name,ev] of Object.entries(EV)){
+      const left=await page.evaluate(async({S,EV,ev})=>{
+        stage({[S.INCIDENT]:ev,[S.INCIDENT_TIME]:0,[S.CAMERA]:0,[S.KNOCKS]:0,[S.PROBLEM]:-1,[S.SPILL]:ev===EV.spill?3:0,[S.TRASH]:ev===EV.trash?1:0,
+          [S.PATIENCE]:9000,[S.MAX_WAIT]:9000,[S.ELAPSED]:0})
+        await waitViews(12)
+        for(let i=0;i<9&&look().v[S.INCIDENT]===ev;i++)await study()
+        return look().v[S.INCIDENT]
+      },{S,EV,ev})
+      assert.notEqual(left,ev,'could not settle “'+name+'” by hand')
+    }
+    assert.deepEqual(faults,[])
+    console.log('✓ Every kind of trouble settled with '+(hands?'bare hands':'controllers'))
   }finally{await page.close()}
 }
 if(import.meta.url==='file://'+process.argv[1]){

@@ -117,6 +117,8 @@ pub fn nearest(g:Game,w:bxr.World,ray:Aim) -> Target {
         if sp.key==HIT_BASKET && hit.key>=PRODUCT_HIT && hit.key<PRODUCT_HIT+4 && g.s.stowed((hit.key-PRODUCT_HIT).to_u64()) {continue}
         if sp.key==HIT_RESTOCK && sp.option== -1 {continue}
         if sp.key==HIT_LIFT && !g.vr {continue}
+        // Nobody buys a ticket while something is on camera 3.
+        if sp.key==HIT_LOTTO && g.s.v[S_INCIDENT]==EV_GHOST {continue}
         if sp.key==HIT_CASH && (!show_cash(g.s) || g.controls.tender>=0) { continue }
         if sp.key==HIT_RECEIPT && (g.s.v[S_PHASE]!=PH_RECEIPT || g.s.v[S_RECEIPT]!=1 || g.p.torn) {continue}
         if sp.key==HIT_SPILL && g.s.v[S_SPILL]<=0 { continue }

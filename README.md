@@ -4,6 +4,8 @@
 
 A convenience store sim for Meta Quest, Android XR, desktop and phones, written in Blood with Blood XR. [Play it in your browser](https://nearbycoder.github.io/bloodmart/play.html) or [see the site](https://nearbycoder.github.io/bloodmart/).
 
+![Night Shift: a raccoon and a customer at the till](web/media/cover.webp)
+
 Built in [T3 Code](https://t3.codes). MIT licensed. Art, cast and sound sources are listed in `assets/`.
 
 ## Playing in a headset
@@ -29,7 +31,8 @@ Every shift after the first has a twist, such as a full moon, a coach party or c
 
 ## Testing
 
-`node tests/browser.mjs shift` works a whole shift in the emulated headset, once with controllers and once with bare hands.
-
+`node tests/browser.mjs shift` works a whole shift in the emulated headset, once with controllers and once with bare hands, and settles every kind of trouble by hand.
 
 `npm run verify` compiles, builds and runs everything. `node tests/browser.mjs learn` plays the training shift in an emulated headset with controllers, bare hands and a left-handed till, following only the coach's hints.
+
+`node tools/site/film.mjs` shoots the site's clips and trailer in the emulated headset, with the game's own sound (needs ffmpeg). `node tools/site/capture.mjs` takes the store photographs.

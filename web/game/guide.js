@@ -35,7 +35,8 @@ export function chatter(store){
   if(v[S.RESPONSE]>0)return ['Okay, I can live with that.','I like a clerk with a little backbone.','Thanks. I’ll tell the group chat.'][v[S.GREETING]%3]
   if(v[S.PUMP]&&!v[S.PRICE_LOCK])return v[S.GALLONS]+' gallons on pump '+v[S.PUMP]+', please. I’m running on fumes.'
   if(v[S.ACCEPTED])return 'I’m trusting you with my '+money(v[S.CHANGE])+'. No pressure.'
-  const line=who.greetings[v[S.GREETING]%who.greetings.length]
+  let line=who.greetings[v[S.GREETING]%who.greetings.length]
+  if(line.includes('{pump}'))line=v[S.PUMP]?line.replaceAll('{pump}',v[S.PUMP]):'No fuel tonight. The truck is full. I’m not.'
   if(v[S.PROBLEM]!==-1||!p||v[S.DAY]===1&&v[S.MODE]===M.career)return line
   if(v[S.GREETING]%8<5)return line
   const loc=locations[v[S.SITE]].town.split(',')[0]

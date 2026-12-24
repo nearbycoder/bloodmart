@@ -1,5 +1,5 @@
-// The mode list, the store tour and the trailer. Every picture here comes out
-// of tools/site/capture.mjs, which photographs the shipped game.
+// The mode list, the store tour and the trailer. tools/site/capture.mjs takes
+// the photographs and tools/site/film.mjs shoots the footage, both in the game.
 import {locations,modes} from '../content/world.mjs'
 import {icon} from '../icons.js'
 import {program} from './display.js'
@@ -8,8 +8,6 @@ const el=id=>document.getElementById(id)
 const reduce=matchMedia('(prefers-reduced-motion: reduce)')
 const set=(id,value)=>{el(id).textContent=value}
 const pad=i=>String(i).padStart(2,'0')
-// Clips and the trailer are cut last. Until then the stills stand on their own.
-const footage=false
 const media=name=>new URL('../media/'+name,import.meta.url).href
 
 // Only the modes with their own footage are listed, in the order they sell.
@@ -17,7 +15,6 @@ const listed=[0,2,4,9,5,11,6,3,8,10]
 const sample=el('sample'),toggle=document.querySelector('.preview-toggle')
 let halted=reduce.matches,near=false
 function roll(){
-  if(!footage)return
   if(near&&!halted)sample.play().catch(()=>{})
   else sample.pause()
   toggle.innerHTML=icon(halted?'play':'pause')
@@ -41,7 +38,7 @@ function choose(id){
   go.href='./play.html?mode='+KEYS[id]
   go.setAttribute('aria-label','Play '+m.name)
   sample.poster=media('mode-'+KEYS[id]+'.webp')
-  if(footage)sample.src=media('mode-'+KEYS[id]+'.mp4')
+  sample.src=media('mode-'+KEYS[id]+'.mp4')
   sample.setAttribute('aria-label',m.name+' gameplay')
   if(near)roll()
 }
@@ -154,8 +151,6 @@ void main(){
   }}
 }
 
-toggle.hidden=!footage
-document.querySelectorAll('[data-trailer]').forEach(b=>{b.hidden=!footage})
 const cinema=el('cinema'),film=el('trailer')
 document.querySelectorAll('[data-trailer]').forEach(b=>{b.onclick=()=>{
   film.src||=media('trailer.mp4')

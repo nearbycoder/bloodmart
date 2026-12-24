@@ -17,28 +17,6 @@ if(run('stills')){
   await rig.close()
 }
 
-// One frame that says what each mode is about. [store, camera, setup]
-const scenes={
-  career:[0,[0,1.6,.52,0,1.15,-.9,1.2],{guest:4,time:1320,weather:1}],
-  night:[5,[0,1.6,.52,0,1.15,-.9,1.2],{mode:2,guest:3,time:150,weather:1}],
-  rush:[2,[-.15,1.62,.5,.1,1.15,-.9,1.2],{mode:4,guest:12,time:1020}],
-  chaos:[7,[.1,1.62,.5,0,1.1,-.9,1.2],{mode:9,guest:8,incident:7,frames:200}],
-  stock:[8,[1.3,1.62,-1.8,-1.6,1.15,-5.4,1.1],{mode:5,time:560}],
-  horror:[11,[0,1.6,.5,0,1.2,-1,1.15],{mode:11,time:180,weather:1,incident:1,frames:160}],
-  gas:[10,[-4.4,1.7,-.4,-7.6,1.2,-4.6,1.15],{mode:6,time:1230}],
-  sandbox:[4,[1.3,1.62,-1.8,-1.6,1.15,-5.4,1.1],{time:1080}],
-  asmr:[6,[.45,1.5,.35,-.1,.95,-.65,1.05],{mode:8,guest:9,time:1380,weather:1}],
-  daily:[1,[-.3,1.62,.5,.15,1.15,-.9,1.2],{mode:10,guest:16,time:420}]
-}
-if(run('modes')){
-  const rig=await studio(1280,720)
-  for(const [key,[id,view,o]] of Object.entries(scenes)){
-    await rig.location(id,{frames:150,...o})
-    await sharp(await rig.frame(view,0,'image/png')).webp({quality:82}).toFile('web/media/mode-'+key+'.webp')
-  }
-  await rig.close()
-}
-
 if(run('panos')){
   const size=1024,W=3072,H=1536,eye=[.35,1.58,-2.35],D=Math.PI/2
   // Four walls and near-vertical caps. The camera stops just short of straight up.

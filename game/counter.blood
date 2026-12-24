@@ -114,12 +114,14 @@ pub fn Plan.cash_drawer(mut p: Plan, mut w: bxr.World, k: Kit) {
 pub fn Plan.terminals(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
     let d = p.side
     p.lottery(mut w,k)
-    let crt = v(-1.364*d,1.303,-0.764)
+    // High enough to be watched over the top of the lottery machine.
+    let crt = v(-1.364*d,1.565,-0.79)
     let tilt = yaw(0.682*d).mul(pitch(-0.094))
     let _ = k.round(mut w,crt,v(0.462,0.377,0.355),0x6d6662,tilt)
     let _ = k.round(mut w,crt.add(tilt.mul_vec3(v(0.0,0.0,0.157))),v(0.428,0.338,0.067),BLACK,tilt)
     let _ = piece(mut w,k.sheet,k.monitor,crt.add(tilt.mul_vec3(v(0.0,0.0,0.195))),v(0.389,0.28,1.0),WHITE,tilt)
-    let _ = k.round(mut w,v(-1.364*d,1.017,-0.764),v(0.375,0.167,0.223),INK)
+    let _ = k.round(mut w,v(-1.364*d,0.953,-0.79),v(0.335,0.04,0.223),INK)
+    let _ = k.round(mut w,v(-1.364*d,1.17,-0.8),v(0.07,0.45,0.07),INK)
     p.spot(HIT_CAMERA,crt,v(0.495,0.412,0.404),tilt)
     p.fuel_desk(mut w,k)
     let sign = v(-0.625*d,1.124,-0.926)

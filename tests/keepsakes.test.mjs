@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {S,A,M,PH,PAY,HIT} from '../dist/game/ids.js'
 import {hitAction} from '../dist/game/bindings.js'
 import {duties,occasion} from '../dist/game/keepsakes.js'
-import {guide} from '../dist/game/guide.js'
+import {chatter,guide} from '../dist/game/guide.js'
 import {keyboard,keypad,forecourt} from '../dist/content/caps.mjs'
 import {usingStore} from './cartridge.mjs'
 
@@ -63,4 +63,18 @@ test('the clipboard, the twist and the photographs survive a save',t=>{
   s.start(M.career,5,0,20261224)
   assert.ok(s.restore(words))
   assert.deepEqual([occasion(s).name,duties(s),s.v[S.PHOTOS]],before)
+})
+
+test('customers name the pump they are parked at',t=>{
+  const s=usingStore(t,M.gas,31),seen=[]
+  s.command(A.open)
+  for(let i=0;i<8;i++){
+    const words=s.v.slice()
+    for(const pump of [0,2])for(let k=0;k<24;k++)for(const paid of [0,1]){
+      words[S.SHOPPER]=k;words[S.GREETING]=i;words[S.PUMP]=pump;words[S.PRICE_LOCK]=paid
+      seen.push(chatter({v:words,local:f=>s.local(f)}))
+    }
+  }
+  assert.ok(seen.some(line=>line.includes('2')))
+  assert.ok(seen.every(line=>!/[{}]|undefined|NaN/.test(line)))
 })
