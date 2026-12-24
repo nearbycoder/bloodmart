@@ -1,0 +1,230 @@
+/// The rack is a window onto real stock, sorted by item number. The shipping
+/// manifest, picking volumes and every sticker use the very same list. A blank
+/// slot is an empty shelf, and an opened carton cannot appear twice.
+namespace bloodmart
+
+pub const BINS:u64=18
+@derive(Copy)
+pub struct Supply {
+    body:bxr.Entity
+    sticker:bxr.Entity
+    spot:u64
+    selected:bxr.Entity
+    item:i32= -1
+}
+
+pub fn Sim.in_storage(s:Sim,id:u64) -> bool {
+    s.v[s.here()+I_BACK+id]>0 && s.listed(id) && s.v[S_BOX_ID]!=id.to_i32()
+}
+
+pub fn Sim.bins(s:Sim) -> [i32;18] {
+    let result=[-1i32;18]
+    let start=s.v[S_RACK].to_u64()
+    let n=0u64
+    for i in 0..PRODUCTS {
+        let id=(start+i)%PRODUCTS
+        if !s.in_storage(id) {continue}
+        // At eye height in the centre of the rack is the first item.
+        result[(n+10)%BINS]=id.to_i32()
+        n+=1
+        if n==BINS {break}
+    }
+    result
+}
+
+pub fn Sim.rack(mut s:Sim,side:i32) -> bool {
+    let index=s.v[S_RACK]
+    let remaining=BINS
+    for i in 0..PRODUCTS {
+        if s.in_storage(index.to_u64()) {
+            if remaining==0 {break}
+            remaining-=1
+        }
+        index=(index+PRODUCTS.to_i32()+side)%PRODUCTS.to_i32()
+    }
+    s.v[S_RACK]=index
+    s.tell(N_CATALOG,C_CRATE)
+}
+
+/// Roll cart parks beside a work zone after a station jump. We don't warp
+/// an item out of a hand. It returns to the corresponding home on reset.
+pub fn Plan.trolley_pos(p:Plan,zone:i32) -> math.Vec3 {
+    let anchor=p.zones[zone.to_u64()]
+    anchor.pos.add(anchor.rot.mul_vec3(v(-0.384*p.side,1.039,-0.778)))
+}
+
+pub fn Plan.work_cart(mut p:Plan,mut w:bxr.World,k:Kit) {
+    let root=k.root(mut w,math.Vec3.ZERO)
+    p.trolley=root
+    let first=w.slots()
+    let _=k.shade(mut w,v(0.0,-1.033,0.0),1.056,0.691)
+    for x in [-0.244f32,0.244f32] {
+        for z in [-0.153f32,0.153f32] {
+            let _=piece(mut w,k.rod,k.plastic,v(x,-0.977,z),v(0.118,0.042,0.118),BLACK,roll(HALF_PI))
+            let _=piece(mut w,k.rod,k.steel,v(x,-0.976,z),v(0.061,0.046,0.061),CHROME,roll(HALF_PI))
+            let _=piece(mut w,k.rod,k.steel,v(x,-0.49,z),v(0.026,0.973,0.026),CHROME)
+        }
+    }
+    for y in [-0.853f32,-0.05f32] {
+        let _=k.round(mut w,v(0.0,y,0.0),v(0.576,0.048,0.393),0x8f1b24)
+        let _=piece(mut w,k.soft,k.steel,v(0.0,y+0.021,0.0),v(0.499,0.023,0.319),CHROME)
+    }
+    let _=piece(mut w,k.rod,k.plastic,v(0.0,0.022,0.184),v(0.033,0.531,0.033),0x392e37,roll(HALF_PI))
+    for x in [-0.244f32,0.244f32] {
+        let _=k.strut(mut w,v(x,-0.021,0.153),v(x,0.025,0.184),0.026,CHROME,true)
+    }
+    let _=k.mark(mut w,42,v(0.0,-0.049,0.199),0.182,0.038)
+    attach_range(mut w,root,first)
+    w.set_shown(root,false)
+}
+
+pub fn Plan.warehouse(mut p:Plan,mut w:bxr.World,k:Kit) {
+    let right=p.right
+    let q=yaw(-HALF_PI)
+    let _=k.box(mut w,v(right-0.076,1.087,0.856),v(0.078,2.165,2.523),0x392f37)
+    for i in 0..4u64 {
+        let y=0.158+i.to_f32()*0.514
+        let _=k.box(mut w,v(right-0.419,y,0.852),v(0.646,0.045,2.582),0x79675b)
+        let _=k.round(mut w,v(right-0.736,y-0.016,0.852),v(0.043,0.079,2.574),0xca4a27)
+        let _=k.box(mut w,v(right-0.759,y+0.011,0.852),v(0.003,0.008,2.544),0xf08d38)
+        for j in 0..5u64 {
+            if i==1 && j<2 {continue}
+            let n=p.cases.len()
+            let z= -0.153+j.to_f32()*0.505
+            let h=0.279+((n*19+3)%7).to_f32()*0.0219
+            let width=0.389+((n*43+2)%5).to_f32()*0.017
+            let depth=0.439+(n%3).to_f32()*0.024
+            let at=v(right-0.695+depth*0.5+0.023*std.f32.cos(n.to_f32()*117.0),y+0.024+h*0.5,z)
+            let turn=q.mul(yaw(0.056*std.f32.cos(n.to_f32()*41.0)))
+            let root=k.root(mut w,at,turn)
+            let lid=w.slots()
+            let shade=[0xfff5e1u32,0xe4dad1u32,0xf89473u32,0xffdfb5u32,0xfcf6f3u32][n%5]
+            let _=piece(mut w,k.cube,k.board,math.Vec3.ZERO,v(width,h,depth),shade)
+            let _=k.box(mut w,v(0.0,h*0.5+0.002,0.0),v(0.073,0.004,depth*0.999),0xc18c53)
+            let _=k.box(mut w,v(0.0,h*0.5+0.005,0.0),v(0.002,0.002,depth*0.993),0x976f47)
+            let label=piece(mut w,k.sheet,k.freight,v(-0.027,0.007,depth*0.5+0.002),v(0.256,0.146,1.0),WHITE,roll(0.041*std.f32.sin(n.to_f32()*17.97)),n.to_f32())
+            let _=k.shade(mut w,v(0.0,-h*0.5-0.001,0.0),width*1.61,depth*1.35)
+            let _=k.detail(mut w,if n%2==0 {5} else {26},v(width*0.361,-0.071,depth*0.5+0.002),0.061,0.046)
+            let spot=p.spots.len()
+            p.spot(HIT_RESTOCK,at,v(width,h,depth+0.019),turn,-1)
+            attach_range(mut w,root,lid)
+            let led=k.bulb(mut w,v(right-0.762,y-0.014,z),v(0.006,0.019,0.226),0x69facd)
+            p.cases.push(Supply {body:root,sticker:label,spot,selected:led})
+        }
+    }
+    for z in [-0.437f32,2.139f32] {
+        for x in [right-0.748,right-0.112] {
+            let _=k.round(mut w,v(x,1.097,z),v(0.064,2.194,0.068),0x2a4349)
+            let _=piece(mut w,k.soft,k.steel,v(x,0.058,z),v(0.092,0.109,0.083),CHROME)
+            for j in 0..14u64 {
+                let _=k.box(mut w,v(x-0.033,0.172+0.149*j.to_f32(),z),v(0.005,0.047,0.016),BLACK)
+            }
+        }
+        let _=k.strut(mut w,v(right-0.748,0.16,z),v(right-0.112,1.079,z),0.029,0x455a65)
+        let _=k.strut(mut w,v(right-0.112,1.079,z),v(right-0.748,2.06,z),0.029,0x455a65)
+    }
+    let _=k.box(mut w,v(right-0.432,2.201,0.852),v(0.684,0.072,2.617),0x294347)
+    let _=k.round(mut w,v(right-0.69,2.314,0.851),v(0.084,0.242,1.263),0x282432)
+    let _=k.mark(mut w,42,v(right-0.739,2.314,0.851),1.197,0.202,q)
+    let _=k.round(mut w,v(right-0.568,0.925,0.095),v(0.201,0.447,0.871),0x20222e)
+    let _=k.feature(mut w,24,v(right-0.672,0.979,0.095),0.679,0.264,q)
+    for side in [-1i32,1i32] {
+        let pos=v(right-0.699,0.781,0.095+side.to_f32()*0.184)
+        let _=k.round(mut w,pos,v(0.097,0.104,0.307),0x625348)
+        let _=k.feature(mut w,if side<0 {25} else {26},pos.sub(v(0.052,0.0,0.0)),0.282,0.093,q)
+        p.spot(HIT_RESTOCK,pos,v(0.135,0.146,0.339),q,if side<0 {-2} else {-3})
+    }
+    p.wall(v(right-0.417,1.1,0.855),v(0.854,2.2,2.627))
+    p.spot(HIT_STOCK,v(right-0.39,1.158,0.849),v(0.403,2.259,2.581))
+    p.work_cart(mut w,k)
+}
+
+pub fn Plan.receiving_table(mut p:Plan,mut w:bxr.World,k:Kit) {
+    let at=v(p.right-1.879,0.912,1.811)
+    let _=k.shade(mut w,v(at.x,0.006,at.z),2.318,1.354)
+    for x in [-0.744f32,0.744f32] {
+        for z in [-0.294f32,0.294f32] {
+            let _=k.round(mut w,v(at.x+x,0.46,at.z+z),v(0.084,0.92,0.084),0x454a53)
+        }
+    }
+    let _=k.round(mut w,v(at.x,0.236,at.z),v(1.536,0.071,0.629),0x503632)
+    for i in 0..3u64 {
+        let mid=at.x-0.489+i.to_f32()*0.485
+        let _=k.round(mut w,v(mid,0.412,at.z),v(0.429,0.273,0.551),0x314862)
+        let _=k.round(mut w,v(mid,0.548,at.z),v(0.453,0.052,0.573),0x42566c)
+        let _=k.round(mut w,v(mid,0.462,at.z-0.28),v(0.178,0.048,0.014),0x181e2b)
+    }
+    let _=k.round(mut w,at,v(1.72,0.074,0.804),0x654834)
+    let _=piece(mut w,k.soft,k.laminate,at.add(v(0.0,0.037,0.0)),v(1.72,0.025,0.804),0xd0ac86)
+    let _=k.mark(mut w,15,v(at.x,2.211,2.201),1.478,0.307,yaw(PI))
+    let _=k.round(mut w,v(at.x,2.211,2.227),v(1.507,0.342,0.049),INK)
+    let _=k.feature(mut w,27,v(at.x-0.561,1.612,2.19),0.477,0.328,yaw(PI))
+    let _=k.box(mut w,v(at.x-0.561,1.612,2.212),v(0.515,0.361,0.019),0xb4773f)
+    let _=k.round(mut w,v(at.x-0.533,1.044,1.913),v(0.357,0.149,0.341),0x454654)
+    let _=piece(mut w,k.soft,k.steel,v(at.x-0.536,1.128,1.913),v(0.391,0.024,0.367),CHROME)
+    let _=k.mark(mut w,51,v(at.x-0.536,1.046,1.737),0.291,0.056,yaw(PI))
+    let _=piece(mut w,k.hoop,k.plastic,v(at.x-0.564,0.989,1.564),v(0.142,0.369,0.142),0xc9994e)
+    let _=piece(mut w,k.hoop,k.plastic,v(at.x-0.564,1.011,1.564),v(0.142,0.369,0.142),0xfcc581)
+    // Hinge positions are the outer creases of the carton, in its own frame.
+    let crate=k.root(mut w,at.add(v(0.131,0.238,0.0)))
+    p.carton=crate
+    let j=w.slots()
+    for sign in [-1.0f32,1.0f32] {
+        let _=piece(mut w,k.cube,k.board,v(sign*0.301,0.0,0.0),v(0.013,0.373,0.481),0xcaa785)
+        let _=piece(mut w,k.cube,k.board,v(0.0,0.0,sign*0.234),v(0.591,0.373,0.015),0xffe3b9)
+        let hinge=k.root(mut w,v(sign*0.301,0.188,0.0))
+        let ii=w.slots()
+        let _=piece(mut w,k.cube,k.board,v(-sign*0.149,0.0,0.0),v(0.299,0.011,0.479),0xeed5b4)
+        let _=k.box(mut w,v(-sign*0.279,0.006,0.0),v(0.039,0.005,0.479),0xdfb36f)
+        attach_range(mut w,hinge,ii)
+        p.slide(w,hinge,HIT_BOX,math.Vec3.ZERO)
+    }
+    let _=k.shade(mut w,v(0.0,-0.186,0.0),0.864,0.617)
+    let _=k.box(mut w,v(0.0,0.02,0.0),v(0.597,0.046,0.458),0x99663c)
+    let _=piece(mut w,k.sheet,k.freight,v(0.042,-0.007,-0.244),v(0.363,0.189,1.0),WHITE,yaw(PI).mul(roll(-0.029)),18.0)
+    let _=k.detail(mut w,26,v(-0.217,0.01,-0.245),0.123,0.087,yaw(PI))
+    for i in 0..5u64 {
+        let x=(1.0-(i%3).to_f32())*0.181
+        let z=if i<3 {0.095f32} else {-0.086f32}
+        let e=k.pack(mut w,0,v(x,0.119,z),1.0,yaw(PI+0.122*std.f32.sin(23.4*i.to_f32())))
+        p.packaging.push(e)
+    }
+    attach_range(mut w,crate,j)
+    p.wall(v(at.x,0.496,at.z),v(1.73,0.998,0.811))
+    p.spot(HIT_BOX,w.pos(crate),v(0.622,0.407,0.509))
+}
+
+pub fn Plan.supply(mut p:Plan,mut w:bxr.World,k:Kit,s:Sim) {
+    let list=s.bins()
+    for i in 0..p.cases.len() {
+        let sku=list[i]
+        let b=p.cases[i]
+        w.set_shown(b.body,sku>=0)
+        w.set_shown(b.selected,sku>=0 && (s.v[S_STOCK_TASK]==sku || s.v[S_SELECTED]==sku))
+        p.cases[i].item=sku
+        let at=b.spot
+        p.spots[at].option=sku
+    }
+    let active=s.v[S_BOX_ID]
+    let qty=if active>=0 {s.v[S_BOX_QTY]} else {0}
+    let zone=s.v[S_ZONE]
+    let rolling=qty>0 && (zone==1 || zone==2 || zone==9)
+    w.set_shown(p.trolley,rolling)
+    if rolling {
+        w.set_pos(p.trolley,p.trolley_pos(zone))
+        w.set_rot(p.trolley,p.zones[zone.to_u64()].rot)
+    }
+    for i in 0..p.packaging.len() {
+        let e=p.packaging[i]
+        let filled=qty>i.to_i32()+1
+        w.set_shown(e,filled)
+        if !filled {continue}
+        let id=active.to_u64()
+        let dim=dimensions(id)
+        let pos=w.pos(e)
+        w.set_param(e,id.to_f32())
+        w.set_mesh(e,k.shapes[P_SHAPE[id].to_u64()])
+        w.set_scale(e,dim)
+        w.set_pos(e,v(pos.x,0.046+dim.y*0.5,pos.z))
+    }
+}

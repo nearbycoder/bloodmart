@@ -1,6 +1,8 @@
+import {receivingSigns} from './freight.js'
 import {surface,grid,polygon,panel,dot,type,random,milk,red,dark,yellow,aqua,display,slab,condensed,mono} from './ink.js'
 export function details(logo){
   return grid(4,8,384,202,32,(c,i,w,h)=>{
+    receivingSigns(c,i)
     const mid=w/2
     const line=(words,y,size,color=milk,font=display,width=w-35)=>type(c,words,mid,y,size,color,font,width)
     const fill=color=>{c.fillStyle=color;c.fillRect(0,0,w,h)}

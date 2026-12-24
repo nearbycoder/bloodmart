@@ -35,7 +35,7 @@ test "floorplans contain real inventory and navigable station anchors" {
         p.fridges(mut w,k,s)
         p.islands(mut w,k)
         p.refresh_stock(mut w,k,s)
-        assert p.faces.len() > 200
+        assert p.faces.len() > 200 && p.faces.len()<=POSITIONS
         assert w.count() < 8000
     }
 }
@@ -119,4 +119,53 @@ test "the busiest store never displays phantom goods on any of its shelves" {
         if w.shown(f.rear) { count[sku]+=1 }
         assert count[sku]<=s.v[s.here()+I_SHELF+sku]
     }
+}
+
+test "every lined-up bottle returns to its own slot and stock is conserved" {
+    let w=bxr.World.new()
+    let k=Kit.new(mut w)
+    let s=Sim.new(M_STOCK,3,0,0)
+    let p=Plan.new(s)
+    p.fridges(mut w,k,s)
+    p.islands(mut w,k)
+    assert s.open_shift()
+    let h=s.here()
+    let sku=61i32
+    assert s.act(A_UNPACK,sku,0)
+    assert s.act(A_ORDER,sku,1)
+    assert s.v[S_BOX_QTY]==5
+    for i in 0..4u64 {
+        let f=p.faces[35+i]
+        assert s.act(A_STOCK,sku,1)
+        p.locate_stock(mut s,sku,1,f.center.add(v(0.0,0.115,0.0)),true)
+        p.refresh_stock(mut w,k,s)
+        for j in 0..=i {assert p.faces[35+j].sku==sku}
+    }
+    let copy=Sim.new(M_CAREER,1,0,0)
+    assert copy.restore(s.v)
+    p.refresh_stock(mut w,k,copy)
+    for j in 0..4u64 {assert p.faces[35+j].sku==sku}
+    assert copy.v[h+I_SHELF+61]==4 && copy.v[h+I_BACK+61]==1
+    copy.v[h+I_SHELF+61]=1
+    p.refresh_stock(mut w,k,copy)
+    let count=0i32
+    for item in p.faces { if item.sku==sku {count+=1} }
+    assert count==1
+}
+
+test "storage pages skip empty and open cartons and wrap in both directions" {
+    let s=Sim.new(M_SANDBOX,0,0,0)
+    assert s.open_shift()
+    let cases=s.bins()
+    assert cases[10]==0 && cases[11]==1
+    assert s.act(A_RACK,1,0)
+    assert s.bins()[10]==18
+    assert s.act(A_RACK,-1,0)
+    assert s.bins()[10]==0
+    assert s.act(A_UNPACK,0,0)
+    for sku in s.bins() {assert sku!=0}
+    assert s.act(A_STOCK,0,1)
+    assert s.act(A_STOCK,0,1)
+    assert s.v[S_BOX_ID]== -1 && s.v[S_BOX_QTY]==0
+    assert s.bins()[10]==0
 }

@@ -54,7 +54,7 @@ export class Runtime {
   }
   center(zone=0){
     // A modest downward angle keeps the reader and the visitor in one glance.
-    const pitch=zone===0?.269:zone===3?.175:zone===4?.067:zone===8?.393:.081
+    const pitch=zone===0?.269:zone===3?.175:zone===4?.067:zone===8?.393:[1,2,9].includes(zone)?.229:.081
     this.flat.place(0,1.514,.39)
     this.flat.lookAt(0,1.514-Math.tan(pitch),-.61)
   }

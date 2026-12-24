@@ -24,6 +24,12 @@ export function hitLabel(s,key,option){
   if(hardware[ev]===key)return events[ev].action
   if(key===HIT.cash)return v[S.RESTRICTED]&&!v[S.VERIFIED]?'Check ID':v[S.METHOD]===PAY.card?'Tap card':v[S.METHOD]===PAY.coins?'Count pennies':'Take '+money(v[S.TENDER])
   if(key===HIT.shelf&&option>=0)return description(s,option)
+  if(key===HIT.restock){
+    if(option===-2)return 'Previous cases'
+    if(option===-3)return 'Next cases'
+    if(option>=0)return (s.fresh(option)?'Unpack ':'Discard stale ')+description(s,option)
+  }
+  if(key===HIT.box&&v[S.BOX_ID]>=0)return 'Move case to '+stations[products[v[S.BOX_ID]].station>2?0:products[v[S.BOX_ID]].station]
   if(key===HIT.sign)return v[S.PHASE]===PH.closed?'Open store':'Close store'
   if(key>=HIT.coffee&&key<=HIT.oven){
     const action=prepareAction(s,3+key-HIT.coffee,option)
@@ -62,7 +68,11 @@ export function hitAction(s,key,option,u,y) {
   if(key===HIT.drawer||key===HIT.change)return v[S.ACCEPTED]&&phase===PH.open?
     (task.kind==='give'?[A.give]:['ui','change']):task.kind==='cash'?[A.cash]:['ui','sale']
   if(key===HIT.lotto)return task.kind==='lotto'?[A.lotto]:['ui','lottery']
-  if(key===HIT.box)return v[S.BOX_ID]>=0?['focus',v[S.BOX_ID]]:stockFor(s,id)
+  if(key===HIT.restock){
+    if(option===-2||option===-3)return [A.rack,option===-2?-1:1]
+    if(option>=0)return s.fresh(option)?[A.unpack,option]:[A.discard]
+  }
+  if(key===HIT.box)return current>=0?[A.teleport,[1,2,9][products[current].station]??1]:stockFor(s,id)
   if(key===HIT.cooler||key===HIT.freezer||key===HIT.shelf){
     const station=key===HIT.shelf?0:key===HIT.cooler?1:2
     if(current>=0&&v[S.BOX_QTY]>0)return [A.stock,current,station]

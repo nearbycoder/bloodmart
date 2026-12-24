@@ -138,7 +138,7 @@ pub fn Plan.animate(mut p: Plan, mut w: bxr.World, s: Sim, t: f32, dt: f32, head
     for m in mut p.moves {
         let active = p.activity == m.key && p.open_for > 0.0
         if m.key==HIT_COOLER || m.key==HIT_FREEZER { active=active && (m.origin.x-p.switch_at).abs()<=0.51 }
-        if m.key == HIT_BOX { active = s.v[S_BOX_QTY] > 0 }
+        if m.key == HIT_BOX { active = s.v[S_BOX_ID]>=0 && s.v[S_BOX_QTY] > 0 }
         if m.key == HIT_BREAKER { active = dark }
         if m.key >= HIT_COFFEE && m.key < HIT_OVEN { active = hot == 3+m.key-HIT_COFFEE && progress < 1.0 }
         if m.key == HIT_OVEN { active = (active && hot != 7) || (hot == 7 && progress >= 1.0) }
@@ -146,7 +146,7 @@ pub fn Plan.animate(mut p: Plan, mut w: bxr.World, s: Sim, t: f32, dt: f32, head
         m.state = approach(m.state,if active { 1.0 } else { 0.0 },7.51,dt)
         w.set_pos(m.entity,m.origin.add(m.axis.scale(m.state)))
         if m.key == HIT_OVEN { w.set_rot(m.entity,m.turn.mul(yaw(-1.237*m.state))) }
-        if m.key == HIT_BOX { w.set_rot(m.entity,m.turn.mul(roll((if m.axis.x<0.0 { -0.981f32 } else { 0.981f32 })*m.state))) }
+        if m.key == HIT_BOX { w.set_rot(m.entity,m.turn.mul(roll((if m.origin.x<0.0 { 2.223f32 } else { -2.223f32 })*m.state))) }
     }
     p.run_kitchen(mut w,s,t,dt,dark)
     for e in p.lamps { w.set_shown(e,!dark) }

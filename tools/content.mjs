@@ -43,8 +43,9 @@ function list(prefix,items,base=0,step=1,t='i32') {
 const a=list('S',r.fields,0,1,'u64')
 const b=list('O',r.orderFields,a,8,'u64')
 const c=list('L',r.localFields,0,1,'u64')
-const d=list('I',r.stockFields,c,products.length,'u64')
-for(const [k,n] of Object.entries({HEAD:b,SPAN:d,WORDS:b+d*locations.length,PRODUCTS:products.length,SITES:locations.length,PEOPLE:people.length,EVENTS:events.length,UNIFORMS:uniforms.length,DECORATIONS:decorations.length,LABELS:labels.length,CHALLENGES:challenges.length,UPGRADES:upgrades.length,STAFF:staff.length,MODES:modes.length})) {
+const fixed=list('I',r.stockFields,c,products.length,'u64')
+const positions=1280,d=fixed+positions
+for(const [k,n] of Object.entries({HEAD:b,SPAN:d,FIXED:fixed,POSITIONS:positions,WORDS:b+d*locations.length,PRODUCTS:products.length,SITES:locations.length,PEOPLE:people.length,EVENTS:events.length,UNIFORMS:uniforms.length,DECORATIONS:decorations.length,LABELS:labels.length,CHALLENGES:challenges.length,UPGRADES:upgrades.length,STAFF:staff.length,MODES:modes.length})) {
   js[k]=n;constant(k,n)
 }
 constant('VERSION',r.version,'i32'); list('HIT',r.hits)

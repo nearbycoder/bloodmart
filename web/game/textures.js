@@ -1,3 +1,4 @@
+import {cardboard,deliveryLabels} from './freight.js'
 import {Security} from './security.js'
 import {switches,lcd} from './keycaps.js'
 import {S,L,O,I} from './ids.js'
@@ -34,6 +35,7 @@ export async function makeTextures(renderer,store){
   set(30,switches())
   set(33,grilled())
   set(34,sevenSegment())
+  set(35,cardboard())
   const devices=surface(352,544),ticket=surface(336,476)
   let deviceState=null
   set(7,falloff())
@@ -45,6 +47,7 @@ export async function makeTextures(renderer,store){
   const redraw=(index,fn,c,s,arg=logo)=>{fn(c,s,arg);set(index,c.canvas)}
   const ids=[-2,-2,-2,-2,-2,-2]
   let last=-1,motion=-1,weather=-1,clock=-1,person=-1,tid=-1,text=null,serial=-1,priv=-1,name=''
+  let shipment=null
   const costs=new Int32Array(products.length*2)
   let pricePlace=-1,rival=-1,meter=null,exterior=-1,layout=-1,epoch=-1,notice='',warn=false
   const api={
@@ -105,6 +108,13 @@ export async function makeTextures(renderer,store){
         if(priv>=0)paint(priv,name)
         set(2,shelves.canvas)
         ids.fill(-2)
+      }
+      const bins=s.cases()
+      const crates=[v[S.SITE],v[S.DAY],v[S.STOCK_TASK],v[S.SELECTED],v[S.BOX_ID],v[S.BOX_QTY],sku,name]
+      for(const id of bins)if(id>=0)crates.push(id,s.local(I.BACK,id),s.local(I.EXPIRES,id))
+      if(!shipment||shipment.length!==crates.length||crates.some((value,i)=>value!==shipment[i])){
+        shipment=crates
+        set(36,deliveryLabels(s,bins,logo))
       }
       for(let i=0;i<6;i++){
         const id=i===5?v[S.SAMPLE]-1:i===4?v[S.BOX_ID]:v[O.SKU+i]

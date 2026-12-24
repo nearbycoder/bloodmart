@@ -231,13 +231,15 @@ pub fn Game.place(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
 pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     let dt = if g.s.v[S_PAUSE]==1 { 0.0f32 } else { std.f32.clamp(f.dt,0.0,0.05) }
     let before = g.s.v[S_ASSIST_SALES]
+    let staff=g.s.v[S_AI_TICKS]
     g.time += dt
     g.s.step(dt)
-    if g.refresh || g.s.v[S_ASSIST_SALES]!=before {
+    if g.refresh || g.s.v[S_ASSIST_SALES]!=before || (g.s.v[S_AI_TICKS]!=staff && g.s.v[g.s.here()+L_STAFF]!=0) {
         g.p.refresh_stock(mut w,g.k,g.s)
         g.refresh=false
     }
     if g.p.old_rev != g.s.v[S_REV] {
+        g.p.supply(mut w,g.k,g.s)
         g.belt.sync(mut w,g.k,g.p,g.s)
         g.p.old_rev = g.s.v[S_REV]
     }

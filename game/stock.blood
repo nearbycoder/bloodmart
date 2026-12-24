@@ -7,6 +7,7 @@ pub fn Sim.stock_task(mut s: Sim) {
         let id = (j + start) % PRODUCTS
         if s.v[h + I_SHELF + id] < s.limit() && s.v[h + I_BACK + id] > 0 && s.fresh(id) {
             s.v[S_STOCK_TASK] = id.to_i32()
+            s.v[S_RACK]=id.to_i32()
             s.v[S_SELECTED] = id.to_i32()
             return
         }
@@ -77,6 +78,8 @@ pub fn Sim.deliver(mut s: Sim, id: u64, requested: i32) -> bool {
     s.v[S_LAST_PRICE] = cost
     s.v[S_ORDERS] += 1
     s.v[S_SELECTED] = id.to_i32()
+    s.v[S_RACK]=id.to_i32()
+    if s.v[S_BOX_ID]==id.to_i32() {s.v[S_BOX_QTY]=s.v[h+I_BACK+id]}
     s.tell(if amount < requested { N_SHORT } else { N_ORDER }, C_CRATE)
 }
 
@@ -96,6 +99,7 @@ pub fn Sim.stock_action(mut s: Sim, action: i32, chosen: i32, qty: i32) -> bool 
     let id = chosen.to_u64()
     if action == A_SELECT {
         s.v[S_SELECTED] = chosen
+        s.v[S_RACK]=chosen
         return s.tell(N_SELECT, C_TAP)
     }
     if action == A_ORDER { return s.deliver(id, qty) }
@@ -129,6 +133,7 @@ pub fn Sim.stock_action(mut s: Sim, action: i32, chosen: i32, qty: i32) -> bool 
     s.v[S_STOCKED] += 1
     if s.v[S_BOX_QTY] <= 0 || s.v[h + I_SHELF + id] >= s.limit() {
         s.v[S_BOX_ID] = -1
+        s.v[S_BOX_QTY] = 0
         s.v[S_STOCK_STAGE] = 0
     }
     if s.v[S_MODE] == M_STOCK {
@@ -136,7 +141,7 @@ pub fn Sim.stock_action(mut s: Sim, action: i32, chosen: i32, qty: i32) -> bool 
             s.v[S_PHASE] = PH_CLOSE
             return s.tell(N_STOCKGOAL, C_TILL)
         }
-        if s.v[S_STOCK_TASK] == chosen { s.stock_task() }
+        if s.v[S_STOCK_TASK] == chosen && s.v[S_BOX_ID]<0 { s.stock_task() }
     }
     s.tell(N_STOCK, if station == 0 { C_THUD } else { C_GLASS })
 }

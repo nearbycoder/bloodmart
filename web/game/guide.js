@@ -94,7 +94,9 @@ export function guide(store) {
     if(id<0)return task('stock','Stockroom','Shelf check','Replenish empty shelves.',['ui','stock'])
     const cmd=stockFor(store,id),station=products[id].station
     const verb=cmd[0]===A.unpack?'Unpack case':cmd[0]===A.order?'Order case':cmd[0]===A.discard?'Discard stale':'Stock '+stationNames[station<3?station:0]
-    return task('stock',verb,brand(store,id),products[id].flavor+' · '+v[S.STOCKED]+' of '+goal+' units',cmd)
+    const zone=cmd[0]===A.stock?([1,2,9][station]??1):3
+    return task('stock',verb,brand(store,id),products[id].flavor+' · '+v[S.STOCKED]+' of '+goal+' units',cmd,
+      zone===v[S.ZONE]?null:[zone===3?'Go to stockroom':'Move case',A.teleport,zone])
   }
   if(phase===PH.receipt){
     const late=v[S.RECEIPT]===-1,printed=v[S.RECEIPT]===1

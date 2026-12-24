@@ -94,4 +94,48 @@ try{
     }
   }
   console.log('✓ Nine individual coffee, soda and slush handles select the correct nozzle')
+  await page.setViewportSize({width:1344,height:840})
+  await rig.location(0,{mode:5,seed:3,running:true})
+  async function moveTo(zone){
+    await page.evaluate(zone=>{
+      const {store:s,A,step,camera,canvas}=studio
+      canvas.width=1344;canvas.height=840
+      camera([0,1.514,.39],[0,1.514-Math.tan(zone===3?.175:.229),-.61],1.21)
+      s.act(A.teleport,zone)
+      for(let i=0;i<25;i++)step(1/30)
+    },zone)
+  }
+  const step=async(n=1)=>page.evaluate(async n=>{
+    const {store:s,S,step}=studio
+    for(let i=0;i<n;i++)step(1/60)
+    const {hitAction,hitLabel}=await import('../game/bindings.js')
+    return {stock:s.v[S.STOCKED],left:s.v[S.BOX_QTY],sku:s.v[S.BOX_ID],held:s.aim[6],hover:s.aim[2],
+      label:hitLabel(s,s.aim[0],s.aim[2]),action:hitAction(s,s.aim[1],s.aim[2])}
+  },n)
+  await moveTo(3)
+  await page.mouse.move(448,353)
+  await step(2)
+  await page.mouse.down()
+  const first=await step()
+  assert.match(first.label,/Unpack Gator Tears/)
+  await page.mouse.up()
+  await step()
+  await page.evaluate(([a,b])=>studio.store.act(a,b),first.action)
+  await step(30)
+  await moveTo(2)
+  await page.mouse.move(390,548)
+  await step(2)
+  await page.mouse.down()
+  assert.equal((await step()).held,104)
+  for(const [x,y] of [[451,542],[533,487],[699,451],[829,344]]){
+    await page.mouse.move(x,y)
+    await step(4)
+  }
+  await page.mouse.up()
+  const after=await step(3)
+  assert.equal(after.sku,61)
+  assert.equal(after.stock,1)
+  assert.equal(after.left,3)
+  assert.equal(after.hover,61)
+  console.log('✓ A physical case travels to the cooler and one bottle lands on the exact shelf under the pointer')
 }finally{await rig.close()}

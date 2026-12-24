@@ -113,7 +113,7 @@ pub fn Game.hold(mut g:Game,mut w:bxr.World,f:bxr.input.Frame,ray:Aim,hit:Target
                     g.refresh=true
                     g.p.operate(hit.key,hit.point.x)
                     w.haptic(a.hand,0.47,66.0)
-                }
+                } else {g.belt.reset(i)}
             } else if tap { g.controls.mark(ray.hand,Target {key:PRODUCT_HIT+4},true) }
             else { g.belt.reset(i) }
             return

@@ -148,6 +148,7 @@ pub fn Sim.act(mut s: Sim, a: i32, x: i32, y: i32) -> bool {
         return s.tell(N_ON, C_TAP)
     }
     if s.v[S_PAUSE] == 1 { return false }
+    if a==A_RACK && (x==1 || x== -1) {return s.rack(x)}
     if a == A_LOOKUP { return s.lookup(x) }
     if a == A_OPEN { return s.open_shift() }
     if a == A_CLOSE { return s.settle() }

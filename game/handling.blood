@@ -36,6 +36,7 @@ pub struct Belt {
     phys: bxr.phys.Physics
     items: Vec<Parcel>
     serial: i32 = -1
+    zone:i32= -1
     box_id: i32 = -1
     count: i32 = -1
     yaw_offset: f32 = 0.0
@@ -124,11 +125,21 @@ pub fn Belt.sync(mut b: Belt, mut w: bxr.World, k: Kit, p: Plan, s: Sim) {
         }
     }
     let selected = if s.v[S_BOX_QTY] > 0 { s.v[S_BOX_ID] } else { -1 }
-    if b.box_id != selected || b.count != s.v[S_BOX_QTY] {
-        b.box_id = selected
-        b.count = s.v[S_BOX_QTY]
-        let at = if s.v[S_ZONE] == 3 { w.pos(p.carton).add(v(0.0,0.31,0.0)) } else { v(-0.753*p.side,1.109,-0.348) }
+    let zone=s.v[S_ZONE]
+    let moved=b.zone!=zone && selected>=0 && b.items[4].palm<0
+    if moved || b.box_id != selected || b.count != s.v[S_BOX_QTY] {
+        b.zone=zone
+        b.box_id=selected
+        b.count=s.v[S_BOX_QTY]
+        let half=if selected>=0 {dimensions(selected.to_u64()).y*0.5} else {0.0f32}
+        let at=if zone==3 {w.pos(p.carton).add(v(-0.181,0.047+half,-0.091))}
+            else if zone==1 || zone==2 || zone==9 {p.trolley_pos(zone).add(v(0.0,-0.016+half,0.0))}
+            else {v(-0.753*p.side,0.976+half,-0.338)}
         b.load(mut w,k,4,selected,at,false)
+        if zone==3 && selected>=0 {
+            b.phys.teleport(b.items[4].body,at,yaw(PI))
+            b.phys.lull(b.items[4].body)
+        }
     }
 }
 

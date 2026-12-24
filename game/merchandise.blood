@@ -20,6 +20,7 @@ pub fn display_section(id:u64) -> u64 {
 pub fn Sim.reset_aisles(mut s:Sim) {
     let first=s.here()+I_ANCHOR
     for i in 0..PRODUCTS { s.v[first+i]=0 }
+    for i in 0..POSITIONS {s.v[s.here()+FIXED+i]=0}
 }
 
 pub fn Plan.facing(mut p:Plan,mut w:bxr.World,k:Kit,at:math.Vec3,station:i32,section:u64,
@@ -47,7 +48,12 @@ pub fn Plan.locate_stock(p:Plan,mut s:Sim,sku:i32,station:i32,point:math.Vec3,ph
         let f=p.faces[i]
         if f.station!=station { continue }
         let score=0.0f32
-        if physical { score=f.center.add(v(0.0,0.119,0.0)).sub(point).length_sq() }
+        if physical {
+            score=f.center.add(v(0.0,0.119,0.0)).sub(point).length_sq()
+            // Near a pinned can, offer the adjacent opening instead of
+            // silently moving the can the player just put down.
+            if i<POSITIONS && s.v[s.here()+FIXED+i]==sku+1 {score+=0.068}
+        }
         else if f.sku!=sku {
             score=if f.sku<0 {1.0} else {3.0}
             if f.section!=display_section(id) { score+=1.0 }
@@ -62,6 +68,7 @@ pub fn Plan.locate_stock(p:Plan,mut s:Sim,sku:i32,station:i32,point:math.Vec3,ph
         if s.v[first+i]==chosen { s.v[first+i]=0 }
     }
     s.v[first+id]=chosen
+    if chosen.to_u64()<=POSITIONS { s.v[s.here()+FIXED+(chosen-1).to_u64()]=sku+1 }
 }
 
 priv fn Facing.update(mut f:Facing,mut w:bxr.World,k:Kit,sku:i32,second:bool,slot:u64) {
@@ -109,24 +116,37 @@ pub fn Plan.refresh_stock(mut p:Plan,mut w:bxr.World,k:Kit,s:Sim) {
     for id in 0..PRODUCTS {
         let n=s.v[h+I_SHELF+id]
         if n<=0 || !s.listed(id) || !s.fresh(id) { continue }
-        let section=display_section(id)
-        if capacity[section]==0 && section<3 { section=0 }
+        units[id]=n
         let anchor=s.v[h+I_ANCHOR+id]
         let actual=if P_STATION[id]<=2 {P_STATION[id]} else {0i32}
         if anchor>0 && anchor.to_u64()<=count {
             let at=(anchor-1).to_u64()
             if p.faces[at].station==actual && placed[at]<0 {
                 placed[at]=id.to_i32()
-                n-=1
+                units[id]-=1
                 used[p.faces[at].section]+=1
             }
         }
-        if n>0 {
-            table[section*PRODUCTS+lengths[section]]=id
-            lengths[section]+=1
-            units[id]=n
-            quantity[section]+=n.to_u64()
-        }
+    }
+    // Exact locations cost one integer per shelf position. Sales may reduce
+    // the number of facings. A restock preserves the player's arrangement.
+    for index in 0..std.num.min(count,POSITIONS) {
+        let stored=s.v[h+FIXED+index]
+        if stored==0 || placed[index]>=0 {continue}
+        let id=(stored-1).to_u64()
+        let station=if P_STATION[id]>2 {0i32} else {P_STATION[id]}
+        if units[id]==0 || station!=p.faces[index].station {continue}
+        placed[index]=id.to_i32()
+        units[id]-=1
+        used[p.faces[index].section]+=1
+    }
+    for id in 0..PRODUCTS {
+        if units[id]<=0 {continue}
+        let section=display_section(id)
+        if capacity[section]==0 && section<3 {section=0}
+        table[section*PRODUCTS+lengths[section]]=id
+        lengths[section]+=1
+        quantity[section]+=units[id].to_u64()
     }
     // Lay out contiguous runs of a flavor. Exhausted varieties leave gaps
     // instead of painting a single can across the whole wall of a store.

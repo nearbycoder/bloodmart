@@ -260,3 +260,11 @@ pub fn mart_camera(h:u64,input:[f32],mut out:[u32],mut inst:[f32],mut draws:[u32
     }
     close(move lease,move s)
 }
+
+@export("mart_bins")
+pub fn mart_bins(h:u64,mut out:[i32]) {
+    let (lease,s)=open(h)
+    let list=s.game.s.bins()
+    for i in 0..std.num.min(out.len,BINS) {out[i]=list[i]}
+    close(move lease,move s)
+}

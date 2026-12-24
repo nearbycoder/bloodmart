@@ -96,7 +96,14 @@ async function desktop({page,button,click,task,sheet,tick,slot}){
   await click(button(/Start shift/))
   await click('#open')
   await task('stock')
-  for(let i=0;i<24;i++)await click('#action')
+  // Three cartons of four items. Verify each new case and its four placements.
+  for(let i=0;i<3;i++){
+    await click(button(/Unpack case/i))
+    for(let n=0;n<4;n++){
+      await task('stock')
+      await page.locator('#action').filter({hasText:/Stock /i}).click()
+    }
+  }
   await task('close')
   await click('#action')
   await sheet('report')

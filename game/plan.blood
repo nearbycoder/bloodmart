@@ -92,6 +92,8 @@ pub struct Plan {
     hot: Vec<bxr.Entity> = []
     bin: Vec<bxr.Entity> = []
     lift: f32 = 0.0
+    cases:Vec<Supply>=[]
+    trolley:bxr.Entity=bxr.Entity {slot:0,gen:0}
     packaging: Vec<bxr.Entity> = []
     rollers: Vec<bxr.Entity> = []
     steam: Vec<bxr.Entity> = []
@@ -130,14 +132,14 @@ pub fn Plan.new(s: Sim) -> Plan {
     p.floor.push(bxr.interact.Ground { center: v(p.left - 3.3,0.0,-4.85), half: math.Vec2.new(3.85,6.43) })
     p.zone(0,v(0.0,0.0,0.19),0.0)
     p.zone(1,v(0.05,0.0,-2.24),0.0)
-    p.zone(2,v(0.0,0.0,p.rear + 1.53),0.0)
-    p.zone(3,v(p.right-1.31,0.0,0.48),-2.08)
+    p.zone(2,v(0.0,0.0,p.rear + 2.251),0.0)
+    p.zone(3,v(p.right-2.538,0.0,0.113),-2.287)
     p.zone(4,v(p.right-1.65,0.0,-2.60),-HALF_PI)
     p.zone(5,v(p.left-1.6,0.0,-2.75),HALF_PI)
     p.zone(6,v(-1.03,0.0,0.28),0.17)
     p.zone(7,v(p.left+1.43,0.0,-1.89),0.0)
     p.zone(8,v(-1.48,0.0,0.50),HALF_PI)
-    p.zone(9,v(p.right-1.57,0.0,p.rear+1.55),0.1)
+    p.zone(9,v(p.right-1.984,0.0,p.rear+2.235),0.0)
     p
 }
 

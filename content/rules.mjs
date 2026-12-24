@@ -18,7 +18,7 @@ export const fields=`
   PERFECT STARS FAILURES INCOME_SHIFT AID TIME_OF_DAY PENDING NEW_RECORD
   ZONE UI PAUSE LEFT REACH TURN HEIGHT MOVE SEATED VOLUME QUIET ROTATE
   SIGNAL CONTROL HIT_X HIT_Y HAND HOVER FLIP WALK CAMERA_SLOT
-  SOUND NOTE REV DIRTY LOOKUP CODE SAMPLE
+  SOUND NOTE REV DIRTY LOOKUP CODE SAMPLE RACK
 `.trim().split(/\s+/)
 export const orderFields=['SKU','AMOUNT','SCANNED','BAGGED','COOKED','CENTS','DRAWER']
 export const localFields=`
@@ -36,7 +36,7 @@ export const actions=`
   select order unpack stock discard price promo upgrade hire uniform decor
   fuelprice install contract buy visit label serve kiosk incident setup lesson
   panel home settings pause teleport rotate recover paranormal switchcash
-  stocktake box pickup shelve cook alert refresh endday remodel layout lookup
+  stocktake box pickup shelve cook alert refresh endday remodel layout lookup rack
 `.trim().split(/\s+/)
 export const cues=`none beep bag drawer tap coin print door cup mop crate fry buzz glass thud
   pennies oven slush spook power traffic trash till splash`.split(/\s+/)

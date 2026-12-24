@@ -37,6 +37,7 @@ pub fn valid_save(v: [i32]) -> bool {
     if v[S_TOTAL] + v[S_CHANGE] != v[S_TENDER] || v[S_GIVEN] > v[S_CHANGE] { return false }
     if v[S_PHASE] == PH_OPEN && v[S_MODE] != M_STOCK && (v[S_SHOPPER]<0 || v[S_LINES]==0 || v[S_PAID]!=0) { return false }
     if v[S_MACHINE]>=0 && (v[S_MACHINE]<3 || v[S_PROCESS]>=v[S_LINES]) { return false }
+    if !valid(v[S_RACK],PRODUCTS) {return false}
     if !valid(v[S_SAMPLE],PRODUCTS+1) {return false}
     if v[S_SAMPLE]>0 {
         if v[S_MODE]!=M_SANDBOX && v[S_MODE]!=M_ASMR {return false}
@@ -65,6 +66,7 @@ pub fn valid_save(v: [i32]) -> bool {
         if !valid(v[h + L_FLOOR],4) || !valid(v[h + L_PUMPS],7) { return false }
         if !valid(v[h + L_LABEL],PRODUCTS + 1) || !valid(v[h + L_LABEL_NAME],LABELS) { return false }
         if !valid(v[h + L_CONTRACT],26) || !valid(v[h + L_PRICE_GAS],700) { return false }
+        for j in 0..POSITIONS { if !valid(v[h+FIXED+j],PRODUCTS+1) {return false} }
         for i in 0..PRODUCTS {
             if !valid(v[h+I_ANCHOR+i],8193) { return false }
             if !valid(v[h + I_SHELF + i],15) || !valid(v[h + I_BACK + i],105) { return false }
