@@ -1,0 +1,72 @@
+// Aim at the physical centres independently of the engine pick volumes.
+// A switch installed upside down or hidden inside another housing must fail.
+import {studio} from '../tools/site/studio.mjs'
+import assert from 'node:assert/strict'
+const rig=await studio(900,630)
+const {page}=rig
+try{
+ const missed=[]
+ for(const side of [1,-1]) {
+   await rig.location(0,{mode:0,running:true})
+   await page.evaluate(side=>{
+     const {store:s,step,A}=studio
+     s.act(A.settings,0,Number(side<0))
+     for(let i=0;i<38;i++)step(1/32)
+   },side)
+   await page.mouse.move(450,315)
+   for(const [name,bx,by,bz,heading,tilt,dy,dz,w,h,cols,rows] of [
+     ['card',.366,1.035,-.257,-.32,-1.107,-.042,.051,.128,.124,4,4],
+     ['keyboard',.946,.986,-.342,-.228,-Math.PI/2-.139,-.008,.05,.301,.187,5,4],
+     ['fuel',1.236,1.115,-.731,-.791,-.473,-.058,.124,.253,.156,3,3]
+   ]){
+     for(let k=0;k<cols*rows;k++){
+       const x=((k%cols+.5)/cols-.5)*w,y=dy+(.5-(Math.floor(k/cols)+.5)/rows)*h
+       const z=y*Math.sin(tilt)+dz*Math.cos(tilt)
+       const az=heading*side
+       const target=[bx*side+x*Math.cos(az)+z*Math.sin(az),by+y*Math.cos(tilt)-dz*Math.sin(tilt),bz-x*Math.sin(az)+z*Math.cos(az)]
+       const eye=[0,1.514,.39]
+       await page.evaluate(({eye,target})=>{studio.camera(eye,target,.8);studio.step(1/60)},{eye,target})
+       await page.mouse.down()
+       const hit=await page.evaluate(async()=>{
+         const {step,store}=studio
+         step(1/60)
+         const {HIT}=await import('../game/ids.js')
+         return [Object.keys(HIT).find(key=>HIT[key]===store.aim[1])||store.aim[1],store.aim[2]]
+       })
+       await page.mouse.up()
+       await page.evaluate(()=>studio.step(1/60))
+       if(hit[0]!==name||hit[1]!==k+1)missed.push([side,name,k+1,...hit])
+     }
+   }
+ }
+ assert.deepEqual(missed,[])
+ console.log('✓ All mirrored physical keypad, register and fuel keys can be pressed from the seated position')
+ const feeds=await page.evaluate(async()=>{
+   const {store:s,textures:{security:sec},A,renderer:r,step}=studio
+   const results=[]
+   for(let i=0;i<4;i++){
+     s.act(A.feed,i)
+     step(0)
+     const record=s.v.slice()
+     const before=sec.frames
+     for(let n=0;n<150;n++){
+       sec.update(i*5+n/60+50,true)
+       if(sec.frames!==before)break
+       await new Promise(requestAnimationFrame)
+     }
+     let min=255,max=0
+     for(let j=0;j<sec.image.data.length;j+=20){
+       const v=sec.image.data[j]
+       min=Math.min(min,v);max=Math.max(max,v)
+     }
+     results.push({rendered:sec.frames>before,unchanged:s.v.every((v,k)=>v===record[k]),range:max-min,geometry:sec.view.out[10],error:r.gl.getError()})
+   }
+   return results
+ })
+ for(const lens of feeds){
+   assert.ok(lens.rendered&&lens.unchanged&&lens.range>80,JSON.stringify(lens))
+   assert.equal(lens.error,0)
+ }
+ assert.equal(new Set(feeds.map(x=>x.geometry)).size,4)
+ console.log('✓ Four distinct CCTV camera passes leave the live simulation untouched')
+}finally{await rig.close()}

@@ -274,7 +274,7 @@ pub fn Game.handle(mut g:Game,mut w:bxr.World,f:bxr.input.Frame) {
         for i in 0..5u64 { if g.belt.items[i].palm==id { held=i.to_i32() } }
         let gripping=held>=0 || g.controls.scanner==id || g.controls.tender==id
         let finger=f.has_joints(h)
-        let panel=hit.key==HIT_POS || hit.key==HIT_PANEL || hit.key==HIT_KEYBOARD || hit.key==HIT_CARD
+        let panel=hit.key==HIT_POS || hit.key==HIT_PANEL || hit.key==HIT_KEYBOARD || hit.key==HIT_FUEL || hit.key==HIT_CARD
         let contact=if hit.touch && panel && finger && hit.distance<=0.004 { hit.key } else { 0 }
         let poke=contact!=0 && g.controls.tap[h]==0
         g.controls.tap[h]=contact
@@ -319,6 +319,11 @@ pub fn Game.handle(mut g:Game,mut w:bxr.World,f:bxr.input.Frame) {
             g.pick_tender(a,ray)
         } else {
             g.controls.mark(h,hit,true)
+            if hit.option>0 && (hit.key==HIT_KEYBOARD || hit.key==HIT_FUEL || hit.key==HIT_CARD) {
+                g.p.switch_bank=hit.key
+                g.p.pushed=hit.option
+                g.p.key_time=0.123
+            }
             if hit.key!=HIT_PANEL && hit.key!=HIT_POS { g.p.operate(hit.key,hit.point.x) }
             w.haptic(a.hand,if hit.touch { 0.318 } else { 0.198 },30.0)
         }

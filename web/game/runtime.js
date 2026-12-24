@@ -120,6 +120,7 @@ export class Runtime {
       this.first=false
       director.afterSwitch()
     }
+    this.textures.security.update(this.time,director.page==='camera')
     director.update()
     this.storage.save(store)
     renderer.begin(x)

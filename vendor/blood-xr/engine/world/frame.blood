@@ -97,6 +97,16 @@ pub fn World.finish(
     mut out: [u32], mut inst: [f32], mut draws: [u32], mut events: [u32], mut env: [f32],
 ) {
     if w.pointed == 0.0 && f.mode == bxr.abi.MODE_FLAT { w.pointed = under_cursor(w, f) }
+    w.capture(f, mut out, mut inst, mut draws, mut env)
+    out[bxr.abi.OUT_EVENTS] = send_events(mut w, mut events).to_u32()
+}
+
+/// Build another frustum's draw list from the settled world. This pass does
+/// not advance input, animation, physics, the view rig or the event queue.
+pub fn World.capture(
+    mut w: World, f: bxr.input.Frame,
+    mut out: [u32], mut inst: [f32], mut draws: [u32], mut env: [f32],
+) {
     settle(mut w)
     let view = sight(f)
     let planes = view.eye
@@ -117,7 +127,7 @@ pub fn World.finish(
     w.env.write(mut env)
     out[bxr.abi.OUT_DRAWS] = pen.draws.to_u32()
     out[bxr.abi.OUT_INSTANCES] = pen.n.to_u32()
-    out[bxr.abi.OUT_EVENTS] = send_events(mut w, mut events).to_u32()
+    out[bxr.abi.OUT_EVENTS] = 0
     out[bxr.abi.OUT_MESH_REV] = w.mesh_rev
     out[bxr.abi.OUT_STREAM_REV] = w.stream_rev
     out[bxr.abi.OUT_MESH_COUNT] = w.meshes.len().to_u32()

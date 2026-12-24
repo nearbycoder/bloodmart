@@ -84,6 +84,7 @@ pub fn nearest(g:Game,w:bxr.World,ray:Aim) -> Target {
     }
     for sp in g.p.spots {
         if sp.key==HIT_CASH && (!show_cash(g.s) || g.controls.tender>=0) { continue }
+        if sp.key==HIT_RECEIPT && (g.s.v[S_PHASE]!=PH_RECEIPT || g.s.v[S_RECEIPT]!=1) {continue}
         if sp.key==HIT_SPILL && g.s.v[S_SPILL]<=0 { continue }
         if sp.key==HIT_HANDSCANNER && g.controls.scanner>=0 { continue }
         if sp.key==HIT_DRAWER && open { continue }

@@ -4,6 +4,7 @@ import {products,stations} from '../content/catalog.mjs'
 import {denominations} from '../content/rules.mjs'
 import {events} from '../content/world.mjs'
 import {money} from './ink.js'
+import {keyLabel,keyAction} from './keycaps.js'
 import {posClick} from './screens.js'
 
 const titles=['','Register','Shift book','ID checker','Bag groceries','Stockroom','Scanner','Cash drawer','Office','Print receipt','Card reader','Lucky Lung','Coffee','Fountain','Slush machine','Roller','Microwave','Refrigerator','Freezer','Cameras','Mop','Shopping basket','Self-checkout','Fuel register','Empty trash','Unpack case','Store sign','Payment','Ticket','Receipt','Shut valve','Breaker','Router','Mop spill','Shift book','Exit','Shelf','Stock','Pump','Drive-through','Knock','Security','Customer','Settings','Safe','Change tray','Hand scanner','Register','Recycling','Coffee','Keypad','Tap card','Bags','Door','Shopping cart','Lights']
@@ -11,6 +12,8 @@ const hardware=[HIT.spill,HIT.breaker,HIT.cooler,HIT.scanner,HIT.sign,HIT.stock,
 export function hitLabel(s,key,option){
   const {v}=s
   if(!key)return ''
+  const cap=keyLabel(s,key,option)
+  if(cap)return cap
   if(key>=200&&key<=207)return 'Take '+money(denominations[key-200])
   if(key>=100&&key<=104){
     const i=key-100,id=i===4?v[S.BOX_ID]:v[O.SKU+i]
@@ -44,6 +47,7 @@ export function hitAction(s,key,option,u,y) {
   }
   if(key===HIT.id)return task.kind==='id'?[A.id]:['ui','sale']
   if(key===HIT.sign)return phase===PH.closed?[A.open]:phase===PH.report?['ui','report']:[A.close]
+  if(key===HIT.receipt)return [A.next]
   if(key===HIT.print)return phase===PH.receipt&&v[S.RECEIPT]!==0?[A.next]:[A.print]
   if(key===HIT.card||key===HIT.cardSlot)return [A.tap]
   if(key===HIT.cash)return task.kind==='coins'?[A.pennies,50]:task.kind==='id'?[A.id]:[A.cash]

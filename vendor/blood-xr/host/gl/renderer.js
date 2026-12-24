@@ -379,6 +379,21 @@ export class GLRenderer {
     if (overlay.instanceCount > 0) gl.bufferSubData(gl.ARRAY_BUFFER, 0, overlay.inst, 0, overlay.instanceCount * abi.INSTANCE_STRIDE);
   }
 
+  /** Render an independent monoscopic view to an offscreen framebuffer. The
+   * normal frame keeps its own upload slot, target, views and GPU timer. */
+  drawCamera(x, target) {
+    if (this.lost) return;
+    const { gl } = this;
+    this.begin(x);
+    this.#upload(x, 1, false);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+    gl.viewport(0, 0, target.width, target.height);
+    this.#start();
+    this.#pass(x, 0, 0);
+    gl.bindVertexArray(null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
   /** Draws view 0 to the canvas. */
   drawFlat(x) {
     if (this.lost) return;

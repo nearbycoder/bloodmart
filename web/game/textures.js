@@ -1,3 +1,5 @@
+import {Security} from './security.js'
+import {switches,lcd} from './keycaps.js'
 import {S,L,O,I} from './ids.js'
 import {products} from '../content/catalog.mjs'
 import {labels,locations,decorations} from '../content/world.mjs'
@@ -5,8 +7,8 @@ import {loadArt,surface} from './ink.js'
 import {drawCell} from './wrappers.js'
 import {fascia,stamps} from './signage.js'
 import {falloff,glazing,material,skyline} from './surfaces.js'
-import {pointOfSale,talk,idCard,printReceipt,camera} from './screens.js'
-import {details,reflectedFacade,brickwork,sidewalk,channelLetters,pumpMeters,pegboard,tagSheet} from './details.js'
+import {pointOfSale,talk,idCard,printReceipt,lotteryTicket} from './screens.js'
+import {details,reflectedFacade,brickwork,sidewalk,channelLetters,pumpMeters,pegboard,tagSheet,kraft} from './details.js'
 import {chatter} from './guide.js'
 
 export async function makeTextures(renderer,store){
@@ -28,18 +30,23 @@ export async function makeTextures(renderer,store){
   set(24,channelLetters(logo))
   set(25,sidewalk())
   set(28,pegboard())
+  set(29,kraft(logo))
+  set(30,switches())
+  const devices=surface(352,544),ticket=surface(336,476)
+  let deviceState=null
   set(7,falloff())
   set(8,glazing())
   for(let i=9;i<=12;i++)set(i,material(i))
   const pos=surface(768,576),dialogue=surface(1120,300),menu=surface(1024,824)
   const live=surface(512,384),card=surface(608,368),tape=surface(360,648)
+  const security=new Security(store,renderer,live)
   const redraw=(index,fn,c,s,arg=logo)=>{fn(c,s,arg);set(index,c.canvas)}
   const ids=[-2,-2,-2,-2,-2]
-  let last=-1,motion=-1,weather=-1,clock=-1,person=-1,tid=-1,text=null,serial=-1,priv=-1,name='',cam=-1,screen=-1
+  let last=-1,motion=-1,weather=-1,clock=-1,person=-1,tid=-1,text=null,serial=-1,priv=-1,name=''
   const costs=new Int32Array(products.length*2)
   let pricePlace=-1,rival=-1,meter=null,exterior=-1,layout=-1,epoch=-1,notice='',warn=false
   const api={
-    logo,menu,live,pos,art,card,tape,
+    logo,menu,live,pos,art,card,tape,security,
     notice(message,alert=false){notice=message;warn=alert;last=-1},
     updateMenu:()=>set(15,menu.canvas),
     update(s,t){
@@ -48,11 +55,6 @@ export async function makeTextures(renderer,store){
       const plan=((s.v[S.SITE]*4+s.local(L.FLOOR))*2+s.v[S.LEFT])*16+(s.local(L.UPGRADES)&15)
       if(plan!==layout){s.bake(renderer);layout=plan}
       const {v}=s // baking may have grown the Wasm heap
-      const relay=Math.floor(t*4)
-      if(cam!==v[S.CAMERA]||relay!==screen) {
-        cam=v[S.CAMERA];screen=relay
-        redraw(16,camera,live,s,t)
-      }
       if(last===s.rev&&motion===s.flights)return
       last=s.rev;motion=s.flights
       const time=v[S.TIME_OF_DAY],minute=time<270?0:time<370?1:time<1060?2:time<1230?3:0
@@ -68,6 +70,11 @@ export async function makeTextures(renderer,store){
       if(weather!==v[S.WEATHER]||clock!==city){
         weather=v[S.WEATHER];clock=city
         set(19,skyline(v[S.SITE],time,weather))
+      }
+      const dev=[v[S.PHASE],v[S.PAID],v[S.TOTAL],v[S.BLACKOUT],v[S.OUTAGE],v[S.PUMP],v[S.PRICE_LOCK],v[S.FUEL],v[S.LOTTO],v[S.VIEW_ID],v[S.VERIFIED],v[S.LOOKUP],v[S.CODE],s.local(L.PUMPS),s.local(L.PRICE_GAS)]
+      if(!deviceState||dev.some((t,i)=>t!==deviceState[i])){
+        deviceState=dev
+        redraw(31,lcd,devices,s)
       }
       if(s.local(L.PUMPS)>0) {
         const meters=[s.local(L.PRICE_GAS),v[S.PUMP],v[S.GALLONS],v[S.FUEL],v[S.PRICE_LOCK],v[S.BLACKOUT]]
@@ -112,7 +119,7 @@ export async function makeTextures(renderer,store){
         text=words;person=v[S.SHOPPER];redraw(14,talk,dialogue,s)
       }
       const number=v[S.SERIAL]*100+v[S.SHOPPER]
-      if(tid!==number){tid=number;redraw(17,idCard,card,s)}
+      if(tid!==number){tid=number;redraw(17,idCard,card,s);redraw(32,lotteryTicket,ticket,s)}
       if(serial!==(v[S.RECEIPT]?-2:number)){
         serial=v[S.RECEIPT]?-2:number
         redraw(18,printReceipt,tape,s)

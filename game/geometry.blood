@@ -112,6 +112,16 @@ pub struct Kit {
     sky: bxr.MeshId
     eave: bxr.MeshId
     hose: bxr.MeshId
+    lead_left: bxr.MeshId
+    lead_right: bxr.MeshId
+    cap: bxr.MeshId
+    keytops: bxr.MaterialId
+    lcd: bxr.MaterialId
+    coupon: bxr.MaterialId
+    sack: bxr.MeshId
+    loop_handle: bxr.MeshId
+    ribbon: bxr.MeshId
+    kraft: bxr.MaterialId
     digits: bxr.MaterialId
     prices: bxr.MaterialId
     holes: bxr.MaterialId
@@ -207,6 +217,12 @@ pub fn Kit.new(mut w: bxr.World) -> Kit {
     }
     Kit {
         sky:w.mesh(horizon()),eave:w.mesh(canopy()),
+        sack:w.mesh(kraft_bag()),loop_handle:w.mesh(handle_loop()),ribbon:w.mesh(receipt_roll()),
+        kraft:mat(mut w,6.0,29,1.0,1.0,0.84),
+        lead_left:w.mesh(mirrored_leads()),lead_right:w.mesh(leads()),
+        cap:w.mesh(key_mesh()),keytops:mat(mut w,6.0,30,5.0,9.0,0.43),
+        coupon:mat(mut w,6.0,32,1.0,1.0,0.682),
+        lcd:mat(mut w,14.0,31,1.0,4.0,0.72,0.0,1.0,true),
         hose:w.mesh(rubber_hose()),digits:mat(mut w,14.0,26,3.0,4.0,0.83,0.0,1.0,true),
         prices:mat(mut w,6.0,27,20.0,18.0,0.63),holes:mat(mut w,23.0,28),
         letters:mat(mut w,20.0,24,1.0,1.0,0.7,0.0,1.0,true),

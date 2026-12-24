@@ -91,7 +91,7 @@ export function stamps(logo){
       type(c,'LUCKY',2,-41,67,milk,slab,208,'center',dark,8)
       type(c,'LUNG',0,10,72,red,slab,203,'center',milk,7)
       panel(c,-105,58,210,63,16,'#122d32')
-      type(c,'$20,000',0,90,47,aqua,mono,187)
+      if(i===27)type(c,'$20,000',0,90,47,aqua,mono,187)
     }else if(i===9||i===25){
       panel(c,4,6,248,244,13,dark)
       panel(c,21,19,214,63,7,'#89c4ae')

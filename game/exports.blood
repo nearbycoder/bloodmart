@@ -242,3 +242,21 @@ pub fn mart_package(h:u64, product:i32, mut out:[f32]) -> i32 {
     close(move lease,move s)
     index
 }
+
+/// Build the CCTV picture from this frame's poses. No display or billboard
+/// that belongs to the operator can recursively appear in a game camera.
+@export("mart_camera")
+pub fn mart_camera(h:u64,input:[f32],mut out:[u32],mut inst:[f32],mut draws:[u32],mut env:[f32]) {
+    let (lease,s) = open(h)
+    let f=bxr.input.Frame.decode(input)
+    s.world.capture(f,mut out,mut inst,mut draws,mut env)
+    let k=s.game.k
+    for j in 0..out[bxr.abi.OUT_DRAWS].to_u64() {
+        let first=j*bxr.abi.DRAW_STRIDE
+        let mat=draws[first+bxr.abi.DRAW_MATERIAL]
+        if mat==k.menu.raw || mat==k.bubble.raw || mat==k.monitor.raw {
+            draws[first+bxr.abi.DRAW_COUNT]=0
+        }
+    }
+    close(move lease,move s)
+}

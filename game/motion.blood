@@ -55,6 +55,7 @@ pub fn Plan.operate(mut p: Plan, hit: i32,x:f32=0.0) {
 }
 
 pub fn Plan.animate(mut p: Plan, mut w: bxr.World, s: Sim, t: f32, dt: f32, head: math.Vec3) {
+    p.spring(mut w,dt)
     let ev = s.v[S_INCIDENT]
     let dark = s.v[S_BLACKOUT] == 1
     let open = s.v[S_PHASE] == PH_OPEN
@@ -97,11 +98,14 @@ pub fn Plan.animate(mut p: Plan, mut w: bxr.World, s: Sim, t: f32, dt: f32, head
     w.set_shown(p.license,id)
     let drawer = w.pos(p.drawer)
     w.set_pos(p.drawer,v(drawer.x,drawer.y,approach(drawer.z,if change { 0.054 } else { -0.381 },12.45,dt)))
-    let slip = w.pos(p.receipt)
     let len = approach(w.scale(p.receipt).y,if paper { 0.219 } else { 0.001 },12.0,dt)
     w.set_shown(p.receipt,paper)
-    w.set_pos(p.receipt,v(slip.x,1.103+0.477*len,-0.248-0.145*len))
-    w.set_scale(p.receipt,v(0.115,len,1.0))
+    w.set_scale(p.receipt,v(0.115,len,len))
+    let ticket=s.v[S_LOTTO]==2 && open
+    let out=approach(w.scale(p.stub).y,if ticket {0.151} else {0.001},11.58,dt)
+    w.set_shown(p.stub,ticket)
+    w.set_scale(p.stub,v(0.107,out,out*0.352))
+    w.set_pos(p.stub,p.slot.sub(w.rot(p.stub).mul_vec3(v(0.0,out,0.0))))
     let gate = w.pos(p.door)
     let slide = (head.x-p.left).abs()<1.24 && (head.z+0.72).abs()<1.23
     let opened = slide || (p.open_for > 0.0 && p.activity == HIT_DOOR)

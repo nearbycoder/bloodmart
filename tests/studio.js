@@ -34,6 +34,7 @@ try {
   }
   function render(dt=1/60){
     step(dt)
+    textures.security.update(time)
     renderer.begin(x)
     renderer.drawFlat(x)
   }

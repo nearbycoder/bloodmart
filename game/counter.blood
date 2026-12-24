@@ -66,35 +66,12 @@ pub fn Plan.register(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
     for j in 0..3u64 {
         let _ = k.bulb(mut w,till.add(turn.mul_vec3(v(0.171+j.to_f32()*0.017,-0.19,0.048))),v(0.010,0.005,0.006),if j == 1 { 0x27ff92 } else { GOLD },turn)
     }
-    let _ = k.round(mut w,v(0.817*hand,0.974,-0.372),v(0.353,0.06,0.236),IVORY,pitch(-0.10))
-    let _ = k.detail(mut w,24,v(0.817*hand,1.008,-0.37),0.325,0.213,pitch(-1.47))
-    p.spot(HIT_KEYBOARD,v(0.817*hand,1.002,-0.37),v(0.354,0.07,0.235))
+    p.hardware(mut w,k,till,turn)
+    p.keyboard(mut w,k)
     p.cash_drawer(mut w,k)
-    // Paper bag, with a hollow interior and two loop handles
-    let bag = k.root(mut w,v(BAG_X*hand,0.942,BAG_Z))
-    p.bag = bag
-    let start = w.slots()
-    let brown: u32 = 0xc58955
-    let _ = k.box(mut w,v(0.0,0.003,0.0),v(0.278,0.006,0.25),0x7d4f38)
-    for side in [-1.0f32,1.0f32] {
-        let _ = k.box(mut w,v(side*0.141,0.104,0.0),v(0.006,0.208,0.246),brown,roll(-0.042*side))
-        let _ = k.box(mut w,v(0.0,0.104,side*0.124),v(0.286,0.208,0.007),0xe6af74,pitch(0.028*side))
-        let _ = k.box(mut w,v(0.0,0.187,side*0.129),v(0.287,0.018,0.006),0x9f5c35)
-        let _ = piece(mut w,k.hoop,k.plain,v(0.0,0.212,side*0.116),v(0.152,0.088,0.153),0x9f6741,pitch(HALF_PI))
-    }
-    let _ = k.detail(mut w,0,v(0.0,0.095,0.13),0.125,0.125)
-    attach_range(mut w,bag,start)
-    let _ = k.shade(mut w,v(BAG_X*hand,0.942,BAG_Z),0.465,0.404)
-    let _ = k.mark(mut w,22,v(BAG_X*hand,0.942,-0.423),0.181,0.05,pitch(-HALF_PI))
-    p.spot(HIT_BAG,v(BAG_X*hand,1.053,BAG_Z),v(0.31,0.24,0.267))
+    p.bagging(mut w,k)
     // Card and ID land flat on the change tray until the clerk picks one up.
-    let pin = v(0.366*hand,1.019,-0.25)
-    let angle = yaw(-0.32*hand).mul(pitch(-1.107))
-    let _ = k.round(mut w,pin,v(0.148,0.232,0.083),INK,angle)
-    let _ = k.detail(mut w,9,pin.add(angle.mul_vec3(v(0.0,0.0,0.043))),0.131,0.213,angle)
-    let _ = k.bulb(mut w,pin.add(angle.mul_vec3(v(0.0,0.102,0.046))),v(0.093,0.008,0.007),0x26ebc5,angle)
-    let _ = k.round(mut w,v(0.369*hand,0.967,-0.286),v(0.147,0.056,0.135),COAL,yaw(-0.32*hand))
-    p.spot(HIT_CARD,pin,v(0.162,0.252,0.099),angle)
+    p.payment_terminal(mut w,k)
     let plate = v(0.021*hand,0.951,-0.835)
     let _ = k.round(mut w,plate,v(0.218,0.022,0.181),0x242233)
     let _ = k.mark(mut w,63,plate.add(v(0.0,0.012,0.0)),0.156,0.037,pitch(-HALF_PI))
@@ -104,13 +81,7 @@ pub fn Plan.register(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
     p.license = piece(mut w,k.sheet,k.card,plate.add(v(0.0,0.016,0.0)),v(0.172,0.105,1.0),WHITE,pitch(-HALF_PI))
     p.spot(HIT_CASH,plate.add(v(0.0,0.025,0.0)),v(0.189,0.035,0.141))
     // Printer with dark mouth and a paper ribbon that rises on a sale.
-    let printer = v(0.645*hand,1.019,-0.26)
-    let _ = k.round(mut w,printer,v(0.157,0.151,0.19),COAL)
-    let _ = k.round(mut w,printer.add(v(0.0,0.026,0.0)),v(0.16,0.108,0.191),0x504a55)
-    let _ = k.box(mut w,printer.add(v(0.0,0.082,0.012)),v(0.126,0.008,0.026),BLACK)
-    let _ = k.mark(mut w,51,printer.add(v(0.0,0.019,0.097)),0.117,0.029)
-    p.receipt = piece(mut w,k.sheet,k.paper,printer.add(v(0.0,0.145,0.01)),v(0.116,0.216,1.0),WHITE,pitch(-0.3))
-    p.spot(HIT_PRINT,printer.add(v(0.0,0.039,0.0)),v(0.166,0.246,0.196))
+    p.thermal(mut w,k)
     // Lottery console, security CRT, store hours sign and fuel desk.
     p.terminals(mut w,k,s)
     let _ = k.shade(mut w,v(0.77*hand,0.943,-0.634),0.786,0.662)
@@ -141,14 +112,7 @@ pub fn Plan.cash_drawer(mut p: Plan, mut w: bxr.World, k: Kit) {
 
 pub fn Plan.terminals(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
     let d = p.side
-    let angle = yaw(0.43*d).mul(pitch(-0.21))
-    let at = v(-0.98*d,1.142,-0.65)
-    let _ = k.round(mut w,at,v(0.344,0.392,0.322),0x146555,angle)
-    let _ = k.round(mut w,at.add(angle.mul_vec3(v(0.0,0.063,0.143))),v(0.315,0.229,0.061),0x102833,angle)
-    let _ = k.detail(mut w,8,at.add(angle.mul_vec3(v(0.0,0.064,0.177))),0.28,0.202,angle)
-    let _ = k.box(mut w,at.add(angle.mul_vec3(v(0.0,-0.084,0.165))),v(0.242,0.018,0.013),INK,angle)
-    let _ = k.bulb(mut w,at.add(angle.mul_vec3(v(0.0,-0.13,0.167))),v(0.118,0.045,0.027),GOLD,angle)
-    p.spot(HIT_LOTTO,at,v(0.354,0.41,0.377),angle)
+    p.lottery(mut w,k)
     let crt = v(-1.364*d,1.303,-0.764)
     let tilt = yaw(0.682*d).mul(pitch(-0.094))
     let _ = k.round(mut w,crt,v(0.462,0.377,0.355),0x6d6662,tilt)
@@ -156,21 +120,19 @@ pub fn Plan.terminals(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
     let _ = piece(mut w,k.sheet,k.monitor,crt.add(tilt.mul_vec3(v(0.0,0.0,0.195))),v(0.389,0.28,1.0),WHITE,tilt)
     let _ = k.round(mut w,v(-1.364*d,1.017,-0.764),v(0.375,0.167,0.223),INK)
     p.spot(HIT_CAMERA,crt,v(0.495,0.412,0.404),tilt)
-    let pump = v(1.27*d,1.096,-0.68)
-    let f = yaw(-0.66*d).mul(pitch(-0.4))
-    let _ = k.round(mut w,pump,v(0.334,0.32,0.188),RED,f)
-    let _ = k.detail(mut w,25,pump.add(f.mul_vec3(v(0.0,0.0,0.097))),0.306,0.283,f)
-    p.spot(HIT_FUEL,pump,v(0.357,0.325,0.201),f)
+    p.fuel_desk(mut w,k)
     let sign = v(-0.625*d,1.124,-0.926)
     let _ = k.round(mut w,sign,v(0.363,0.172,0.032),INK,yaw(0.18*d))
     let _ = k.box(mut w,sign.add(v(0.0,-0.129,0.0)),v(0.032,0.108,0.032),INK)
     p.sign = k.mark(mut w,19,sign.add(v(0.008*d,0.0,0.019)),0.336,0.136,yaw(0.18*d))
     p.spot(HIT_SIGN,sign,v(0.39,0.196,0.062),yaw(0.18*d))
     let _ = k.round(mut w,v(-0.384*d,0.966,-0.866),v(0.196,0.05,0.114),0x4b2f34)
-    let _ = k.detail(mut w,1,v(-0.384*d,0.994,-0.865),0.179,0.092,pitch(-HALF_PI))
+    let _ = k.round(mut w,v(-0.384*d,0.992,-0.865),v(0.183,0.01,0.105),BLACK)
+    let _ = piece(mut w,k.sheet,k.lcd,v(-0.384*d,1.0,-0.865),v(0.154,0.076,1.0),WHITE,pitch(-HALF_PI),3.0)
+    let _ = k.bulb(mut w,v(-0.384*d,1.0,-0.817),v(0.138,0.006,0.004),0xff392b)
     p.spot(HIT_ID,v(-0.384*d,0.987,-0.866),v(0.202,0.071,0.148))
     // A mesh shopping basket and two folding handles.
-    let basket = v(1.48*d,0.957,-0.404)
+    let basket = v(1.562*d,0.957,-0.388)
     let _ = k.round(mut w,basket,v(0.413,0.031,0.268),RED)
     for side in [-1.0f32,1.0f32] {
         for j in 0..9u64 {

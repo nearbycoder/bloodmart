@@ -16,7 +16,7 @@
     "dev": "node tools/dev.mjs",
     "test": "node --test tests/*.test.mjs",
     "test:blood": "node tools/compile.mjs --test",
-    "test:browser": "node tests/browser.mjs",
+    "test:browser": "node tests/browser.mjs && node tests/hardware.mjs",
     "verify": "npm run compile && npm run test:blood && npm run build && npm test && npm run test:browser",
     "pretest": "npm run build"
   },

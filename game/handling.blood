@@ -66,7 +66,22 @@ pub fn infeed(i: u64, count: i32, side: f32, size: math.Vec3) -> math.Vec3 {
 }
 
 pub fn sack(i: u64, side: f32) -> math.Vec3 {
-    v((BAG_X+(i%2).to_f32()*0.102-0.051)*side,1.076+0.014*(i%3).to_f32(),BAG_Z-0.055+(i/2).to_f32()*0.109)
+    v((BAG_X+(i%2).to_f32()*0.134-0.067)*side,1.057,BAG_Z-0.056+(i/2).to_f32()*0.112)
+}
+
+/// Pack wide trays and bars on their edge. Height comes from the paper floor,
+/// so loading a saved transaction produces the same pose as dropping the item.
+priv fn tuck(mut w:bxr.World,item:Parcel,dest:math.Vec3,i:u64) {
+    let tall=item.size.x>0.136 && item.size.y<0.134
+    let size=item.size
+    let h=if tall {size.x} else {size.y}
+    let width=if tall {size.y} else {size.x}
+    let scale=std.f32.min(1.0,std.f32.min(0.131/width,0.107/size.z))
+    let lean=0.052*(i%2).to_f32()-0.026
+    let tilt=if tall {HALF_PI} else {0.0f32}
+    w.set_pos(item.e,v(dest.x,DECK+0.011+h*scale*0.5,dest.z))
+    w.set_rot(item.e,roll(tilt+lean))
+    w.set_scale(item.e,size.scale(scale))
 }
 
 pub fn Belt.load(mut b: Belt, mut w: bxr.World, k: Kit, i: u64, sku: i32, place: math.Vec3, packed: bool) {
@@ -90,6 +105,7 @@ pub fn Belt.load(mut b: Belt, mut w: bxr.World, k: Kit, i: u64, sku: i32, place:
     w.set_mesh(a.e,k.checkout_mesh(id))
     w.set_color(a.e,color(WHITE))
     w.set_rot(a.e,math.Quat.IDENTITY)
+    if packed { tuck(mut w,b.items[i],place,i) }
 }
 
 /// Called only when an order, preparation state or box count changes.
@@ -175,9 +191,7 @@ pub fn Belt.pack(mut b: Belt, mut w: bxr.World, mut s: Sim, i: u64, side: f32) -
     b.phys.release(a.body,math.Vec3.ZERO,math.Vec3.ZERO)
     b.phys.teleport(a.body,v(0.0,-5.0-i.to_f32(),0.0),math.Quat.IDENTITY)
     b.phys.lull(a.body)
-    w.set_pos(a.e,sack(i,side))
-    w.set_rot(a.e,roll(0.108*(i%2).to_f32()-0.054))
-    w.set_scale(a.e,a.size.scale(0.8))
+    tuck(mut w,a,sack(i,side),i)
     w.set_shown(a.shadow,false)
     w.haptic(bound(a.palm,0,1).to_u32(),0.25,56.0)
     w.sound(C_BAG.to_u32(),sack(i,side),0.77,1.0+0.024*i.to_f32())

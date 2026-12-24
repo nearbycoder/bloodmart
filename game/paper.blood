@@ -1,0 +1,101 @@
+/// The bag is a folded sheet, open at the top. Front and rear bows blend
+/// into the side gussets. Each corner shares the same top and bottom points.
+namespace bloodmart
+
+priv fn paper_strip(mut m:bxr.geo.Mesh,side:f32,fold:bool,inner:bool) {
+    let cols=if fold {18u64} else {32u64}
+    let levels=[0.0f32,0.046f32,0.152f32,0.21f32,0.451f32,0.692f32,0.926f32,0.977f32,1.0f32]
+    let first=m.vertex_count().to_u32()
+    let inside=if inner {-1.0f32} else {1.0f32}
+    for i in 0..levels.len {
+        let t=levels[i]
+        for j in 0..=cols {
+            let u=j.to_f32()/cols.to_f32()
+            let across=u*2.0-1.0
+            let edge=1.0-across.abs()
+            let bow=1.0-across*across
+            let lip=if i+1==levels.len && j%2==1 {0.0016f32} else {0.0f32}
+            let ripple=std.f32.sin((u*15.45+side*1.56)+t*1.319)
+            let y=0.195*t+lip+0.0043*bow*ripple*t
+            let width=0.142+0.009*t
+            let depth=0.111+0.012*t
+            let x=across*width*side
+            let z=side*(depth+bow*t*(0.0046+0.0032*ripple))
+            let shade=v(0.027*ripple*t,0.02,side)
+            if fold {
+                let crease=(0.004+0.015*t)*edge
+                x=side*(width-crease-0.002*bow*ripple)
+                z=-across*depth*side
+                shade=v(side,0.018,if across<0.0 { -side*0.266 } else { side*0.266 })
+            }
+            let front=if fold {u*0.102} else {u}
+            let a=if inner {u*0.104+0.882} else {front}
+            let _=m.vertex(v(x,y,z),shade.normalize_or_zero().scale(inside),a,t)
+            if i>0 && j>0 {
+                let a=first+((i-1)*(cols+1)+j-1).to_u32()
+                let b=a+cols.to_u32()+1
+                if inner {
+                    m.triangle(a,b+1,a+1)
+                    m.triangle(a,b,b+1)
+                } else {
+                    m.triangle(a,a+1,b+1)
+                    m.triangle(a,b+1,b)
+                }
+            }
+        }
+    }
+}
+
+pub fn kraft_bag() -> bxr.geo.Mesh {
+    let m=bxr.geo.Mesh.new()
+    for side in [-1.0f32,1.0f32] {
+        for inside in [false,true] {
+            paper_strip(mut m,side,false,inside)
+            paper_strip(mut m,side,true,inside)
+        }
+    }
+    m.recompute_normals()
+    m
+}
+
+pub fn handle_loop() -> bxr.geo.Mesh {
+    wire([v(-0.067,0.167,-0.002),v(-0.067,0.196,0.0),v(-0.059,0.223,0.002),
+        v(-0.036,0.248,0.002),v(-0.008,0.256,0.004),v(0.025,0.254,0.004),
+        v(0.053,0.239,0.002),v(0.066,0.209,0.0),v(0.067,0.165,-0.002)],0.0067,3,9)
+}
+
+pub fn Plan.bagging(mut p:Plan,mut w:bxr.World,k:Kit) {
+    let at=v(BAG_X*p.side,DECK+0.003,BAG_Z)
+    p.bag=k.root(mut w,at)
+    let start=w.slots()
+    let _=piece(mut w,k.sack,k.kraft,math.Vec3.ZERO,math.Vec3.ONE)
+    let _=k.box(mut w,v(0.0,0.0035,0.0),v(0.283,0.006,0.222),0x89503a)
+    for side in [-1.0f32,1.0f32] {
+        let _=piece(mut w,k.loop_handle,k.plain,v(0.0,0.0,0.12*side),math.Vec3.ONE,0xba7f48,pitch(-0.035*side))
+        for sign in [-1.0f32,1.0f32] {
+            let _=k.box(mut w,v(0.067*sign,0.171,0.11*side),v(0.027,0.032,0.002),0xc9955c)
+        }
+    }
+    attach_range(mut w,p.bag,start)
+    let _=k.shade(mut w,v(BAG_X*p.side,DECK+0.002,BAG_Z),0.485,0.414)
+    let _=k.mark(mut w,22,v(BAG_X*p.side,DECK+0.002,-0.433),0.154,0.035,pitch(-HALF_PI))
+    p.spot(HIT_BAG,v(BAG_X*p.side,1.053,BAG_Z),v(0.31,0.24,0.267))
+}
+
+pub fn receipt_roll() -> bxr.geo.Mesh {
+    let m=bxr.geo.Mesh.new()
+    for i in 0..=20u64 {
+        let t=i.to_f32()*0.05
+        let bend=0.052*std.f32.sin(3.14*t)-0.184*t*t*t
+        let n=v(0.0,-(0.163*std.f32.cos(3.14*t)-0.552*t*t),1.0).normalize_or_zero()
+        let a=m.vertex(v(-0.5,t,bend),n,0.0,t)
+        let b=m.vertex(v(0.5,t,bend),n,1.0,t)
+        if i!=0 {
+            m.triangle(a-2,b-2,b)
+            m.triangle(a-2,b,a)
+            m.triangle(a-2,b,b-2)
+            m.triangle(a-2,a,b)
+        }
+    }
+    m
+}

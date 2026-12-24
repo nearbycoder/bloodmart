@@ -24,6 +24,7 @@ pub fn valid_save(v: [i32]) -> bool {
     }
     if !valid(v[S_DATE],100000000) || !valid(v[S_SITES],SITES+1) || !valid(v[S_LAST_RANK],8) { return false }
     if !valid(v[S_REPUTATION],101) || !valid(v[S_GOAL],1000) || !valid(v[S_TIME_OF_DAY],1440) { return false }
+    if !valid(v[S_LOOKUP],6) || !valid(v[S_CODE],10000) { return false }
     if !valid(v[S_VOLUME],101) || !valid(v[S_TURN],3) || !valid(v[S_MOVE],2) || !valid(v[S_SEATED],2) { return false }
     if !valid(v[S_LEFT],2) || !valid(v[S_QUIET],2) || !valid(v[S_PARANORMAL],2) { return false }
     if !valid(v[S_CAMERA],4) || !valid(v[S_RATE],101) || !valid(v[S_PUMP],7) || !valid(v[S_GALLONS],19) { return false }

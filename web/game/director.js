@@ -230,7 +230,8 @@ export class Director {
     if([A.next,A.open,A.clear,A.cash,A.start].includes(a))this.history=[]
     if(a===A.teleport||a===A.home||a===A.start||a===A.visit)r.center(v[S.ZONE])
     if(a===A.settings&&[0,3,5].includes(x))r.center(v[S.ZONE])
-    if(a===A.id)this.show('sale')
+    if(a===A.lookup&&x===13)this.show('stockItem')
+    else if(a===A.id)this.show('sale')
     else if(a===A.close)this.show('report')
     else if(a===A.cash&&v[S.ACCEPTED]&&v[S.PHASE]===PH.open&&v[S.CHANGE]>0){
       if(!r.vr||this.page)this.show('change')
@@ -271,7 +272,7 @@ export class Director {
       this.version++
     }
     if(!r.vr)this.hud.pointer()
-    const live=this.page==='camera'?Math.floor(r.time*4):0
+    const live=this.page==='camera'?r.textures.security.rendered:0
     const pointing=r.vr&&this.page&&this.ledger.hover!==this.ledger.focus()
     if(!pointing&&!this.dirty&&this.seenRev===s.rev&&this.seenFlights===s.flights&&this.seenVersion===this.version&&this.seenFeed===live)return
     this.seenRev=s.rev;this.seenVersion=this.version;this.seenFlights=s.flights;this.seenFeed=live

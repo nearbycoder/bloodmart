@@ -1,0 +1,239 @@
+/// A real key has one face, a local axis and a return spring. The same slot
+/// indexes the corresponding printed legend, hit result and actuator.
+namespace bloodmart
+
+@derive(Copy)
+pub struct Switch {
+    key:i32
+    index:i32
+    e:bxr.Entity
+    home:math.Vec3
+    axis:math.Vec3
+    state:f32=0.0
+}
+
+pub fn key_mesh() -> bxr.geo.Mesh {
+    let m=bxr.geo.rounded_box(math.Vec3.ONE,0.123,2)
+    for i in 0..m.vertex_count() {
+        let a=m.position(i)
+        let front=a.z>0.319
+        let u=if front {0.5+a.x*1.03} else {0.017f32}
+        let t=if front {0.5+a.y*1.03} else {0.048f32}
+        m.set_uv(i,math.Vec2.new(saturate(u),saturate(t)))
+        let raised=1.0-0.147*(a.z+0.5)
+        m.set_position(i,v(a.x*raised,a.y*raised,a.z))
+    }
+    m
+}
+
+pub fn Plan.key(mut p:Plan,mut w:bxr.World,k:Kit,base:math.Vec3,q:math.Quat,
+    width:f32,height:f32,cols:u64,rows:u64,action:i32,offset:i32) {
+    let step=width/cols.to_f32()
+    let rise=height/rows.to_f32()
+    let gap=step*0.068
+    let depth=std.f32.min(0.021,0.32*step)
+    for i in 0..cols*rows {
+        let x=step*((i%cols).to_f32()+0.5)-width*0.50
+        let y=height*0.5-rise*((i/cols).to_f32()+0.5)
+        let at=base.add(q.mul_vec3(v(x,y,depth*0.22)))
+        let size=v(step-gap,rise-gap,depth)
+        let cap=piece(mut w,k.cap,k.keytops,at,size,WHITE,q,(offset+i.to_i32()).to_f32())
+        p.spot(action,at,v(step,rise,depth+0.002),q,i.to_i32()+1)
+        p.keys.push(Switch {key:action,index:i.to_i32()+1,e:cap,home:at,axis:q.mul_vec3(v(0.0,0.0,depth*0.55))})
+    }
+}
+
+pub fn Plan.spring(mut p:Plan,mut w:bxr.World,dt:f32) {
+    if p.key_time>0.0 { p.key_time-=dt }
+    for b in mut p.keys {
+        let down=p.key_time>0.0 && b.key==p.switch_bank && b.index==p.pushed
+        if !down && b.state<0.0005 {continue}
+        b.state=approach(b.state,if down {1.0} else {0.0},if down {64.0} else {22.0},dt)
+        w.set_pos(b.e,b.home.sub(b.axis.scale(b.state)))
+    }
+}
+
+pub fn Plan.keyboard(mut p:Plan,mut w:bxr.World,k:Kit) {
+    let d=p.side
+    let right=yaw(-0.228*d)
+    let tilt=right.mul(pitch(-0.139))
+    let q=tilt.mul(pitch(-HALF_PI))
+    let center=v(0.946*d,0.986,-0.342)
+    let _=k.round(mut w,v(0.946*d,0.955,-0.341),v(0.332,0.024,0.244),COAL,right)
+    let _=k.round(mut w,center,v(0.339,0.067,0.248),0xcebea6,tilt)
+    let point=center.add(q.mul_vec3(v(0.0,-0.008,0.031)))
+    let _=k.round(mut w,point,v(0.313,0.195,0.012),0x3a3437,q)
+    p.key(mut w,k,point.add(q.mul_vec3(v(0.0,0.0,0.006))),q,0.301,0.187,5,4,HIT_KEYBOARD,0)
+    let _=k.mark(mut w,44,center.add(q.mul_vec3(v(-0.081,0.103,0.035))),0.067,0.014,q)
+    for pin in 0..3u64 {
+        let lamp=if pin==1 {GOLD} else {0x36ffb9u32}
+        let _=k.bulb(mut w,center.add(q.mul_vec3(v(0.085+pin.to_f32()*0.015,0.105,0.034))),v(0.009,0.005,0.004),lamp,q)
+    }
+    p.spot(HIT_KEYBOARD,center,v(0.343,0.067,0.252),tilt)
+}
+
+pub fn Plan.payment_terminal(mut p:Plan,mut w:bxr.World,k:Kit) {
+    let pin=v(0.366*p.side,1.035,-0.257)
+    let q=yaw(-0.32*p.side).mul(pitch(-1.107))
+    let _=piece(mut w,k.cushion,k.plastic,pin,v(0.154,0.242,0.083),0x343442,q)
+    let _=k.round(mut w,pin.add(q.mul_vec3(v(0.0,0.0,0.024))),v(0.151,0.237,0.039),0x171724,q)
+    let _=k.round(mut w,pin.add(q.mul_vec3(v(0.0,0.064,0.045))),v(0.133,0.082,0.013),0x4c4d59,q)
+    let screen=pin.add(q.mul_vec3(v(0.0,0.064,0.052)))
+    let _=piece(mut w,k.sheet,k.lcd,screen,v(0.117,0.067,1.0),WHITE,q)
+    let _=k.bulb(mut w,pin.add(q.mul_vec3(v(0.0,0.108,0.047))),v(0.067,0.005,0.006),0x26ebc5,q)
+    let _=k.round(mut w,v(0.369*p.side,0.967,-0.286),v(0.147,0.056,0.135),COAL,yaw(-0.32*p.side))
+    // Contactless panel, magnetic stripe channel and chip slot.
+    let _=k.round(mut w,pin.add(q.mul_vec3(v(0.084,0.0,0.003))),v(0.016,0.226,0.057),0x282632,q)
+    let _=k.round(mut w,pin.add(q.mul_vec3(v(0.084,-0.039,0.027))),v(0.009,0.119,0.016),0x514945,q)
+    let _=k.round(mut w,pin.add(q.mul_vec3(v(0.0,-0.119,0.014))),v(0.094,0.012,0.017),INK,q)
+    let _=k.round(mut w,pin.add(q.mul_vec3(v(0.0,-0.127,0.014))),v(0.088,0.007,0.006),BLACK,q)
+    p.key(mut w,k,pin.add(q.mul_vec3(v(0.0,-0.042,0.044))),q,0.128,0.124,4,4,HIT_CARD,20)
+    p.spot(HIT_CARD,pin,v(0.162,0.252,0.088),q)
+}
+
+pub fn Plan.fuel_desk(mut p:Plan,mut w:bxr.World,k:Kit) {
+    let d=p.side
+    let pump=v(1.236*d,1.115,-0.731)
+    let q=yaw(-0.791*d).mul(pitch(-0.473))
+    let _=k.round(mut w,v(1.235*d,0.961,-0.731),v(0.239,0.055,0.209),0x3a2630,yaw(-0.791*d))
+    let _=k.round(mut w,pump,v(0.313,0.322,0.17),0xa42230,q)
+    let _=k.round(mut w,pump.add(q.mul_vec3(v(0.0,0.0,0.083))),v(0.296,0.298,0.041),0x441d26,q)
+    let _=k.round(mut w,pump.add(q.mul_vec3(v(0.0,0.078,0.102))),v(0.273,0.111,0.012),0x181826,q)
+    let _=piece(mut w,k.sheet,k.lcd,pump.add(q.mul_vec3(v(0.0,0.078,0.111))),v(0.249,0.094,1.0),WHITE,q,1.0)
+    p.key(mut w,k,pump.add(q.mul_vec3(v(0.0,-0.058,0.105))),q,0.253,0.156,3,3,HIT_FUEL,36)
+    p.spot(HIT_FUEL,pump,v(0.325,0.327,0.211),q)
+}
+
+pub fn Plan.thermal(mut p:Plan,mut w:bxr.World,k:Kit) {
+    let center=v(0.588*p.side,1.019,-0.362)
+    let body=k.root(mut w,center)
+    let start=w.slots()
+    let _=k.shade(mut w,v(0.0,-0.077,0.0),0.297,0.328)
+    let _=k.round(mut w,v(0.0,-0.066,0.0),v(0.144,0.025,0.168),INK)
+    let _=k.round(mut w,v(0.0,-0.003,0.0),v(0.157,0.131,0.191),0x35313f)
+    let _=k.round(mut w,v(0.0,0.024,0.0),v(0.16,0.081,0.193),0x514954)
+    let _=k.round(mut w,v(0.0,0.065,-0.042),v(0.156,0.029,0.102),0x292732)
+    let _=k.round(mut w,v(0.0,0.068,-0.041),v(0.151,0.026,0.096),0x4f464a)
+    let _=k.box(mut w,v(0.0,0.073,0.012),v(0.128,0.014,0.024),BLACK)
+    let _=k.round(mut w,v(0.0,0.066,0.056),v(0.158,0.029,0.075),0x4e4449,pitch(0.158))
+    let _=k.strut(mut w,v(-0.061,0.078,0.016),v(0.061,0.078,0.016),0.009,0x202028)
+    let _=piece(mut w,k.cube,k.metal,v(0.0,0.082,0.024),v(0.129,0.004,0.004),0x898187)
+    let _=k.mark(mut w,51,v(0.0,0.024,0.098),0.112,0.024)
+    let _=k.feature(mut w,11,v(0.0,-0.035,0.097),0.109,0.038)
+    let _=k.round(mut w,v(0.039,0.075,0.066),v(0.033,0.007,0.018),0x312c38,pitch(0.14))
+    let _=k.round(mut w,v(0.039,0.078,0.066),v(0.027,0.01,0.014),0x7f7771,pitch(0.14))
+    for i in 0..3u64 {
+        let _=k.bulb(mut w,v(-0.057+i.to_f32()*0.013,0.079,0.065),v(0.007,0.004,0.006),if i==0 {0x27ffcbu32} else {0x422433u32})
+    }
+    for side in [-1.0f32,1.0f32] {
+        let _=k.feature(mut w,11,v(0.0802*side,-0.028,-0.004),0.108,0.047,yaw(side*HALF_PI))
+        let _=k.round(mut w,v(0.081*side,0.015,0.045),v(0.01,0.017,0.056),INK)
+    }
+    attach_range(mut w,body,start)
+    p.receipt=piece(mut w,k.ribbon,k.paper,center.add(v(0.0,0.08,0.012)),v(0.115,0.001,0.001),WHITE,pitch(-0.249))
+    p.spot(HIT_PRINT,center,v(0.158,0.167,0.193))
+    p.spot(HIT_RECEIPT,center.add(v(0.0,0.19,-0.019)),v(0.121,0.223,0.062),pitch(-0.257))
+}
+
+pub fn leads() -> bxr.geo.Mesh {
+    let m=wire([v(0.406,1.016,-0.329),v(0.449,0.971,-0.391),v(0.475,0.949,-0.424),
+        v(0.518,0.947,-0.469),v(0.681,0.947,-0.493),v(0.754,0.953,-0.532),v(0.773,0.968,-0.626)],0.009,5,8)
+    m.append(wire([v(0.884,0.979,-0.426),v(0.879,0.954,-0.495),v(0.998,0.956,-0.531),
+        v(1.059,0.953,-0.615),v(0.898,0.985,-0.687),v(0.806,1.009,-0.677)],0.01),math.Transform.IDENTITY)
+    m.append(wire([v(0.86,1.22,-0.818),v(0.901,1.121,-0.816),v(0.911,1.044,-0.841),
+        v(0.891,0.992,-0.939),v(0.821,0.945,-0.962)],0.012),math.Transform.IDENTITY)
+    m
+}
+
+pub fn Plan.hardware(mut p:Plan,mut w:bxr.World,k:Kit,center:math.Vec3,q:math.Quat) {
+    let _=piece(mut w,if p.side<0.0 {k.lead_left} else {k.lead_right},k.plastic,math.Vec3.ZERO,math.Vec3.ONE,0x211924)
+    let bracket=k.root(mut w,center,q)
+    let from=w.slots()
+    let _=k.round(mut w,v(0.0,0.0,-0.059),v(0.421,0.302,0.052),0x272431)
+    let _=k.round(mut w,v(0.0,-0.029,-0.081),v(0.28,0.158,0.06),0x1f1e29)
+    let _=k.feature(mut w,11,v(0.0,0.095,-0.086),0.322,0.067,yaw(PI))
+    for x in [-1.0f32,1.0f32] {
+        let _=k.feature(mut w,11,v(0.257*x,0.041,-0.003),0.067,0.196,yaw(x*HALF_PI))
+        for y in [-0.154f32,0.154f32] {
+            let _=piece(mut w,k.rod,k.metal,v(0.223*x,y,-0.047),v(0.009,0.004,0.009),0x635b59,pitch(HALF_PI))
+        }
+    }
+    let _=k.round(mut w,v(-0.198,-0.191,0.046),v(0.054,0.016,0.012),0x161722)
+    let _=k.bulb(mut w,v(-0.211,-0.191,0.054),v(0.012,0.004,0.004),0x61fcd1)
+    attach_range(mut w,bracket,from)
+    // Ribbed bumpers protect the edges of the belt. The inspection plate and
+    // scanner have recessed bolts, rather than a painted dot.
+    let hand=p.side
+    for dx in [-0.806f32,-0.231f32] {
+        for z in [-0.809f32,-0.239f32] {
+            let _=piece(mut w,k.rod,k.metal,v(dx*hand,0.975,z),v(0.011,0.005,0.011),0x736964)
+            let _=k.box(mut w,v(dx*hand,0.978,z),v(0.007,0.001,0.002),INK,yaw(0.24))
+        }
+    }
+    for x in [-0.157f32,0.157f32] {
+        for z in [-0.17f32,0.17f32] {
+            let _=k.box(mut w,v(x,0.967,READER_Z+z),v(0.009,0.001,0.002),BLACK,yaw(0.66*x*10.0))
+            let _=k.box(mut w,v(x,0.967,READER_Z+z),v(0.002,0.001,0.009),BLACK,yaw(0.66*x*10.0))
+        }
+    }
+    for side in [-1.0f32,1.0f32] {
+        let _=k.box(mut w,v(0.144*side,0.976,READER_Z),v(0.006,0.004,0.205),0x5c4556)
+        for n in 0..5u64 {
+            let _=k.round(mut w,v(0.115*side,0.977,READER_Z+0.133-0.005*n.to_f32()),v(0.031,0.004,0.003),0x59424c)
+        }
+    }
+}
+
+pub fn mirrored_leads() -> bxr.geo.Mesh {
+    let m=leads()
+    for i in 0..m.vertex_count() {
+        let p=m.position(i)
+        m.set_position(i,v(-p.x,p.y,p.z))
+    }
+    for t in 0..m.triangle_count() {
+        let first=t*3
+        let a=m.indices[first]
+        m.indices[first]=m.indices[first+1]
+        m.indices[first+1]=a
+    }
+    m.recompute_normals()
+    m
+}
+
+pub fn Plan.lottery(mut p:Plan,mut w:bxr.World,k:Kit) {
+    let d=p.side
+    let q=yaw(0.468*d).mul(pitch(-0.182))
+    let at=v(-0.993*d,1.141,-0.644)
+    let root=k.root(mut w,at,q)
+    let start=w.slots()
+    let green:u32=0x166357
+    let _=piece(mut w,k.cushion,k.plastic,v(0.0,-0.024,0.0),v(0.342,0.354,0.304),0x114e46)
+    let _=k.round(mut w,math.Vec3.ZERO,v(0.335,0.357,0.309),green)
+    let _=k.round(mut w,v(0.0,0.094,0.025),v(0.349,0.248,0.287),0x16816a)
+    let _=k.round(mut w,v(0.0,0.089,0.166),v(0.316,0.221,0.044),0x13353a)
+    let _=k.round(mut w,v(0.0,0.089,0.182),v(0.298,0.211,0.019),0x09262a)
+    let _=k.detail(mut w,8,v(0.0,0.09,0.194),0.279,0.194)
+    let _=piece(mut w,k.sheet,k.lcd,v(0.0,0.037,0.197),v(0.185,0.04,1.0),WHITE,math.Quat.IDENTITY,2.0)
+    let _=k.round(mut w,v(0.0,-0.081,0.154),v(0.255,0.082,0.063),0x0a3c38)
+    let _=k.round(mut w,v(0.0,-0.08,0.181),v(0.208,0.027,0.022),BLACK)
+    let _=piece(mut w,k.cube,k.metal,v(0.0,-0.068,0.193),v(0.198,0.006,0.005),0xb3c4bf)
+    let button=k.round(mut w,v(0.0,-0.139,0.164),v(0.116,0.036,0.041),0xeca02a)
+    p.slide(w,button,HIT_LOTTO,v(0.0,0.0,-0.008))
+    for side in [-1.0f32,1.0f32] {
+        let _=k.feature(mut w,11,v(0.175*side,0.077,0.041),0.123,0.091,yaw(HALF_PI*side))
+        for j in 0..3u64 {
+            let _=k.bulb(mut w,v(side*(0.097+j.to_f32()*0.017),-0.136,0.157),v(0.007,0.012,0.008),if j==1 {0x317958u32} else {GOLD})
+        }
+        let _=k.box(mut w,v(0.165*side,0.092,0.146),v(0.012,0.239,0.047),0xe8ae44)
+    }
+    let _=k.round(mut w,v(0.0,0.189,0.039),v(0.285,0.076,0.077),0x166456)
+    let _=k.mark(mut w,52,v(0.0,0.242,0.068),0.238,0.056)
+    let _=k.round(mut w,v(0.0,0.242,0.052),v(0.257,0.064,0.024),INK)
+    attach_range(mut w,root,start)
+    let _=k.round(mut w,at.add(v(0.0,-0.182,0.0)),v(0.293,0.039,0.247),0x262231,yaw(0.468*d))
+    let stub=at.add(q.mul_vec3(v(0.0,-0.083,0.194)))
+    let angle=q.mul(pitch(-1.188))
+    p.stub=piece(mut w,k.ribbon,k.coupon,stub,v(0.109,0.002,0.003),WHITE,angle)
+    p.slot=stub
+    p.spot(HIT_LOTTO,at,v(0.354,0.421,0.394),q)
+}

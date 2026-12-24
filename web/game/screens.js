@@ -115,44 +115,57 @@ export function printReceipt(c,store) {
   type(c,'SEE YOU TOMORROW',180,610,19,dark,mono)
 }
 export const cameraNames=['TILL','ENTRY','AISLES','FREEZER']
-export function camera(c,store,t) {
-  const {v}=store,slot=v[S.CAMERA],alarm=slot===2&&v[S.PROBLEM]===T.suspect&&v[S.FLAGGED]===2,ghost=slot===3&&v[S.INCIDENT]===EV.ghost
-  const rng=random(383+Math.floor(t*4))
-  c.fillStyle='#092625';c.fillRect(0,0,512,384)
-  const accent=alarm||ghost?'#ff5049':'#79efba'
-  c.save()
-  c.translate(256,187);c.scale(1,.73);c.rotate(-.235);c.translate(-256,-187)
-  for(let i=0;i<14;i++)for(let j=0;j<11;j++){
-    c.fillStyle=(i+j)%2?'#244341':'#213e3a';c.fillRect(i*48-88,j*48-77,47,47)
+export function camera(c,store,t,image){
+  const {v}=store,slot=v[S.CAMERA],suspect=slot===2&&v[S.PROBLEM]===T.suspect
+  const alarm=suspect&&v[S.FLAGGED]===2,ghost=slot===3&&v[S.INCIDENT]===EV.ghost
+  const rng=random(383+Math.floor(t*6)),off=v[S.BLACKOUT]
+  const accent=alarm||ghost?'#ffb64c':'#79efba'
+  c.fillStyle='#051618';c.fillRect(0,0,512,384)
+  if(image&&!off) {
+    c.save()
+    c.translate(0,352);c.scale(1,-1)
+    c.filter='grayscale(92%) contrast(126%) brightness(123%)'
+    c.drawImage(image,0,0,512,324)
+    c.restore()
+    c.globalCompositeOperation='multiply'
+    c.fillStyle='#91ecdf';c.fillRect(0,0,512,384)
+    c.globalCompositeOperation='source-over'
+    const shade=c.createRadialGradient(256,192,68,256,192,321)
+    shade.addColorStop(0,'#092c2510');shade.addColorStop(.68,'#082d301f');shade.addColorStop(1,'#041421d1')
+    c.fillStyle=shade;c.fillRect(0,0,512,384)
   }
-  const fixture=(x,y,w,h,color='#345f58')=>{
-    c.fillStyle='#163036';c.fillRect(x+7,y+12,w,h)
-    c.fillStyle=color;c.fillRect(x,y,w,h)
-    c.strokeStyle='#4a8e7a';c.lineWidth=3;c.strokeRect(x,y,w,h)
-    for(let i=0;i<Math.floor(w/26);i++)for(let j=0;j<Math.floor(h/25);j++){
-      c.fillStyle='#142a26';c.fillRect(x+i*26+4,y+j*25+4,19,17)
-      c.fillStyle='#62947a';c.fillRect(x+i*26+5,y+j*25+4,17,4)
-    }
+  if(!image||ghost)for(let i=0;i<1700;i++) {
+    c.fillStyle=i%3?'#b8ebde32':'#14233c28';c.fillRect(rng()*512,rng()*384,rng()*(ghost?12:5),1)
   }
-  if(slot===0){fixture(12,213,580,89);fixture(13,-24,113,80);fixture(385,42,98,59)}
-  else if(slot===1){fixture(213,-18,255,125);fixture(-30,266,301,76)}
-  else if(slot===2){for(const x of [29,339])fixture(x,-50,151,482)}
-  else {fixture(-1,-114,510,218);fixture(0,312,214,91)}
-  function figure(x,y,ink){
-    dot(c,x+16,y+43,47,'#132d28',31);dot(c,x,y+17,38,ink,29)
-    dot(c,x,y-7,25,'#132622');dot(c,x,y-11,21,ink)
-    dot(c,x-30,y+48,8,ink);dot(c,x+32,y+50,9,ink)
-  }
-  if(v[S.SHOPPER]>=0)figure(268+6*Math.sin(2*t),168+5*Math.cos(1.6*t),ghost||alarm?accent:'#9cdebd')
-  if(slot===0)figure(247,331,'#609d91')
-  if(slot===1)figure(90,103+68*Math.sin(t*.6),'#87aa99')
-  if(ghost)figure(127,168,'#dcfff5')
+  c.fillStyle='#00000043'
+  for(let y=0;y<384;y+=4)c.fillRect(0,y,512,1.35)
+  c.fillStyle='#071c1af3';c.fillRect(0,0,512,46);c.fillRect(0,338,512,46)
+  dot(c,27,24,8,off?'#7c7661':'#ff413d')
+  type(c,'CAM 0'+slot+' / '+cameraNames[slot],48,23,24,mint,mono,298,'left')
+  type(c,clock24(v[S.TIME_OF_DAY]),489,23,25,mint,mono,116,'right')
+  if(!image)type(c,off?'NO POWER':'TUNING…',256,194,45,mint,mono,384)
+  type(c,off?'OFFLINE':ghost?'SIGNAL REPEATING':alarm?'UNPAID ITEM':suspect?'RECEIPT VISIBLE':'LIVE FEED',256,360,32,accent,condensed,460)
+}
+
+// This is a fictional game prop. All of the perforations, the stock number
+// and the barcode belong to one transaction in one branch.
+export function lotteryTicket(c,s,logo){
+  const {v}=s
+  const id=v[S.SERIAL]*461+v[S.DAY]*3043+v[S.SITE]*6923
+  c.fillStyle='#fff2c6';c.fillRect(0,0,336,476)
+  c.fillStyle='#136a56';c.fillRect(0,0,336,142)
+  c.drawImage(logo,9,19,87,104)
+  c.save();c.translate(205,63);c.rotate(-.08)
+  type(c,'LUCKY',0,-23,56,milk,slab,199)
+  type(c,'LUNG',0,31,61,'#ffca32',slab,189)
   c.restore()
-  for(let i=0;i<3750;i++){c.fillStyle=i%3?'#b8ebde32':'#14233c28';c.fillRect(rng()*512,rng()*384,1+rng()*2,1)}
-  c.fillStyle='#00000040';for(let y=0;y<384;y+=4)c.fillRect(0,y,512,2)
-  c.fillStyle='#071c1a';c.fillRect(0,0,512,53);c.fillRect(0,318,512,66)
-  dot(c,28,28,8,'#ff413d')
-  type(c,'CAM 0'+slot+' / '+cameraNames[slot],49,28,26,mint,mono,303,'left')
-  type(c,clock24(v[S.TIME_OF_DAY]),489,28,26,mint,mono,113,'right')
-  type(c,ghost?'SIGNAL REPEATING':alarm?'UNPAID ITEM':slot===2&&v[S.PROBLEM]===T.suspect?'RECEIPT VISIBLE':'LIVE FEED',256,350,38,accent,condensed,457)
+  type(c,'INSTANT WIN   •   $2',168,182,37,'#a02534',condensed,302)
+  for(let j=0;j<3;j++){
+    const x=64+104*j
+    dot(c,x,259,48,'#ce9f32')
+    dot(c,x,259,41,'#939599')
+    type(c,'?',x,259,58,'#eee9db',display,73)
+  }
+  type(c,'DO NOT INHALE',168,337,28,dark,mono,252)
+  barcode(c,16,365,304,100,String(id).padStart(12,'0'),true)
 }

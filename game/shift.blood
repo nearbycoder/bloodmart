@@ -148,6 +148,7 @@ pub fn Sim.act(mut s: Sim, a: i32, x: i32, y: i32) -> bool {
         return s.tell(N_ON, C_TAP)
     }
     if s.v[S_PAUSE] == 1 { return false }
+    if a == A_LOOKUP { return s.lookup(x) }
     if a == A_OPEN { return s.open_shift() }
     if a == A_CLOSE { return s.settle() }
     if a == A_NEXT { return s.next_customer() }
@@ -169,4 +170,30 @@ pub fn Sim.act(mut s: Sim, a: i32, x: i32, y: i32) -> bool {
     if (a >= A_UPGRADE && a <= A_LABEL) || a == A_LAYOUT { return s.management(a, x, y) }
     if (a >= A_SCAN && a <= A_LOTTO) || a == A_SWITCHCASH { return s.till(a, x, y) }
     false
+}
+
+
+/// The four printed digits on the price rail can also be entered by hand.
+/// A successful check selects the stock record but never changes a basket.
+pub fn Sim.lookup(mut s:Sim,key:i32) -> bool {
+    if s.v[S_BLACKOUT]>0 { return s.no(N_POWER) }
+    if key==10 || key==11 {
+        s.v[S_LOOKUP]=if key==10 {1} else {0}
+        s.v[S_CODE]=0
+    } else if key==12 {
+        s.v[S_LOOKUP]=std.num.max(0,s.v[S_LOOKUP]-1)
+        s.v[S_CODE]/=10
+    } else if key==13 {
+        let id=s.v[S_CODE]-1
+        if !valid(id,PRODUCTS) { return s.no(N_MISSING) }
+        s.v[S_SELECTED]=id
+        s.v[S_LOOKUP]=0
+        s.v[S_CODE]=0
+        return s.tell(N_SELECT,C_BEEP)
+    } else {
+        if !valid(key,10) || s.v[S_LOOKUP]>=5 { return s.no(N_RANGE) }
+        s.v[S_LOOKUP]=std.num.max(1,s.v[S_LOOKUP])+1
+        s.v[S_CODE]=(s.v[S_CODE]*10+key)%10000
+    }
+    s.tell(N_SELECT,C_TAP)
 }

@@ -265,3 +265,34 @@ export function tagSheet(products,s,custom){
     type(c,String(id+1).padStart(4,'0'),104,43,10,dark,mono,31)
   }).canvas
 }
+
+export function kraft(logo){
+  const c=surface(672,448),r=random(167)
+  const gradient=c.createLinearGradient(0,0,671,0)
+  for(const [x,color] of [[0,'#b38252'],[.024,'#d3a874'],[.108,'#ce995f'],[.24,'#e5b57e'],[.5,'#deae70'],[.864,'#dcaa71'],[.937,'#cb965f'],[1,'#af7442']])gradient.addColorStop(x,color)
+  c.fillStyle=gradient;c.fillRect(0,0,672,448)
+  for(let j=0;j<2400;j++){
+    const x=r()*672,y=r()*448
+    c.fillStyle=j%2?'#62311d16':'#fff0b528'
+    c.fillRect(x,y,2+r()*21,.45+r()*.68)
+  }
+  for(let i=0;i<24;i++){
+    const x=r()*672,y=r()*448
+    const l=r()*76
+    polygon(c,[[x,y],[x-3+r()*7,y+3],[x+l,y+26],[x+l+6,y+26]],i%2?'#ffecc120':'#773f221a')
+  }
+  c.globalCompositeOperation='multiply'
+  c.globalAlpha=.865
+  c.drawImage(logo,240,60,189,211)
+  c.globalAlpha=1
+  c.save();c.translate(327,301);c.transform(1,0,-.18,1,0,0)
+  type(c,'BLOODMART',0,0,56,'#ad2725',slab,391)
+  c.restore()
+  type(c,'THANK YOU FOR SHOPPING LOCAL',336,354,24,'#9d3a27',condensed,359)
+  type(c,'REUSE • RECYCLE',336,397,17,'#905336',mono,208)
+  c.globalCompositeOperation='source-over'
+  c.fillStyle='#a0653734';c.fillRect(0,351,672,1);c.fillRect(0,0,672,21)
+  c.fillStyle='#fff1c04f';c.fillRect(0,21,672,3)
+  grit(c,39,r)
+  return c.canvas
+}

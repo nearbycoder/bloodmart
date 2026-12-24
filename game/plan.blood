@@ -62,6 +62,8 @@ pub struct Plan {
     visitor: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
     rodent: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
     drawer: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
+    stub:bxr.Entity=bxr.Entity {slot:0,gen:0}
+    slot:math.Vec3=math.Vec3.ZERO
     receipt: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
     bag: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
     lid: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
@@ -69,6 +71,10 @@ pub struct Plan {
     old_rev: i32 = -1
     old_signal: i32 = -1
     open_for: f32 = 0.0
+    keys:Vec<Switch>=[]
+    switch_bank:i32=0
+    pushed:i32=0
+    key_time:f32=0.0
     switch_at:f32=0.0
     activity: i32 = 0
     flash: f32 = 0.0
