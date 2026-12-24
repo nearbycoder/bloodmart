@@ -206,7 +206,11 @@ pub fn Belt.advance(mut b: Belt, mut w: bxr.World, mut s: Sim, dt: f32, side: f3
             b.items[i].age += dt
             let eased = t*t*(3.0-2.0*t)
             let scan = a.flight == A_SCAN
-            let end = if scan { v(0.0,0.991+a.size.y*0.5,READER_Z) } else { sack(i,side) }
+            // A separate resting point for each line keeps a four-item order
+            // pickable even when the clerk scans everything before bagging.
+            let dx = if s.v[S_LINES]<=1 { 0.0f32 } else { (0.097-(i%2).to_f32()*0.194)*side }
+            let dz = if s.v[S_LINES]<=2 { 0.0f32 } else { (i/2).to_f32()*0.132-0.066 }
+            let end = if scan { v(dx,0.991+a.size.y*0.5,READER_Z+dz) } else { sack(i,side) }
             point = a.launch.lerp(end,eased)
             let arc = std.f32.sin(t*PI)
             point.y += arc * if scan { 0.098 } else { 0.21 }

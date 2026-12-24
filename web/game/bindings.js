@@ -1,0 +1,76 @@
+import {S,A,O,M,PH,PAY,T,HIT,EV} from './ids.js'
+import {brand,description,guide,cart,stockFor} from './guide.js'
+import {products,stations} from '../content/catalog.mjs'
+import {denominations} from '../content/rules.mjs'
+import {events} from '../content/world.mjs'
+import {money} from './ink.js'
+import {posClick} from './screens.js'
+
+const titles=['','Register','Shift book','ID checker','Bag groceries','Stockroom','Scanner','Cash drawer','Office','Print receipt','Card reader','Lucky Lung','Coffee','Fountain','Slush machine','Roller','Microwave','Refrigerator','Freezer','Cameras','Mop','Shopping basket','Self-checkout','Fuel register','Empty trash','Unpack case','Store sign','Payment','Ticket','Receipt','Shut valve','Breaker','Router','Mop spill','Shift book','Exit','Shelf','Stock','Pump','Drive-through','Knock','Security','Customer','Settings','Safe','Change tray','Hand scanner','Register','Recycling','Coffee','Keypad','Tap card','Bags','Door','Shopping cart','Lights']
+const hardware=[HIT.spill,HIT.breaker,HIT.cooler,HIT.scanner,HIT.sign,HIT.stock,HIT.door,HIT.basket,HIT.pos,HIT.router,HIT.person,HIT.manage,HIT.mop,HIT.camera,HIT.freezer,HIT.valve,HIT.trash]
+export function hitLabel(s,key,option){
+  const {v}=s
+  if(!key)return ''
+  if(key>=200&&key<=207)return 'Take '+money(denominations[key-200])
+  if(key>=100&&key<=104){
+    const i=key-100,id=i===4?v[S.BOX_ID]:v[O.SKU+i]
+    if(!products[id])return ''
+    return (i===4?'Stock ':v[O.SCANNED+i]?'Bag ':'Scan ')+brand(s,id)
+  }
+  const ev=v[S.INCIDENT]
+  if(hardware[ev]===key)return events[ev].action
+  if(key===HIT.cash)return v[S.RESTRICTED]&&!v[S.VERIFIED]?'Check ID':v[S.METHOD]===PAY.card?'Tap card':v[S.METHOD]===PAY.coins?'Count pennies':'Take '+money(v[S.TENDER])
+  if(key===HIT.shelf&&option>=0)return description(s,option)
+  if(key===HIT.sign)return v[S.PHASE]===PH.closed?'Open store':'Close store'
+  if(key===HIT.pump)return 'Pump '+option
+  return titles[key]||''
+}
+export function hitAction(s,key,option,u,y) {
+  const {v}=s,phase=v[S.PHASE],task=guide(s),ev=v[S.INCIDENT]
+  const current=v[S.BOX_ID],id=v[S.SELECTED]
+  if(key>=200&&key<208)return [A.denom,key-200]
+  if(key===104)return current>=0?[A.stock,current,Math.min(2,products[current].station)===products[current].station?products[current].station:0]:['ui','stock']
+  if(key===HIT.menu)return ['toggle']
+  if(key===HIT.terminal)return ['ui','sale']
+  if(key===HIT.pos)return posClick(s,u,y)
+  if(ev>=0&&key===hardware[ev]&&(key!==HIT.camera||v[S.CAMERA]===3)&&ev!==EV.inspection)return [A.fix,ev]
+  if(key===HIT.scanner){
+    const line=cart(s).find(l=>l.cooked&&!l.scanned&&!l.flying)
+    return line?[A.scan,line.row]:['ui','sale']
+  }
+  if(key===HIT.bag){
+    const line=cart(s).find(l=>l.scanned&&!l.bagged&&!l.flying)
+    return line?[A.bag,line.row]:['ui','sale']
+  }
+  if(key===HIT.id)return task.kind==='id'?[A.id]:['ui','sale']
+  if(key===HIT.sign)return phase===PH.closed?[A.open]:phase===PH.report?['ui','report']:[A.close]
+  if(key===HIT.print)return phase===PH.receipt&&v[S.RECEIPT]!==0?[A.next]:[A.print]
+  if(key===HIT.card||key===HIT.cardSlot)return [A.tap]
+  if(key===HIT.cash)return task.kind==='coins'?[A.pennies,50]:task.kind==='id'?[A.id]:[A.cash]
+  if(key===HIT.drawer||key===HIT.change)return v[S.ACCEPTED]&&phase===PH.open?
+    (task.kind==='give'?[A.give]:['ui','change']):task.kind==='cash'?[A.cash]:['ui','sale']
+  if(key===HIT.lotto)return task.kind==='lotto'?[A.lotto]:['ui','lottery']
+  if(key===HIT.box)return v[S.BOX_ID]>=0?['focus',v[S.BOX_ID]]:stockFor(s,id)
+  if(key===HIT.cooler||key===HIT.freezer||key===HIT.shelf){
+    const station=key===HIT.shelf?0:key===HIT.cooler?1:2
+    if(current>=0&&v[S.BOX_QTY]>0)return [A.stock,current,station]
+    return option>=0?['focus',option]:['ui','stock']
+  }
+  if(key>=HIT.coffee&&key<=HIT.oven){
+    const station=3+key-HIT.coffee
+    if(v[S.MACHINE]===station)return [A.stop]
+    const line=cart(s).find(l=>!l.cooked&&l.product.station===station)
+    return line?[A.prepare,line.row,station]:['ui','kitchen']
+  }
+  if(key===HIT.pump)return task.kind==='fuel'?[A.pump,option]:['ui','fuel']
+  if(key===HIT.mop||key===HIT.spill)return [A.mop]
+  if(key===HIT.trash)return [A.trash]
+  if(key===HIT.door)return [A.teleport,v[S.ZONE]===5?1:5]
+  if(key===HIT.person&&phase===PH.receipt)return [A.next]
+  const section={
+    [HIT.fuel]:'fuel',[HIT.manage]:'manager',[HIT.stock]:'stock',[HIT.camera]:'camera',
+    [HIT.kiosk]:'kiosk',[HIT.window]:'kiosk',[HIT.router]:'incident',[HIT.valve]:'incident',
+    [HIT.breaker]:'incident',[HIT.basket]:'sale',[HIT.person]:'sale',[HIT.keyboard]:'sale'
+  }[key]
+  return section?['ui',section]:null
+}

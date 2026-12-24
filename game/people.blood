@@ -17,6 +17,8 @@ pub struct Person {
     delta: [math.Vec3;16] = [math.Vec3.ZERO;16]
     blink: f32 = 0.0
     lips: f32 = 0.0
+    eye_x: f32 = 0.0
+    eye_y: f32 = 0.0
     smile: f32 = 0.0
     frown: f32 = 0.0
     look: f32 = 0.0
@@ -85,6 +87,10 @@ pub fn Person.animate(mut b: Person, mut w: bxr.World, t: f32, elapsed: f32, ang
     let hand = if b.role>=3 { saturate(1.0-walk*1.753)*0.758 } else { b.present }
     let heel = gait.abs()*walk
     b.blink = saturate((std.f32.sin(q*1.861)-0.988)*97.0)
+    let glance = saturate(elapsed/0.65)
+    let eye_dart = std.f32.sin(3.43*q)*0.026
+    b.eye_x = std.f32.clamp((b.look*0.057-head)*glance*1.64+eye_dart,-0.34,0.34)
+    b.eye_y = std.f32.clamp((b.lean*0.103-0.049*fast+0.13*gesture)*glance-0.013,-0.25,0.25)
     b.lips = speak
     b.smile = saturate(0.155+0.108*oscillation-anger+0.747*b.mood)
     b.frown = saturate(1.252*anger-0.66*b.mood)
@@ -133,4 +139,9 @@ pub fn Person.write(b: Person, mesh: u32, mut out: [f32]) {
     out[first+129]=b.lips
     out[first+130]=b.smile
     out[first+131]=b.frown
+    let eye=b.model.to_u64()*3
+    for i in 0..3u64 { out[first+136+i]=EYE_PIVOTS[eye+i] }
+    out[first+139]=b.eye_x
+    out[first+140]=b.eye_y
+    out[first+141]=b.model.to_f32()
 }

@@ -59,7 +59,7 @@ export class Company {
     for(let i=0;i<SLOTS;i++) {
       const off=i*STRIDE+132,id=this.poses[off],mesh=this.poses[off+1],role=this.roles[i]
       if(id<0){role.id=-1;continue}
-      const far=this.poses[off+2]>(role.far?2.19:2.52)
+      const far=this.poses[off+2]>(role.far?2.485:2.862)
       if(role.id===id&&role.far===far)continue
       role.id=id;role.far=far
       const set=data=>{

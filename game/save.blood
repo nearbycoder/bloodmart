@@ -2,33 +2,70 @@
 /// damaged save before it can become an array subscript in gameplay code.
 namespace bloodmart
 
+pub fn absent_or(n: i32, count: u64) -> bool { n == -1 || valid(n, count) }
+
 pub fn valid_save(v: [i32]) -> bool {
     if v.len != WORDS || v[S_VERSION] != VERSION { return false }
+    if !valid(v[S_NEXT_A],PEOPLE) || !valid(v[S_NEXT_B],PEOPLE) { return false }
     if !valid(v[S_MODE], MODES) || !valid(v[S_SITE], SITES) || !valid(v[S_RANK], 8) { return false }
     if !valid(v[S_PHASE],6) || !valid(v[S_CHALLENGE],CHALLENGES) || !valid(v[S_LINES],5) { return false }
-    if !valid(v[S_SHOPPER] + 1, PEOPLE + 1) || !valid(v[S_INCIDENT] + 1, EVENTS + 1) { return false }
-    if !valid(v[S_SELECTED],PRODUCTS) || !valid(v[S_BOX_ID] + 1, PRODUCTS + 1) || !valid(v[S_STOCK_TASK] + 1, PRODUCTS + 1) { return false }
-    if !valid(v[S_MACHINE] + 1,9) || !valid(v[S_PROCESS],4) || !valid(v[S_METHOD],3) { return false }
-    if !valid(v[S_DAY] - 1,1000000) || !valid(v[S_ZONE],16) || !valid(v[S_WEATHER],3) { return false }
+    if !absent_or(v[S_SHOPPER], PEOPLE) || !absent_or(v[S_INCIDENT], EVENTS) { return false }
+    if !valid(v[S_SELECTED],PRODUCTS) || !absent_or(v[S_BOX_ID], PRODUCTS) || !absent_or(v[S_STOCK_TASK], PRODUCTS) { return false }
+    if !absent_or(v[S_MACHINE],8) || !valid(v[S_PROCESS],4) || !valid(v[S_METHOD],3) { return false }
+    if v[S_DAY] < 1 || v[S_DAY] > 1000000 || !valid(v[S_ZONE],10) || !valid(v[S_WEATHER],3) { return false }
     if v[S_ELAPSED] < 0 || v[S_ELAPSED] > 4000000 || v[S_GIVEN] < 0 || v[S_GIVEN] > 1000000 { return false }
     if v[S_REACH] < 0 || v[S_REACH] > 3 || v[S_HEIGHT] < -20 || v[S_HEIGHT] > 20 { return false }
+    for i in 0..O_SKU {
+        if i == S_SEED {
+            if v[i] < 0 { return false }
+            continue
+        }
+        if v[i] < -999999999 || v[i] > 999999999 { return false }
+    }
+    if !valid(v[S_DATE],100000000) || !valid(v[S_SITES],SITES+1) || !valid(v[S_LAST_RANK],8) { return false }
+    if !valid(v[S_REPUTATION],101) || !valid(v[S_GOAL],1000) || !valid(v[S_TIME_OF_DAY],1440) { return false }
+    if !valid(v[S_VOLUME],101) || !valid(v[S_TURN],3) || !valid(v[S_MOVE],2) || !valid(v[S_SEATED],2) { return false }
+    if !valid(v[S_LEFT],2) || !valid(v[S_QUIET],2) || !valid(v[S_PARANORMAL],2) { return false }
+    if !valid(v[S_CAMERA],4) || !valid(v[S_RATE],101) || !valid(v[S_PUMP],7) || !valid(v[S_GALLONS],19) { return false }
+    if !valid(v[S_RESTRICTED],2) || !valid(v[S_VIEW_ID],2) || !valid(v[S_VERIFIED],3) || !valid(v[S_LOTTO],3) { return false }
+    if !valid(v[S_CARD_EXPIRED],2) || !valid(v[S_ACCEPTED],2) || !valid(v[S_PAID],2) || !valid(v[S_AGE],120) { return false }
+    if !valid(v[S_LAST_SKU],PRODUCTS) || !valid(v[S_BOX_QTY],105) || !absent_or(v[S_PROBLEM],18) { return false }
+    if !valid(v[S_GREETING],6000) || !valid(v[S_FAREWELL],200) || !valid(v[S_WEATHER],3) { return false }
+    if !valid(v[S_BLACKOUT],2) || !valid(v[S_SHORTAGE],2) || !valid(v[S_RIVAL],2) || !valid(v[S_STORM],2) { return false }
+    if !valid(v[S_TENDER],1000001) || !valid(v[S_TOTAL],1000001) || !valid(v[S_CHANGE],2000) { return false }
+    if v[S_TOTAL] + v[S_CHANGE] != v[S_TENDER] || v[S_GIVEN] > v[S_CHANGE] { return false }
+    if v[S_PHASE] == PH_OPEN && v[S_MODE] != M_STOCK && (v[S_SHOPPER]<0 || v[S_LINES]==0 || v[S_PAID]!=0) { return false }
+    if v[S_MACHINE]>=0 && (v[S_MACHINE]<3 || v[S_PROCESS]>=v[S_LINES]) { return false }
+    let counted = 0i32
     for i in 0..8u64 {
         if !valid(v[O_SKU + i],PRODUCTS) || !valid(v[O_AMOUNT + i],200001) { return false }
         if !valid(v[O_CENTS+i],101) || !valid(v[O_DRAWER+i],101) { return false }
+        if !valid(v[O_SCANNED+i],2) || !valid(v[O_BAGGED+i],2) || !valid(v[O_COOKED+i],2) { return false }
+        if v[O_BAGGED+i] > v[O_SCANNED+i] || v[O_SCANNED+i] > v[O_COOKED+i] { return false }
+        if v[O_DRAWER+i]+v[O_CENTS+i]>100 { return false }
+        counted += BILLS[i] * v[O_CENTS+i]
     }
+    if counted!=v[S_GIVEN] { return false }
+    let owned = 0i32
     for site in 0..SITES {
         let h = branch(site.to_i32())
         if !valid(v[h + L_VISITED],2) || !valid(v[h + L_OWNED],2) { return false }
+        owned += v[h+L_OWNED]
+        if v[h+L_OWNED] > v[h+L_VISITED] || !valid(v[h+L_LABEL_COLOR],UNIFORMS) { return false }
+        if !valid(v[h+L_UPGRADES],bit(UPGRADES).to_u64()) || !valid(v[h+L_STAFF],bit(STAFF).to_u64()) { return false }
+        if !valid(v[h+L_TERMS],6) || !valid(v[h+L_TILL],1000000000) || !valid(v[h+L_REVENUE],1000000000) { return false }
         if !valid(v[h + L_UNIFORM],UNIFORMS) || !valid(v[h + L_DECOR],DECORATIONS) { return false }
         if !valid(v[h + L_FLOOR],4) || !valid(v[h + L_PUMPS],7) { return false }
         if !valid(v[h + L_LABEL],PRODUCTS + 1) || !valid(v[h + L_LABEL_NAME],LABELS) { return false }
         if !valid(v[h + L_CONTRACT],26) || !valid(v[h + L_PRICE_GAS],700) { return false }
         for i in 0..PRODUCTS {
             if !valid(v[h + I_SHELF + i],15) || !valid(v[h + I_BACK + i],105) { return false }
+            if !valid(v[h+I_EXPIRES+i],2000000) || !valid(v[h+I_FOUND+i],2) { return false }
+            if !valid(v[h+I_SHIPPED+i],1000000000) || !valid(v[h+I_SOLD+i],1000000000) { return false }
             if !valid(v[h + I_PRICE + i],200001) || !valid(v[h + I_PROMO + i],61) { return false }
         }
     }
-    v[branch(v[S_SITE]) + L_VISITED] == 1
+    owned == v[S_SITES] && v[branch(v[S_SITE]) + L_VISITED] == 1
 }
 
 pub fn Sim.restore(mut s: Sim, v: [i32]) -> bool {

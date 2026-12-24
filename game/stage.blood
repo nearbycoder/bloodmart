@@ -19,6 +19,7 @@ pub struct Game {
     focus: bxr.Entity
     vr: bool = false
     stand_panel: bool = false
+    narrow: f32 = 0.0
 }
 
 pub fn Game.new(mut w: bxr.World, k: Kit, move s: Sim) -> Game {
@@ -40,7 +41,7 @@ pub fn Game.new(mut w: bxr.World, k: Kit, move s: Sim) -> Game {
     let bubble = piece(mut w,k.sheet,k.bubble,v(0.0,1.949,-1.403),v(1.19,0.319,1.0))
     let focus = piece(mut w,k.sheet,k.card,v(-0.205,1.323,-0.53),v(0.386,0.235,1.0))
     let belt = Belt.new(mut w,k)
-    let controls = Controls.new(mut w,k)
+    let controls = Controls.new(mut w,k,p.side)
     Game { s:move s,k,p:move p,people:move people,belt:move belt,controls:move controls,panel,bubble,focus }
 }
 
@@ -81,14 +82,14 @@ pub fn Game.update_line(mut g: Game, mut w: bxr.World, viewer:math.Vec3, dt:f32)
         let pos = math.Vec3.ZERO
         if i == 0 && serving {
             id = n
-            let left = 1.0-saturate(elapsed/0.887)
-            pos = v(-0.046*g.p.side-0.317*left*left,0.0,-1.40-0.746*left*left)
+            let left = 1.0-saturate(elapsed/1.093)
+            pos = v(-g.p.side*(0.046+0.887*left*left),0.0,-1.40-0.664*left*left)
             amt = saturate(left*3.15)
             turn = left*0.30
         } else if i>0 && i<3 && serving && (remaining>=i || busy) && (i!=2 || busy || g.s.v[S_SITE]!=0) {
-            id = (n+7*i+order%5)%PEOPLE.to_i32()
-            let delay = 1.0-saturate(elapsed/1.18)
-            pos = v(-g.p.side*(i.to_f32()*0.962+delay*0.59),0.0,-1.78-0.286*i.to_f32())
+            id = if i==1 { g.s.v[S_NEXT_A] } else { g.s.v[S_NEXT_B] }
+            let delay = 1.0-saturate(elapsed/1.355)
+            pos = v(-g.p.side*(i.to_f32()*0.962+delay*delay*0.924),0.0,-1.78-0.286*(i.to_f32()+delay))
             turn = g.p.side * 0.39
             amt = saturate(delay*3.15)
         } else if i>=3 && g.s.staffed((i-3).to_u64()) {
@@ -111,7 +112,7 @@ pub fn Game.update_line(mut g: Game, mut w: bxr.World, viewer:math.Vec3, dt:f32)
         w.set_pos(b.base,pos)
         w.set_rot(b.base,yaw(turn))
         let target = viewer.sub(pos)
-        b.distance = target.length()
+        b.distance = target.sub(v(0.0,b.bind(3).y,0.0)).length()
         if i == 0 {
             let gaze = std.f32.atan2(target.x,target.z)
             let y = b.bind(3).y
@@ -173,6 +174,10 @@ pub fn Game.action(mut g: Game, mut w: bxr.World, a: i32, x: i32, y: i32) -> boo
     if !ok { return false }
     if a==A_OPEN || a==A_NEXT || a==A_START || a==A_CLOSE || a==A_DISCARD || a==A_STOCK || a==A_KIOSK { g.refresh=true }
     if a==A_START { g.warp=0 }
+    if a==A_DENOM && valid(x,8) {
+        g.controls.count_time=0.315
+        g.controls.pile=x.to_u64()
+    }
     if a==A_STOP { g.p.operate(HIT_OVEN) }
     if a==A_UPGRADE || a==A_INSTALL || a==A_LAYOUT || a==A_VISIT || a==A_DECOR || a==A_UNIFORM || (a==A_SETTINGS && x==0) {
         g.rebuild(mut w)
@@ -184,11 +189,21 @@ pub fn Game.action(mut g: Game, mut w: bxr.World, a: i32, x: i32, y: i32) -> boo
 pub fn Game.place(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     let vr = f.mode != bxr.abi.MODE_FLAT
     if vr != g.vr { g.warp=0; g.vr=vr; g.s.v[S_UI]=0; g.s.v[S_ZONE]=0; g.s.change() }
+    let narrow:f32=0.0
+    if !vr && f.views[0].proj.x_axis.x>0.0 {
+        let aspect=f.views[0].proj.y_axis.y/f.views[0].proj.x_axis.x
+        narrow=std.f32.clamp((0.78-aspect)*1.78,0.0,0.843)
+    }
+    if g.warp<0 && g.s.v[S_ZONE]==0 && g.narrow!=narrow {
+        w.rig.pos.z+=narrow-g.narrow
+        g.narrow=narrow
+    }
     if g.warp < 0 { return }
+    g.narrow=narrow
     let at = g.p.zones[g.warp.to_u64()]
     let y = if g.s.v[S_SEATED]==1 || !vr { 1.514-f.head.pos.y } else { 0.0f32 }
     let height = y-g.s.v[S_HEIGHT].to_f32()*0.01
-    let z = if g.warp == 0 && !vr { 0.39f32 } else { at.pos.z }
+    let z = if g.warp == 0 && !vr { 0.39+narrow } else { at.pos.z }
     w.rig.stand(w.rig.to_world(f.head),v(at.pos.x,height,z),bxr.input.heading(at))
     g.controls.tracker = bxr.input.Tracker.new()
     g.stand_panel = true

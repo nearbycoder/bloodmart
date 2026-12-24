@@ -72,6 +72,9 @@ pub struct Plan {
     glow: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
     laser: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
     led: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
+    notes: Vec<bxr.Entity> = []
+    coins: Vec<bxr.Entity> = []
+    sides: Vec<bxr.Entity> = []
     money: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
     cc: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
     license: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }

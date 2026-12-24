@@ -36,6 +36,14 @@ export const SKIN_VERTEX=`
   v_bind=rest;
   v_dye = dyes;
   v_kind = a_normal.w;
+  if (v_kind==3.0) {
+    // Sclera and iris move together with the head. A small offset in the
+    // tangent plane of the cornea gives independent glances between blinks.
+    highp vec4 eye=bones[slot+34];
+    highp vec2 center=vec2(sign(rest.x)*eye.x,eye.y-.00015);
+    v_bind=vec3((rest.xy-center)*164.0-vec2(eye.w,bones[slot+35].x),sign(rest.x));
+    v_bind.x+=v_bind.z*.038;
+  }
   if ((v_kind == 2.0 && max(dyes.r,max(dyes.g,dyes.b))<0.995) || v_kind == 7.0 || v_kind==9.0)
     v_dye.rgb = i_tint.rgb;
 #endif
@@ -45,6 +53,34 @@ export const SKIN_FRAGMENT=`
 in mediump vec4 v_dye;
 in highp vec3 v_bind;
 flat in mediump float v_kind;
+
+float shallowNoise(highp vec2 xy) {
+  highp vec3 a = fract(vec3(xy.xyx) * .1053);
+  a += dot(a,a.yzx + 17.112);
+  return fract((a.x + a.y) * a.z);
+}
+
+vec3 eyes(vec3 surface, vec3 n, vec3 v, vec3 dye) {
+  highp vec2 at=v_bind.xy;
+  float d=length(at);
+  float aa=clamp(fwidth(d)*.48,.013,.21);
+  float iris=1.0-smoothstep(.911-aa,.946+aa,d);
+  float inner=1.0-smoothstep(.456-aa,.501+aa,d);
+  float contour=1.0-.73*smoothstep(.738-aa,.891+aa,d);
+  float light=1.0-smoothstep(-.27,1.08,at.y)*.53;
+  float fibers=shallowNoise(floor(at/max(.07,d)*76.0));
+  vec3 body=dye*(.785+.42*fibers+.48*(1.-smoothstep(.3,.91,d)));
+  vec3 sclera=mix(vec3(.596,.567,.516),surface,.146);
+  vec3 c=mix(sclera,body*contour,iris);
+  c=mix(c,vec3(.008,.006,.011),inner)*light;
+  // Reflections of a long ceiling lamp and a smaller till light.
+  vec2 gl=at-vec2(-.266,.237);
+  float strip=1.-smoothstep(.06,.145+aa,length(gl*vec2(.57,1.42)));
+  float lamp=1.-smoothstep(.011,.065+aa,length(at-vec2(.216,-.213)));
+  float sheen=pow(max(dot(n,normalize(v+vec3(-.25,.59,.38))),0.),62.);
+  c+=vec3(.943,.969,1.0)*(strip*.97+lamp*.45+sheen*.13);
+  return c;
+}
 
 vec3 wardrobe(vec3 surface, vec3 n, vec3 v) {
   float kind = v_kind;
@@ -57,7 +93,10 @@ vec3 wardrobe(vec3 surface, vec3 n, vec3 v) {
     surface *= dye*(vec3(1.05,.97,.90)+edge*vec3(.31,.15,.12));
     surface += side*vec3(.018,.034,.061);
     float under = max(0.0,-n.y);
-    surface += vec3(.023,.009,.006)*under;
+    surface += vec3(.013,.005,.003)*under;
+    float pore=shallowNoise(floor((v_bind.xy+v_bind.zz*vec2(.495,.711))*1928.));
+    surface*=.952+.096*pore;
+    surface += vec3(.016,.014,.008)*pow(max(dot(n,normalize(v+vec3(.5,.85,.44))),0.),21.);
   } else if(kind==9.0) {
     float stamp = smoothstep(.037, .13, max(max(surface.r,surface.g),surface.b));
     surface = mix(dye,surface,stamp*.89);
@@ -67,8 +106,15 @@ vec3 wardrobe(vec3 surface, vec3 n, vec3 v) {
     vec2 plaid = smoothstep(.19,.22,stripe);
     surface *= vec3(3.2,.34,.26)*(.33+.67*plaid.x)*(.33+.67*plaid.y);
   } else if(kind==11.0) {
-    float grain = sin((v_bind.x*1293.0+v_bind.y*122.0+v_bind.z*571.0));
-    surface *= dye*(.83+.28*grain)+vec3(.012);
+    highp vec2 shaft=vec2(v_bind.x+v_bind.z*.867+sin(v_bind.y*73.0)*.0009,v_bind.y);
+    float grain = shallowNoise(floor(shaft*vec2(1519.,317.)));
+    surface = dye*(.36+.86*grain)+vec3(.005);
+  } else if(kind==14.0 || kind==15.0) {
+    highp vec2 uv=v_bind.xy+v_bind.zz*vec2(.69,.731);
+    float grain=shallowNoise(floor(uv*vec2(1158.,1211.)));
+    float curls=shallowNoise(floor(uv*vec2(296.,320.)));
+    surface=dye*(.45+.44*grain+.39*curls)+vec3(.004,.003,.004)*grain;
+    occlusion=mix(.41,occlusion,.87);
   } else if(kind==12.0) {
     float knit = sin((v_bind.x*1340.0+v_bind.z*354.0));
     surface *= dye*(.85+.14*knit)+vec3(.009);
@@ -76,9 +122,9 @@ vec3 wardrobe(vec3 surface, vec3 n, vec3 v) {
     float luma = dot(surface,vec3(.24,.65,.11));
     surface = mix(surface, (.047+1.41*luma)*dye,.76);
   } else if(kind==3.0) {
-    float glint = pow(max(0.0,dot(n,normalize(v+vec3(-.21,.75,.19)))),100.0);
-    surface = surface*1.12+glint*vec3(2.2);
-  } else if(kind==4.0||kind==5.0) {
+    surface = eyes(surface,n,v,dye);
+    occlusion=mix(occlusion,1.,.68);
+  } else if(kind==4.0||kind==5.0||kind==13.0) {
     float luma = dot(surface, vec3(.29,.58,.13));
     surface = (0.18+3.26*luma)*dye+surface*0.128;
   } else surface *= dye;

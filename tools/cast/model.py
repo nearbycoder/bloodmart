@@ -210,3 +210,14 @@ def fit(body, motion, folder, name):
         fitted = np.einsum('ij,ijk->ik', influence, WEIGHTS[idx])
         weights = np.where(weights.sum(1, keepdims=True)<.75, fitted, .43*weights+.57*fitted)
     return xyz, uv, tris, weights, expressions, mask
+
+
+def clothing_parts(points, triangles):
+    """Tag each connected cloth panel independently of its height or pose."""
+    tri = triangles[:,:,0].ravel()
+    edges = triangles[:,[1,2,0],0].ravel()
+    mesh = sp.coo_matrix((np.ones(len(edges)), (tri,edges)), shape=(len(points),)*2)
+    _, labels = sp.csgraph.connected_components(mesh, directed=False)
+    peaks = np.full(len(labels),-np.inf)
+    np.maximum.at(peaks,labels,points[:,1])
+    return peaks[labels]

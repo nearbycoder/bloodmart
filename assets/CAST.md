@@ -17,6 +17,6 @@ npm run compile
 ```
 
 - Edit [the role definitions](../tools/cast/roles.json) in the same order as [the customer directory](../content/people.mjs). Slots 24–27 belong to the staff. The tools fit and decimate the meshes, build the near and distant triangle lists, sew in the four-weight rig, and produce a bind pose table in Blood.
-- [The clothing prints](../tools/cast/prints.mjs) are vector designs. [The accessories](../tools/cast/accessories.py) include procedural hats, visors and eyewear.
+- [The clothing prints](../tools/cast/prints.mjs) are vector designs. [The accessories](../tools/cast/accessories.py) include procedural hats, visors and eyewear. [The groomer](../tools/cast/groom.py) fits curls and beards to each face. Fitted eye pivots drive gaze, blink and catchlights at the counter. The shared garment and head atlas contains the low-detail views as well.
 - The packed meshes in [web/cast](../web/cast) are gzipped binary data. Their header contains the signature, vertex count and two index counts, all little-endian 32-bit words. Each vertex takes 38 bytes. The near and far triangles reference the same vertex buffer with unsigned 16-bit indices. See [the loader](../web/game/cast.js) and [the WebGL vertex declarations](../vendor/blood-xr/host/gl/skin.js).
 - [Blood](../game/people.blood) solves the joint hierarchy for each shopper and generates expression weights for blinking, speech, smiling and frowning. The GPU applies the resulting shared pose to both eyes.

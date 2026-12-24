@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Play Bloodmart • Night Shift</title>
+  <meta name="description" content="Clock in for a shift at Bloodmart. Play on a WebXR headset, desktop or phone.">
+  <meta name="theme-color" content="#19131d">
+  <link rel="icon" href="./art/drop.svg">
+  <link rel="preload" href="./bloodmart.wasm" as="fetch" crossorigin>
+  <link rel="stylesheet" href="./fonts/fonts.css">
+  <link rel="stylesheet" href="./game/play.css">
+  <link rel="modulepreload" href="./game/runtime.js">
+</head>
+<body>
+  <main id="stage">
+    <canvas id="store" aria-label="Bloodmart, interactive store. Use the shift book for all controls." tabindex="0"></canvas>
+    <div id="hud" hidden>
+      <div id="edge"></div>
+      <div id="tools">
+        <button id="badge" data-page="career" aria-label="Career ledger">
+          <img src="./art/drop.svg" alt="">
+          <span class="upper"><b id="shift">Shift 01</b><time id="clock">10:00 PM</time></span>
+          <span class="stats"><b id="bought" data-icon="person"></b><b id="cash" data-icon="wallet"></b></span>
+        </button>
+        <div class="top">
+          <button class="hardware" id="vr" data-do="vr" data-icon="vr" hidden>Enter VR</button>
+          <button class="hardware" data-page="home" aria-label="Shift book" title="Shift book (Q)" data-icon="book"><span>Shift book</span></button>
+          <button class="hardware" data-page="pause" data-icon="pause" aria-label="Pause" title="Pause (Esc)"></button>
+        </div>
+        <button id="speech" data-page="sale" hidden><b></b><span></span><i></i></button>
+        <section id="clock-in" hidden>
+          <header><span>Bloodmart</span><b id="number"></b></header>
+          <p class="small" id="location"></p>
+          <h1 id="mode"></h1>
+          <p id="goal"></p>
+          <div class="perforation"></div>
+          <button class="punch" id="open" data-do="suggest">Open store<span data-icon="right"></span></button>
+          <footer>
+            <button data-page="modes" data-icon="grid">Modes</button>
+            <button data-page="help" data-icon="help">How to play</button>
+            <button data-page="settings" data-icon="sliders" title="Settings" aria-label="Settings"></button>
+          </footer>
+        </section>
+        <div id="tray" hidden>
+          <div id="task">
+            <div id="summary"><b id="subject"></b><span id="detail"></span></div>
+            <div id="actions"><button id="action" class="punch"></button><button id="other" hidden></button></div>
+          </div>
+          <div class="belt">
+            <button data-page="aisles" data-icon="pin" title="Move around (M)"><span>Move</span></button>
+            <button data-page="sale" data-icon="register" title="Register"><span>Register</span></button>
+            <button data-page="stock" data-icon="box" title="Stockroom"><span>Stock</span></button>
+          </div>
+        </div>
+        <button id="go-home" data-do="till" data-icon="back" hidden>Back to till</button>
+        <div id="tip" hidden></div>
+        <div id="stamp" hidden></div>
+      </div>
+      <div id="shade" hidden>
+        <section role="dialog" id="sheet" aria-modal="true" aria-labelledby="heading">
+          <header>
+            <button class="hardware" id="back" data-do="back" data-icon="back" aria-label="Go back"></button>
+            <img src="./art/drop.svg" alt="">
+            <div><h2 id="heading">Shift book</h2><p id="subhead"></p></div>
+            <button class="hardware" data-do="close" data-icon="close" aria-label="Close"></button>
+          </header>
+          <div id="pages"></div>
+          <footer><span id="footer-place"></span><span id="footer-clock"></span></footer>
+        </section>
+      </div>
+      <div id="alert" role="status" hidden></div>
+      <input id="file" type="file" hidden accept=".json,application/json" tabindex="-1">
+    </div>
+  </main>
+  <div id="loading">
+    <div class="splash">
+      <img src="./art/drop.svg" alt="" width="96" height="115">
+      <b>Bloodmart</b>
+      <progress max="100" value="1" aria-label="Loading game"></progress>
+      <p id="status" role="status">Finding the keys</p>
+      <div id="retry" hidden><button class="punch" id="again">Try again</button><a href="./">Title screen</a></div>
+    </div>
+  </div>
+  <noscript>This game uses JavaScript and WebGL 2. Enable them to play.</noscript>
+  <script type="module" src="./game/main.js"></script>
+</body>
+</html>

@@ -5,8 +5,8 @@ namespace bloodmart
 
 pub const DECK: f32 = 0.94
 pub const READER_Z: f32 = -0.472
-pub const BAG_X: f32 = 0.358
-pub const BAG_Z: f32 = -0.579
+pub const BAG_X: f32 = 0.342
+pub const BAG_Z: f32 = -0.652
 pub const POS_W: f32 = 0.46
 pub const POS_H: f32 = 0.345
 
@@ -51,8 +51,9 @@ pub fn Plan.register(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
     p.spot(HIT_SCANNER,v(0.0,0.97,READER_Z),v(0.352,0.062,0.399))
     // Small handheld scanner in a rubber stand. It can be taken to the codes.
     let _ = k.round(mut w,v(-0.197*hand,0.97,-0.86),v(0.117,0.057,0.129),INK)
+    p.spot(HIT_HANDSCANNER,v(-0.197*hand,1.063,-0.858),v(0.134,0.216,0.187))
     // POS pedestal, case, status LEDs, keypad and under-counter cash drawer.
-    let till = v(0.732*hand,1.246,-0.735)
+    let till = v(0.765*hand,1.283,-0.735)
     let turn = yaw(-0.57*hand).mul(pitch(-0.256))
     let _ = k.round(mut w,v(0.762*hand,0.979,-0.695),v(0.417,0.072,0.355),COAL)
     let _ = k.round(mut w,v(0.766*hand,1.115,-0.79),v(0.186,0.277,0.148),INK)
@@ -84,21 +85,22 @@ pub fn Plan.register(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
     let _ = k.detail(mut w,0,v(0.0,0.095,0.13),0.125,0.125)
     attach_range(mut w,bag,start)
     let _ = k.shade(mut w,v(BAG_X*hand,0.942,BAG_Z),0.465,0.404)
-    let _ = k.mark(mut w,22,v(BAG_X*hand,0.942,-0.345),0.181,0.05,pitch(-HALF_PI))
+    let _ = k.mark(mut w,22,v(BAG_X*hand,0.942,-0.423),0.181,0.05,pitch(-HALF_PI))
     p.spot(HIT_BAG,v(BAG_X*hand,1.053,BAG_Z),v(0.31,0.24,0.267))
     // Card and ID land flat on the change tray until the clerk picks one up.
-    let pin = v(0.25*hand,1.013,-0.867)
-    let angle = yaw(-0.18*hand).mul(pitch(-1.032))
+    let pin = v(0.366*hand,1.019,-0.25)
+    let angle = yaw(-0.32*hand).mul(pitch(-1.107))
     let _ = k.round(mut w,pin,v(0.148,0.232,0.083),INK,angle)
     let _ = k.detail(mut w,9,pin.add(angle.mul_vec3(v(0.0,0.0,0.043))),0.131,0.213,angle)
     let _ = k.bulb(mut w,pin.add(angle.mul_vec3(v(0.0,0.102,0.046))),v(0.093,0.008,0.007),0x26ebc5,angle)
+    let _ = k.round(mut w,v(0.369*hand,0.967,-0.286),v(0.147,0.056,0.135),COAL,yaw(-0.32*hand))
     p.spot(HIT_CARD,pin,v(0.162,0.252,0.099),angle)
     let plate = v(0.021*hand,0.951,-0.835)
     let _ = k.round(mut w,plate,v(0.218,0.022,0.181),0x242233)
     let _ = k.mark(mut w,63,plate.add(v(0.0,0.012,0.0)),0.156,0.037,pitch(-HALF_PI))
     p.spot(HIT_CHANGE,plate,v(0.226,0.061,0.187))
     p.cc = k.detail(mut w,31,plate.add(v(0.0,0.017,0.0)),0.153,0.098,pitch(-HALF_PI).mul(roll(-0.12)))
-    p.money = k.detail(mut w,16,plate.add(v(0.0,0.017,0.0)),0.198,0.087,pitch(-HALF_PI).mul(roll(0.05)))
+    p.cash_tray(mut w,k,plate)
     p.license = piece(mut w,k.sheet,k.card,plate.add(v(0.0,0.016,0.0)),v(0.172,0.105,1.0),WHITE,pitch(-HALF_PI))
     p.spot(HIT_CASH,plate.add(v(0.0,0.025,0.0)),v(0.189,0.035,0.141))
     // Printer with dark mouth and a paper ribbon that rises on a sale.
@@ -131,7 +133,7 @@ pub fn Plan.cash_drawer(mut p: Plan, mut w: bxr.World, k: Kit) {
         let _ = k.box(mut w,v(dx,0.041,-0.066),v(0.101,0.024,0.177),0x658966)
         let _ = k.detail(mut w,16+j.to_i32(),v(dx,0.054,-0.066),0.176,0.101,pitch(-HALF_PI).mul(roll(HALF_PI)))
         let _ = piece(mut w,k.rod,k.metal,v(dx,0.048,0.101),v(0.092,0.041,0.092),if j == 3 { 0xdb7e48 } else { 0xd1ccd9 })
-        let _ = k.detail(mut w,20+j.to_i32(),v(dx,0.070,0.101),0.075,0.075,pitch(-HALF_PI))
+        let _ = piece(mut w,k.coin,k.decal,v(dx,0.070,0.101),math.Vec3.splat(0.091),WHITE,pitch(-HALF_PI),20.0+j.to_f32())
     }
     attach_range(mut w,root,from)
     p.spot(HIT_DRAWER,v(x,0.877,-0.119),v(0.54,0.119,0.09))

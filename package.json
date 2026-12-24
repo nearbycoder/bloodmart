@@ -17,7 +17,8 @@
     "test": "node --test tests/*.test.mjs",
     "test:blood": "node tools/compile.mjs --test",
     "test:browser": "node tests/browser.mjs",
-    "verify": "npm run compile && npm run test:blood && npm run build && npm test && npm run test:browser"
+    "verify": "npm run compile && npm run test:blood && npm run build && npm test && npm run test:browser",
+    "pretest": "npm run build"
   },
   "devDependencies": {
     "@fontsource/anton": "5.3.1",

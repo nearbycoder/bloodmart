@@ -426,7 +426,10 @@ priv fn analog(value: f32, buttons: u32, bit: u32) -> f32 {
 priv fn pin_aim(mut s: HandState, mut m: Memory, dt: f32) {
     if (s.select.down || s.grab.down) && m.pin == 0.0 {
         let before = m.history.aim_before(PIN_REWIND)
-        m.pinned = if before.forward().dot(s.aim.forward()) > PIN_LIMIT { before } else { s.aim }
+        // A lateral reach can land on a different key without rotating the
+        // hand. Only roll back small closing movements, never a full reach.
+        let steady = before.pos.distance(s.aim.pos) < 0.042 && before.forward().dot(s.aim.forward()) > PIN_LIMIT
+        m.pinned = if steady { before } else { s.aim }
         m.pin = PIN_HOLD + PIN_EASE
     }
     if m.pin == 0.0 { return }

@@ -1,0 +1,95 @@
+namespace bloodmart
+
+/// Arc nodes are allocated once per store. Landing preserves the seated
+/// calibration in rig.pos.y rather than snapping the tracking origin to zero.
+pub const SEGMENTS:u64=16
+pub struct Travel {
+    turn:bxr.interact.Turn
+    walk:bxr.interact.Walk
+    beam:Vec<bxr.Entity>=[]
+    ring:bxr.Entity
+    aiming:bool=false
+    allowed:bool=false
+    at:math.Vec3=math.Vec3.ZERO
+}
+
+pub fn Travel.new(mut w:bxr.World,k:Kit) -> Travel {
+    let ring=piece(mut w,k.hoop,k.light,v(0.0,-1.0,0.0),v(0.337,0.072,0.337))
+    let t=Travel {turn:bxr.interact.Turn.new(),walk:bxr.interact.Walk.new(),ring}
+    w.set_shown(ring,false)
+    for j in 0..SEGMENTS {
+        let part=piece(mut w,k.rod,k.light,math.Vec3.ZERO,math.Vec3.ONE)
+        t.beam.push(part)
+        w.set_shown(part,false)
+    }
+    t.walk.speed=1.681
+    t
+}
+
+pub fn Travel.hide(mut t:Travel,mut w:bxr.World) {
+    if t.aiming {
+        for e in t.beam { w.set_shown(e,false) }
+        w.set_shown(t.ring,false)
+    }
+    t.aiming=false
+    t.allowed=false
+}
+
+pub fn Travel.update(mut t:Travel,mut w:bxr.World,f:bxr.input.Frame,actors:[bxr.interact.Actor;2],p:Plan,s:Sim,free:bool) {
+    let vr=f.mode!=bxr.abi.MODE_FLAT
+    let side=if s.v[S_LEFT]==1 { 0u64 } else { 1u64 }
+    let hand=actors[side]
+    let feet=actors[1-side]
+    let dt=std.f32.clamp(f.dt,0.0,0.05)
+    if !free { t.hide(mut w); return }
+    if !vr || s.v[S_MOVE]==1 {
+        t.hide(mut w)
+        let origin=w.rig.pos
+        let input=if vr { feet.stick } else { math.Vec2.new(f.desktop.move_x,-f.desktop.move_z) }
+        let speed=t.walk.step(mut w.rig,input,f.head,dt)
+        if speed>0.0 {
+            let at=v(f.head.pos.x,0.0,f.head.pos.z)
+            let to=bxr.interact.walk_clear(p.floor,[],p.walls,at,w.rig.pos.sub(origin),f.head.pos.y)
+            w.rig.pos=origin.add(to.sub(at))
+        }
+    } else if feet.active {
+        if t.aiming && feet.stick.length()<0.38 {
+            if t.allowed {
+                w.rig.stand(f.head,v(t.at.x,w.rig.pos.y,t.at.z),bxr.input.heading(f.head))
+                w.haptic(feet.hand,0.3,73.0)
+            }
+            t.hide(mut w)
+        } else if feet.grab.held || feet.stick.y < -0.35 { t.hide(mut w) }
+        else if t.aiming || feet.stick.y>0.70 {
+            let from=feet.aim.pos
+            let speed=feet.aim.forward().scale(6.5)
+            let land=bxr.interact.cast_arc(p.floor,p.walls,from,speed,9.81)
+            let valid=land.valid
+            for box in p.walls {
+                if land.point.x>box.min.x-0.164 && land.point.x<box.max.x+0.164 &&
+                   land.point.z>box.min.z-0.164 && land.point.z<box.max.z+0.164 { valid=false }
+            }
+            let tint:u32=if valid { 0x58e9ba } else { RED }
+            let prev=from
+            for j in 0..SEGMENTS {
+                let next=bxr.interact.arc_at(from,speed,9.81,land.time*(j+1).to_f32()/SEGMENTS.to_f32())
+                let e=t.beam[j]
+                if !t.aiming { w.set_shown(e,true) }
+                connect(mut w,e,prev,next,0.008)
+                w.set_color(e,color(tint))
+                prev=next
+            }
+            w.set_pos(t.ring,land.point.add(v(0.0,0.021,0.0)))
+            w.set_shown(t.ring,valid)
+            w.set_color(t.ring,color(tint))
+            t.at=land.point
+            t.allowed=valid
+            t.aiming=true
+        }
+    } else { t.hide(mut w) }
+    if vr && !t.aiming && hand.active {
+        t.turn.snap=if s.v[S_TURN]==2 { 0.0 } else if s.v[S_TURN]==1 { bxr.interact.TURN_45 } else { bxr.interact.TURN_30 }
+        let delta=t.turn.step(mut w.rig,hand.stick.x,f.head.pos,dt)
+        if t.turn.snap>0.0 && delta.abs()>0.1 { w.haptic(hand.hand,0.218,47.0) }
+    }
+}

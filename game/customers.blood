@@ -7,8 +7,13 @@ pub fn Sim.trait_id(s: Sim) -> i32 {
 }
 
 pub fn Sim.pick_customer(mut s: Sim) -> i32 {
+    s.ahead(s.v[S_ARRIVALS],s.v[S_SHOPPER])
+}
+
+/// The next two people have identities before they reach the till, so the
+/// person standing in line is the one you will actually serve.
+pub fn Sim.ahead(mut s: Sim, n:i32, previous:i32) -> i32 {
     let m = s.v[S_MODE]
-    let n = s.v[S_ARRIVALS]
     if m == M_CAREER && s.v[S_DAY] == 1 {
         if n == 0 { return 0 }
         if n == 1 { return 4 }
@@ -16,14 +21,14 @@ pub fn Sim.pick_customer(mut s: Sim) -> i32 {
         if n == 3 { return 14 }
         if n == 4 { return 16 }
     }
-    if m == M_GAS && n % 3 != 2 { return 15 }
-    if m == M_DAILY && s.v[S_CHALLENGE] == 5 && n % 2 == 0 { return 20 }
+    if m == M_GAS && n % 3 == 0 && previous!=15 { return 15 }
+    if m == M_DAILY && s.v[S_CHALLENGE] == 5 && n % 2 == 0 && previous!=20 { return 20 }
     if m == M_NIGHT && n % 3 == 0 { return if s.roll(2) == 0 { 11 } else { 23 } }
     if m == M_HORROR && n == 0 { return 11 }
     let site = s.v[S_SITE].to_u64()
     let next = if s.roll(10) < 5 { LOC_CROWD[site * 6 + s.roll(6).to_u64()] } else { s.roll(PEOPLE.to_i32()) }
-    if next == s.v[S_SHOPPER] { next = (next + 1 + s.roll(PEOPLE.to_i32() - 1)) % PEOPLE.to_i32() }
-    if m == M_ASMR { next = s.roll(3) }
+    if next == previous { next = (next + 1 + s.roll(PEOPLE.to_i32() - 1)) % PEOPLE.to_i32() }
+    if m == M_ASMR { next = (previous+1+s.roll(2))%3 }
     next
 }
 
@@ -151,7 +156,7 @@ pub fn Sim.arrive(mut s: Sim, customer: i32) {
         s.v[S_LOTTO] = 1
         s.v[S_RESTRICTED] = 1
     }
-    if s.v[h + L_PUMPS] > 0 && (kind == T_TRUCKER || s.roll(if m == M_GAS { 2 } else { 5 }) == 0) {
+    if s.v[h + L_PUMPS] > 0 && (kind == T_TRUCKER || (m==M_GAS && s.v[S_ARRIVALS]%3==1) || s.roll(if m == M_GAS { 2 } else { 5 }) == 0) {
         s.v[S_PUMP] = 1 + s.roll(s.v[h + L_PUMPS])
         s.v[S_GALLONS] = bound(5 + s.roll(10) - (s.v[h + L_PRICE_GAS] - 350) / 60, 2, 18)
         s.v[S_FUEL] = s.v[S_GALLONS] * s.v[h + L_PRICE_GAS]

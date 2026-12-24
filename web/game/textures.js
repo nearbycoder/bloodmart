@@ -30,12 +30,14 @@ export async function makeTextures(renderer,store){
   const redraw=(index,fn,c,s,arg=logo)=>{fn(c,s,arg);set(index,c.canvas)}
   const ids=[-2,-2,-2,-2,-2]
   let last=-1,motion=-1,weather=-1,clock=-1,person=-1,tid=-1,text=null,serial=-1,priv=-1,name='',cam=-1,screen=-1
-  let layout=-1
+  let layout=-1,epoch=-1,notice='',warn=false
   const api={
-    logo,menu,live,pos,art,
+    logo,menu,live,pos,art,card,tape,
+    notice(message,alert=false){notice=message;warn=alert;last=-1},
     updateMenu:()=>set(15,menu.canvas),
     update(s,t){
       const {v}=s
+      if(s.epoch!==epoch){last=-1;epoch=s.epoch;tid=serial=-1}
       const plan=((v[S.SITE]*4+s.local(L.FLOOR))*2+v[S.LEFT])*16+(s.local(L.UPGRADES)&15)
       if(plan!==layout){s.bake(renderer);layout=plan}
       const relay=Math.floor(t*4)
@@ -68,7 +70,8 @@ export async function makeTextures(renderer,store){
         }
       }
       if(touched)set(3,groceries.canvas)
-      redraw(13,pointOfSale,pos,s)
+      pointOfSale(pos,s,logo,notice,warn)
+      set(13,pos.canvas)
       const words=chatter(s)
       if(words!==text||person!==v[S.SHOPPER]){
         text=words;person=v[S.SHOPPER];redraw(14,talk,dialogue,s)

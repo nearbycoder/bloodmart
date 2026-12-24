@@ -8,9 +8,11 @@ export class Store {
     this.x=experience
     this.e=e
     this.h=h
+    this.epoch=0
     this.rev=-1
     this.flights=0
     this.page=e.blood_alloc(WORDS*4,16)>>>0
+    this.quotePage=e.blood_alloc(24,16)>>>0
     this.pointer=e.blood_alloc(64,16)>>>0
     this.read()
   }
@@ -19,6 +21,7 @@ export class Store {
     if(this.memory===this.x.buffer)return
     this.memory=this.x.buffer
     this.v=new Int32Array(this.memory,this.page,WORDS)
+    this.rates=new Int32Array(this.memory,this.quotePage,6)
     this.aim=new Float32Array(this.memory,this.pointer,16)
   }
   read() {
@@ -45,6 +48,8 @@ export class Store {
     return !!ok
   }
   start(mode,seed,site,date) {
+    this.epoch++
+    this.flights=0
     this.e.mart_new(this.h,mode,seed,site,date)
     this.read()
   }
@@ -53,8 +58,15 @@ export class Store {
     this.view()
     this.v.set(words)
     const ok=this.e.mart_restore(this.h,this.page,WORDS)
+    if(ok){this.epoch++;this.flights=0}
     this.read()
     return !!ok
+  }
+  quote(id){
+    this.e.mart_quote(this.h,id,this.quotePage,6)
+    this.view()
+    const [price,cost,listed,available,demand,limit]=this.rates
+    return {price,cost,listed,available,demand,limit}
   }
   bake(renderer){
     const size=65536
@@ -69,6 +81,7 @@ export class Store {
   }
   dispose(){
     this.e.blood_free(this.page,WORDS*4)
+    this.e.blood_free(this.quotePage,24)
     this.e.blood_free(this.pointer,64)
     this.x.free()
   }

@@ -1,0 +1,107 @@
+/// A physical button, a remote ray and a desktop pointer all produce the same
+/// hit, including the coordinates on the register or the ledger's glass.
+namespace bloodmart
+
+@derive(Copy)
+pub struct Aim {
+    origin: math.Vec3
+    dir: math.Vec3
+    tip: math.Vec3
+    hand: u64
+    close: bool
+    limit: f32
+}
+
+@derive(Copy)
+pub struct Target {
+    key: i32=0
+    option: i32=0
+    distance: f32=1000.0
+    point: math.Vec3=math.Vec3.ZERO
+    u: f32=0.5
+    v: f32=0.5
+    touch: bool=false
+}
+
+pub fn get_ray(f:bxr.input.Frame, a:bxr.interact.Actor, reach:i32) -> Aim {
+    if f.mode==bxr.abi.MODE_FLAT {
+        let lens=f.views[0].proj
+        let cursor=f.desktop.cursor
+        let dir=if lens.x_axis.x>0.0 && lens.y_axis.y>0.0 {
+            f.head.rot.mul_vec3(v(cursor.x/lens.x_axis.x,cursor.y/lens.y_axis.y,-1.0)).normalize_or_zero()
+        } else { f.head.forward() }
+        return Aim {origin:f.head.pos,dir,tip:f.head.pos,hand:1,close:false,limit:14.5}
+    }
+    let range:f32=if reach==0 { 0.46 } else if reach==1 { 1.28 } else if reach==2 { 4.20 } else { 13.0 }
+    Aim { origin:a.aim.pos,dir:a.aim.forward(),tip:a.tip,hand:a.hand.to_u64(),close:true,limit:range }
+}
+
+priv fn consider(mut best:Target, ray:Aim, sp:Spot) {
+    let pose=bxr.input.Pose {pos:sp.p,rot:sp.q}
+    let shape:bxr.interact.Shape=.Box {half:sp.half}
+    let near=if ray.close { shape.distance(pose,math.Vec3.ONE,ray.tip) } else { 100.0f32 }
+    let touch=near<0.026
+    if best.touch && !touch { return }
+    let d=if touch { near } else { shape.raycast(pose,math.Vec3.ONE,ray.origin,ray.dir) ?? 10000.0 }
+    if d>ray.limit || d>=best.distance && (best.touch || !touch) { return }
+    let at=if touch { ray.tip } else { ray.origin.add(ray.dir.scale(d)) }
+    let q=sp.q.conjugate().mul_vec3(at.sub(sp.p))
+    best=Target {key:sp.key,option:sp.option,distance:d,point:at,touch,
+        u:saturate(0.5+q.x/(sp.half.x*2.0)),v:saturate(0.5-q.y/(sp.half.y*2.0))}
+}
+
+pub fn show_cash(s:Sim) -> bool {
+    s.v[S_PHASE]==PH_OPEN && s.v[S_SHOPPER]>=0 && s.v[S_ACCEPTED]==0 && s.v[S_PAID]==0
+}
+
+pub fn drawer_pile(place:math.Vec3,i:u64) -> math.Vec3 {
+    place.add(v(((i%4).to_f32()-1.5)*0.127,if i<4 { 0.058 } else { 0.067 },if i<4 { -0.066 } else { 0.101 }))
+}
+
+pub fn nearest(g:Game,w:bxr.World,ray:Aim) -> Target {
+    let hit=Target {}
+    if g.s.v[S_UI]!=0 {
+        if g.vr {
+            let panel_ray=ray
+            panel_ray.limit=2.0
+            consider(mut hit,panel_ray,Spot {key:HIT_PANEL,p:w.pos(g.panel),q:w.rot(g.panel),half:v(0.5*PANEL_W,0.5*PANEL_H,0.008)})
+        }
+        return hit
+    }
+    for i in 0..5u64 {
+        let a=g.belt.items[i]
+        if !a.active || a.packed || a.palm>=0 || a.flight>=0 { continue }
+        let (p,rot)=g.belt.phys.pose(a.body)
+        let slack=if ray.close { 0.013f32 } else { 0.006f32 }
+        consider(mut hit,ray,Spot {key:PRODUCT_HIT+i.to_i32(),p,q:rot,half:a.size.scale(0.5).add(math.Vec3.splat(slack))})
+    }
+    let drawer=w.pos(g.p.drawer)
+    let open=g.s.v[S_ACCEPTED]!=0 && g.s.v[S_PHASE]==PH_OPEN && g.s.v[S_METHOD]==PAY_CASH
+    if open && drawer.z > -0.13 {
+        for i in 0..8u64 {
+            consider(mut hit,ray,Spot {key:COIN_HIT+i.to_i32(),p:drawer_pile(drawer,i),half:v(0.058,0.014,if i<4 { 0.085 } else { 0.055 })})
+        }
+    }
+    for sp in g.p.spots {
+        if sp.key==HIT_CASH && (!show_cash(g.s) || g.controls.tender>=0) { continue }
+        if sp.key==HIT_SPILL && g.s.v[S_SPILL]<=0 { continue }
+        if sp.key==HIT_HANDSCANNER && g.controls.scanner>=0 { continue }
+        if sp.key==HIT_DRAWER && open { continue }
+        if sp.key==HIT_PERSON && g.s.v[S_SHOPPER]<0 { continue }
+        if sp.key==HIT_CHANGE && show_cash(g.s) && g.controls.tender<0 { continue }
+        consider(mut hit,ray,sp)
+    }
+    if hit.key==HIT_SHELF || hit.key==HIT_COOLER || hit.key==HIT_FREEZER {
+        // Resolve a click on the shelf to its closest visible price label.
+        let group:i32=if hit.key==HIT_SHELF { 0 } else if hit.key==HIT_COOLER { 1 } else { 2 }
+        let best:f32=0.30
+        hit.option=-1
+        for item in g.p.faces {
+            if item.station!=group || item.sku<0 || !w.shown(item.entity) { continue }
+            let d=w.pos(item.entity).sub(hit.point).length_sq()
+            if d<best { best=d
+                hit.option=item.sku }
+        }
+    }
+    hit
+}

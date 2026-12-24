@@ -2,7 +2,17 @@ namespace bloodmart
 
 pub fn Sim.new_customer(mut s: Sim) {
     s.v[S_CAMERA] = 0
-    s.arrive(s.pick_customer())
+    let n=s.v[S_ARRIVALS]
+    let current=if n==0 { s.pick_customer() } else { s.v[S_NEXT_A] }
+    let next=if n==0 { s.ahead(n+1,current) } else { s.v[S_NEXT_B] }
+    let last=s.ahead(n+2,next)
+    if current==last && s.v[S_MODE]!=M_DAILY && s.v[S_MODE]!=M_GAS { last=(last+3)%PEOPLE.to_i32() }
+    if next==last { last=(last+1)%PEOPLE.to_i32() }
+    s.arrive(current)
+    if s.v[S_PHASE] != PH_EMPTY {
+        s.v[S_NEXT_A]=next
+        s.v[S_NEXT_B]=last
+    }
     if s.v[S_PHASE] == PH_OPEN { s.random_event() }
 }
 

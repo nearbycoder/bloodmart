@@ -184,6 +184,7 @@ pub fn Sim.reset_day(mut s: Sim) {
     s.v[S_PHASE] = PH_CLOSED
     s.v[S_INCIDENT] = -1
     s.v[S_SHOPPER] = -1
+    s.v[S_STOCK_TASK] = -1
     s.v[S_BOX_ID] = -1
     s.v[S_MACHINE] = -1
     s.v[S_PROBLEM] = -1
@@ -193,6 +194,10 @@ pub fn Sim.reset_day(mut s: Sim) {
     let site = s.v[S_SITE].to_u64()
     s.v[S_GOAL] = MODE_GOAL[mode]
     if s.career() { s.v[S_GOAL] += s.v[S_RANK] / 2 + LOC_TRAFFIC[site] / 130 }
+    // The stocking job has no customers. A short training shift cannot
+    // serve seven shoppers either. Offer a goal those clerks can finish.
+    if s.v[S_MODE] == M_STOCK { s.v[S_CHALLENGE] = 3 }
+    if s.v[S_CHALLENGE] == 0 && s.v[S_GOAL] > 0 && s.v[S_GOAL] < DAILY_TARGET[0] { s.v[S_CHALLENGE] = 1 }
     s.v[S_CLOCK] = MODE_SECONDS[mode] * 10
     s.v[S_WEATHER] = if s.v[S_DAY] == 1 { 1 } else { s.roll(3) }
     s.v[S_TIME_OF_DAY] = 22 * 60

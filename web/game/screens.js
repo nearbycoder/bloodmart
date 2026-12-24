@@ -6,16 +6,22 @@ import {money,timeText,clock24,milk,red,dark,yellow,aqua,display,slab,mono,conde
 
 const list='#132b36', bg='#0b1e28',mint='#9dffce',paper='#fdf2dc'
 const dense='#16303d'
-export function pointOfSale(c,store,logo) {
+export function pointOfSale(c,store,logo,notice='',warn=false) {
   const {v}=store,task=guide(store),who=people[v[S.SHOPPER]],phase=v[S.PHASE]
   const closed=phase===PH.closed||phase===PH.report||phase===PH.close
   const stocked=v[S.MODE]===M.stock
   const subtitle=v[S.PAID]?'APPROVED':v[S.ACCEPTED]?'CHANGE DUE':'TOTAL'
   c.fillStyle=bg;c.fillRect(0,0,768,576)
   c.fillStyle='#bc1930';c.fillRect(0,0,768,77)
-  c.drawImage(logo,16,2,61,72)
-  c.save();c.transform(1,0,-.129,1,10,0);type(c,'BLOODMART',83,39,45,paper,slab,346,'left');c.restore()
-  type(c,clock24(v[S.TIME_OF_DAY]),739,39,47,milk,mono,164,'right')
+  if(notice){
+    c.fillStyle=warn?'#be2031':'#086052'
+    c.fillRect(0,0,768,77)
+    type(c,notice.toUpperCase(),384,39,46,warn?yellow:paper,condensed,726)
+  }else{
+    c.drawImage(logo,16,2,61,72)
+    c.save();c.transform(1,0,-.129,1,10,0);type(c,'BLOODMART',83,39,45,paper,slab,346,'left');c.restore()
+    type(c,clock24(v[S.TIME_OF_DAY]),739,39,47,milk,mono,164,'right')
+  }
   if(closed||stocked||phase===PH.empty) {
     c.fillStyle=list;c.fillRect(18,94,732,291)
     type(c,closed?'LANE 01':stocked?'STOCK LOG':'STOCK ALERT',384,146,48,mint,mono,659)

@@ -1,21 +1,322 @@
 namespace bloodmart
 
-pub const PANEL_W: f32 = 0.872
-pub const PANEL_H: f32 = 0.702
+pub const PANEL_W:f32=0.872
+pub const PANEL_H:f32=0.702
+
 pub struct Controls {
     tracker: bxr.input.Tracker
-    hit: i32 = 0
-    action: i32 = 0
-    option: i32 = 0
-    u: f32 = 0.0
-    v: f32 = 0.0
-    hand: i32 = 1
-    held: i32 = -1
+    gloves: Vec<Glove>=[]
+    travel: Travel
+    hit:i32=0
+    action:i32=0
+    option:i32=0
+    u:f32=0.0
+    v:f32=0.0
+    hand:i32=1
+    held:i32= -1
+    tap:[i32;2]=[0;2]
+    primary:[bool;2]=[false;2]
+    scanner:i32= -1
+    tender:i32= -1
+    token:bxr.Entity
+    reader:bxr.Entity
+    lens:bxr.Entity
+    paid_from:math.Vec3=math.Vec3.ZERO
+    tender_time:f32=0.0
+    tender_serial:i32= -1
+    reader_time:f32=0.0
+    reader_origin:math.Vec3
+    reader_turn:math.Quat
+    bill:bxr.Entity
+    coin:bxr.Entity
+    count_time:f32=0.0
+    pile:u64=0
+    pending:i32=0
+    stock_from:math.Vec3=math.Vec3.ZERO
+    misses:[f32;2]=[0.0;2]
 }
-pub fn Controls.new(mut w: bxr.World,k: Kit) -> Controls {
-    Controls { tracker:bxr.input.Tracker.new() }
+
+pub fn Controls.new(mut w:bxr.World,k:Kit,side:f32) -> Controls {
+    let reader=hand_reader(mut w,k,side)
+    let lens=piece(mut w,k.rod,k.beam,math.Vec3.ZERO,math.Vec3.ONE,RED)
+    let token=k.detail(mut w,16,math.Vec3.ZERO,0.189,0.091,pitch(-HALF_PI))
+    let bill=piece(mut w,k.note,k.decal,math.Vec3.ZERO,v(0.157,0.074,0.15),WHITE,pitch(-HALF_PI),16.0)
+    let coin=piece(mut w,k.coin,k.decal,math.Vec3.ZERO,math.Vec3.splat(0.054),WHITE,pitch(-HALF_PI),20.0)
+    for e in [lens,token,bill,coin] { w.set_shown(e,false) }
+    let c=Controls {tracker:bxr.input.Tracker.new(),travel:Travel.new(mut w,k),token,bill,coin,reader,lens,
+        reader_origin:w.pos(reader),reader_turn:w.rot(reader)}
+    c.gloves.push(Glove.new(mut w,k,-1.0))
+    c.gloves.push(Glove.new(mut w,k,1.0))
+    c
 }
+
+pub fn Controls.mark(mut c:Controls,h:u64,hit:Target,commit:bool) {
+    if c.action!=HIT_NONE { return }
+    c.hit=hit.key
+    if commit { c.action=hit.key }
+    c.option=hit.option
+    c.u=hit.u
+    c.v=hit.v
+    c.hand=h.to_i32()
+}
+
+priv fn plane(ray:Aim,y:f32,limit:f32) -> math.Vec3 {
+    let distance=std.f32.clamp((ray.origin.y-y)/std.f32.max(0.055,-ray.dir.y),0.24,limit)
+    ray.origin.add(ray.dir.scale(distance))
+}
+
+pub fn Game.grasp(mut g:Game,mut w:bxr.World,ray:Aim,hit:Target,a:bxr.interact.Actor,i:u64) {
+    if g.s.v[S_PAUSE]!=0 || !g.belt.items[i].active { return }
+    let parcel=g.belt.items[i]
+    let (p,q)=g.belt.phys.pose(parcel.body)
+    let near=p.distance(a.pinch)<0.195
+    let place=if near { 0.0f32 } else { p.distance(ray.origin) }
+    g.belt.items[i].palm=a.hand.to_i32()
+    g.belt.items[i].since=g.time
+    g.belt.items[i].depth=place
+    g.belt.items[i].start=if g.vr { a.pinch } else { ray.dir }
+    g.belt.items[i].start_dir=ray.dir
+    g.belt.items[i].moved=0.0
+    g.belt.items[i].wrist=if g.vr { a.grip.rot.conjugate().mul(q) } else { q }
+    g.belt.yaw_offset=0.0
+    g.belt.last=i.to_i32()
+    g.controls.held=hit.key
+    w.haptic(a.hand,0.225,25.0)
+}
+
+pub fn Game.hold(mut g:Game,mut w:bxr.World,f:bxr.input.Frame,ray:Aim,hit:Target,a:bxr.interact.Actor,i:u64,lost:bool) {
+    let item=g.belt.items[i]
+    let body=item.body
+    let d=ray.dir.distance(item.start_dir)
+    let travel=if g.vr { std.f32.max(a.pinch.distance(item.start),d*item.depth) } else { d }
+    let moved=std.f32.max(item.moved,travel)
+    g.belt.items[i].moved=moved
+    let reach=g.s.v[S_REACH].to_f32()
+    let angle=g.belt.yaw_offset
+    let active=a.active && (a.grab.held || a.select.held)
+    let release=lost || (a.active && !active) || !g.vr && !active
+    let held=g.time-item.since
+    let tap=held<0.337 && moved<(if g.vr { 0.045f32 } else { 0.021f32 })
+    if release {
+        g.belt.items[i].palm= -1
+        g.controls.held= -1
+        let push=if g.vr { a.linear_vel } else { g.belt.phys.velocity(body).scale(0.38) }
+        let speed=push.length()
+        if speed>4.1 { push=push.scale(4.1/speed) }
+        g.belt.phys.release(body,push,if g.vr { a.angular_vel } else { math.Vec3.ZERO })
+        if lost { g.belt.reset(i); return }
+        if i==CASE_ROW {
+            let station:i32=if hit.key==HIT_COOLER { 1 } else if hit.key==HIT_FREEZER { 2 } else if hit.key==HIT_SHELF { 0 } else { -1 }
+            if station>=0 {
+                if g.s.act(A_STOCK,item.sku,station) { g.refresh=true; g.p.operate(hit.key); w.haptic(a.hand,0.47,66.0) }
+            } else if tap { g.controls.mark(ray.hand,Target {key:PRODUCT_HIT+4},true) }
+            else { g.belt.reset(i) }
+            return
+        }
+        let scanned=g.s.v[O_SCANNED+i]==1
+        if tap {
+            let cmd=if scanned { A_BAG } else { A_SCAN }
+            let _=g.belt.start(i,cmd)
+        } else if hit.key==HIT_BAG && scanned {
+            let _=g.belt.start(i,A_BAG)
+        } else if !g.vr && hit.key==HIT_SCANNER && !scanned {
+            let _=g.belt.start(i,A_SCAN)
+        }
+        return
+    }
+    if !active || !g.vr && tap && held<0.14 { return }
+    let q=if g.vr { a.grip.rot.mul(item.wrist) } else { item.wrist }
+    let target=a.pinch
+    if !g.vr {
+        let y=std.f32.max(1.0+item.size.y*0.51,1.087)
+        target=plane(ray,y,2.5)
+        if hit.key==HIT_BAG { target=v(g.p.side*BAG_X,1.209,BAG_Z) }
+        else if hit.key==HIT_SCANNER { target=v(0.0,1.079,READER_Z) }
+        else if i==CASE_ROW && (hit.key==HIT_SHELF || hit.key==HIT_COOLER || hit.key==HIT_FREEZER) {
+            target=hit.point.sub(ray.dir.scale(0.1))
+        }
+        g.belt.yaw_offset+=f.desktop.wheel*0.37
+    } else if item.depth>0.0 {
+        // A distant grip draws the parcel closer. Pointing into a stock bay
+        // extends it again so a seated player can shelve it in place.
+        let z=std.f32.min(item.depth,0.146+reach*0.128)
+        target=ray.origin.add(ray.dir.scale(z))
+        if i==CASE_ROW && (hit.key==HIT_SHELF || hit.key==HIT_COOLER || hit.key==HIT_FREEZER) {
+            target=hit.point.sub(ray.dir.scale(0.128))
+        }
+    }
+    if g.vr && a.stick.x.abs()>0.3 { g.belt.yaw_offset+=a.stick.x*f.dt*3.64 }
+    q=q.mul(yaw(angle))
+    if target.z > -1.03 && target.z < -0.101 && target.x.abs()<1.805 {
+        target.y=std.f32.max(target.y,DECK+item.size.y*0.438)
+    }
+    g.belt.phys.hold(body,target,q,1.0)
+}
+
+priv fn Game.pick_tender(mut g:Game,a:bxr.interact.Actor,ray:Aim) {
+    g.controls.tender=a.hand.to_i32()
+    g.controls.tender_time=g.time
+    g.controls.tender_serial=g.s.v[S_SERIAL]
+    g.controls.paid_from=if g.vr { a.pinch } else { ray.dir }
+}
+priv fn Game.pass_tender(mut g:Game,mut w:bxr.World,a:bxr.interact.Actor,ray:Aim,hit:Target,lost:bool) {
+    let card=g.s.v[S_METHOD]==PAY_CARD
+    let id=g.s.v[S_RESTRICTED]!=0 && g.s.v[S_VERIFIED]==0
+    let obj=if id { g.p.license } else if card { g.p.cc } else { g.p.money }
+    let age=g.time-g.controls.tender_time
+    let moved=(if g.vr { a.pinch } else { ray.dir }).distance(g.controls.paid_from)
+    let tap=age<0.38 && moved<0.069
+    let mut_pos=if g.vr { a.pinch } else { plane(ray,1.073,1.9) }
+    if g.vr && g.s.v[S_REACH]>0 { mut_pos=ray.origin.add(ray.dir.scale(0.17)) }
+    let release=lost || a.active && !a.select.held && !a.grab.held
+    if !release && show_cash(g.s) && g.controls.tender_serial==g.s.v[S_SERIAL] {
+        w.set_pos(obj,mut_pos)
+        w.set_rot(obj,if g.vr { a.grip.rot.mul(pitch(-1.064)) } else { pitch(-0.76).mul(roll(-0.17)) })
+        return
+    }
+    g.controls.tender= -1
+    w.set_pos(obj,v(0.021*g.p.side,0.968,-0.835))
+    w.set_rot(obj,pitch(-HALF_PI))
+    if lost || !show_cash(g.s) || g.controls.tender_serial!=g.s.v[S_SERIAL] { return }
+    if id { g.controls.mark(ray.hand,Target {key:HIT_ID},true) }
+    else if card {
+        let pin=v(0.366*g.p.side,1.019,-0.25)
+        if tap || hit.key==HIT_CARD || mut_pos.distance(pin)<0.247 {
+            g.controls.mark(ray.hand,Target {key:HIT_CARDSLOT},true)
+        }
+    } else if tap || hit.key==HIT_DRAWER || hit.key==HIT_POS || hit.key==HIT_CHANGE || hit.key==HIT_KEYBOARD || mut_pos.distance(w.pos(g.p.drawer)) < 0.53 {
+        g.controls.mark(ray.hand,Target {key:HIT_CASH},true)
+    }
+}
+
+priv fn Game.use_reader(mut g:Game,mut w:bxr.World,a:bxr.interact.Actor,ray:Aim,hit:Target,lost:bool) {
+    let c=g.controls.reader
+    let using=a.active && (a.select.held || a.grab.held)
+    let near=ray.origin.add(ray.dir.scale(0.235))
+    let q=if g.vr { a.aim.rot } else { math.Quat.from_rotation_arc(math.Vec3.NEG_Z,ray.dir) }
+    let pos=if g.vr { a.grip.pos } else { near.add(v(0.089*g.p.side,-0.076,0.0)) }
+    let from=pos.add(q.mul_vec3(v(0.0,0.058,-0.132)))
+    let product=hit.key>=PRODUCT_HIT && hit.key<PRODUCT_HIT+4
+    if using {
+        w.set_pos(c,pos)
+        w.set_rot(c,q)
+        let to=if product { hit.point } else { ray.origin.add(ray.dir.scale(0.69)) }
+        w.set_shown(g.controls.lens,true)
+        connect(mut w,g.controls.lens,from,to,0.0029)
+        if product && from.distance(to)<1.23 && g.time-g.controls.reader_time>0.108 {
+            let i=(hit.key-PRODUCT_HIT).to_u64()
+            if g.belt.swipe(mut g.s,mut w,i,a.hand.to_i32()) { g.controls.reader_time=g.time }
+        }
+    }
+    if !using && a.active || lost {
+        g.controls.scanner= -1
+        w.set_shown(g.controls.lens,false)
+        w.set_pos(c,g.controls.reader_origin)
+        w.set_rot(c,g.controls.reader_turn)
+        if !lost && g.time-g.controls.reader_time<0.31 && !product && (hit.key==0 || hit.key==HIT_HANDSCANNER) {
+            g.controls.mark(ray.hand,Target { key:HIT_SCANNER },true)
+        }
+    }
+}
+
+pub fn Game.count_animation(mut g:Game,mut w:bxr.World,dt:f32) {
+    if g.controls.count_time<=0.0 { return }
+    g.controls.count_time=std.f32.max(0.0,g.controls.count_time-dt)
+    let pile=g.controls.pile
+    let money=if pile<4 { g.controls.bill } else { g.controls.coin }
+    w.set_shown(g.controls.bill,pile<4 && g.controls.count_time>0.0)
+    w.set_shown(g.controls.coin,pile>=4 && g.controls.count_time>0.0)
+    let src=drawer_pile(w.pos(g.p.drawer),pile)
+    let dest=v(0.021*g.p.side,0.971,-0.835)
+    let f=1.0-g.controls.count_time/0.315
+    let arc=std.f32.sin(f*PI)
+    w.set_pos(money,src.lerp(dest,f).add(v(0.0,0.364*arc,0.0)))
+    w.set_rot(money,pitch(-HALF_PI+arc*0.33).mul(roll((1.0-f)*HALF_PI)))
+    w.set_param(money,16.0+pile.to_f32())
+}
+
+priv fn Game.panel_pose(mut g:Game,mut w:bxr.World,head:bxr.input.Pose) {
+    let show=g.vr && g.s.v[S_UI]!=0
+    w.set_shown(g.panel,show)
+    if !show || !g.stand_panel { return }
+    g.stand_panel=false
+    let q=yaw(bxr.input.heading(head))
+    let offset=q.mul_vec3(v(0.0,0.037,-0.694))
+    w.set_pos(g.panel,head.pos.add(offset))
+    w.set_rot(g.panel,q)
+}
+
 pub fn Game.handle(mut g:Game,mut w:bxr.World,f:bxr.input.Frame) {
     g.controls.tracker.update(f)
-    w.set_shown(g.panel,g.vr && g.s.v[S_UI]!=0)
+    g.panel_pose(mut w,f.head)
+    let actors=bxr.interact.actors(g.controls.tracker,f)
+    let dt=std.f32.clamp(f.dt,0.0,0.05)
+    let comfort=g.s.v[S_REACH]
+    let menu=g.s.v[S_UI]!=0
+    let paused=g.s.v[S_PAUSE]!=0
+    let primary:u64=if g.s.v[S_LEFT]==1 { 0 } else { 1 }
+    g.controls.hit=0
+    g.controls.held= -1
+    g.count_animation(mut w,dt)
+    let pointed=false
+    for h in 0..2u64 {
+        if !g.vr && h==0 { continue }
+        let a=actors[h]
+        let ray=get_ray(f,a,comfort)
+        let hit=if a.active { nearest(g,w,ray) } else { Target {} }
+        let id=h.to_i32()
+        let held:i32= -1
+        for i in 0..5u64 { if g.belt.items[i].palm==id { held=i.to_i32() } }
+        let gripping=held>=0 || g.controls.scanner==id || g.controls.tender==id
+        let finger=f.has_joints(h)
+        let panel=hit.key==HIT_POS || hit.key==HIT_PANEL || hit.key==HIT_KEYBOARD || hit.key==HIT_CARD
+        let contact=if hit.touch && panel && finger && hit.distance<=0.004 { hit.key } else { 0 }
+        let poke=contact!=0 && g.controls.tap[h]==0
+        g.controls.tap[h]=contact
+        let press=a.select.down || a.grab.down || poke
+        let remote=(f.hands[h].buttons & bxr.abi.BTN_PRIMARY)!=0
+        let quick=remote && !g.controls.primary[h]
+        g.controls.primary[h]=remote
+        let aiming_arc=g.controls.travel.aiming && primary!=h
+        if g.vr { g.controls.gloves[h].draw(mut w,a,f,ray,hit,gripping,aiming_arc) }
+        if a.active && !aiming_arc && (!pointed || h==primary && hit.key!=0 || press) {
+            g.controls.mark(h,hit,false)
+            pointed=hit.key!=0
+        }
+        if g.controls.tracker.hands[h].menu.down {
+            g.controls.mark(h,Target {key:HIT_MENU},true)
+        }
+        if quick && g.vr {
+            g.controls.mark(h,Target {key:if menu { HIT_MENU } else { HIT_TERMINAL }},true)
+        }
+        g.controls.misses[h]=if a.active { 0.0 } else { g.controls.misses[h]+dt }
+        let lost=g.controls.misses[h]>0.164 || menu || paused
+        if gripping {
+            if held>=0 {
+                g.controls.held=held+PRODUCT_HIT
+                g.hold(mut w,f,ray,hit,a,held.to_u64(),lost)
+            } else if g.controls.scanner==id {
+                g.controls.held=HIT_HANDSCANNER
+                g.use_reader(mut w,a,ray,hit,lost)
+            } else {
+                g.controls.held=HIT_CASH
+                g.pass_tender(mut w,a,ray,hit,lost)
+            }
+            continue
+        }
+        if !press || !a.active || aiming_arc || hit.key==0 || (paused && hit.key!=HIT_PANEL) { continue }
+        if hit.key>=PRODUCT_HIT && hit.key<PRODUCT_HIT+5 {
+            g.grasp(mut w,ray,hit,a,(hit.key-PRODUCT_HIT).to_u64())
+        } else if hit.key==HIT_HANDSCANNER {
+            g.controls.scanner=id
+            g.controls.reader_time=g.time
+        } else if hit.key==HIT_CASH {
+            g.pick_tender(a,ray)
+        } else {
+            g.controls.mark(h,hit,true)
+            if hit.key!=HIT_PANEL && hit.key!=HIT_POS { g.p.operate(hit.key) }
+            w.haptic(a.hand,if hit.touch { 0.318 } else { 0.198 },30.0)
+        }
+    }
+    g.controls.travel.update(mut w,f,actors,g.p,g.s,!menu && !paused && g.controls.held<0)
 }

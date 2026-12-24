@@ -14,8 +14,9 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from model import ROOT, RIG, FACE, BODY, HANDS, UV, TRI, BASE, WEIGHTS, JOINTS, PARENTS
-from model import shape, anchor, rigid, fit, normals
+from model import shape, anchor, rigid, fit, normals, clothing_parts
 from accessories import wear
+import groom
 
 ROLES = json.loads((ROOT/'tools/cast/roles.json').read_text())
 INFO = json.loads((ROOT/'.work/atlas.json').read_text())
@@ -150,6 +151,24 @@ def make(index):
             paint = np.ones((len(pos),3))
             paint[high] = rgb(person['shirt'])
         placed = location(pos)
+        if folder=='eyelashes':
+            # Less mascara. Keep fitted roots and draw the longest tips in.
+            tip = ((placed[:,2]-eye[2]-.014)*98.).clip(0,1)
+            placed[:,1]+=(eye[1]-placed[:,1])*tip*.218
+            placed[:,2]-=tip*.00168
+        if name.startswith('shoes') and suit!='female_casualsuit02':
+            # Socks should sit under denim, not poke through it while walking.
+            # Each sock is a separate component from its shoe.
+            sock = clothing_parts(placed,tris)>.163
+            top = .139
+            taper = ((placed[:,1]-.088)/.041).clip(0,1)
+            taper = taper * sock
+            for sign in [-1,1]:
+                side = sock & (np.sign(placed[:,0])==sign)
+                center = placed[side].mean(0)
+                for ax in [0,2]:
+                    placed[side,ax]-=(placed[side,ax]-center[ax])*.347*taper[side]
+            placed[:,1]-=np.maximum(placed[:,1]-top,0)*.83*sock
         if folder=='hair':
             if style in ('cap','knit','fedora'):
                 # Hair hidden under the hat cannot poke through the crown.
@@ -159,10 +178,6 @@ def make(index):
                 above=np.maximum(0,coverage-ycut+.012)
                 placed[:,1]-=above*.77
                 placed[:,2]-=above*.17
-            if hair=='afro01':
-                placed[:,0]*=1.234
-                placed[:,1]+=np.maximum(0,placed[:,1]-eye[1])*.22
-                placed[:,2]+=.004
             if hair.startswith(('braid','bob','short03')):
                 # Sweep the long fringe above the eyes. Keep it over the ears.
                 fade = ((.086-np.abs(placed[:,0]))/.055).clip(0,1)
@@ -174,7 +189,9 @@ def make(index):
             placed[:,2]+=(placed[:,2]-eye[2]+.073)*.082
         if kind==2 and 'print'+str(index) in INFO['textures']:
             center = pos[tris[:,:,0]].mean(1)
-            upper = center[:,1]>.921
+            # Neckline, sleeves and hem belong to one component. A fixed
+            # waist height cuts triangular notches into a bent shirt.
+            upper = clothing_parts(pos,tris)[tris[:,0,0]]>3.0
             ref = anchor(frame,'joint-neck')[1]-1.88
             uv_tee = np.stack([pos[:,0]/2.53+.5, (pos[:,1]-ref)/2.47+.5], axis=1)
             front = upper & (center[:,2]>.36) & (np.abs(center[:,0])<1.56)
@@ -193,52 +210,56 @@ def make(index):
     skin = age+'_'+ancestry+'_'+body
     ids = TRI[:,:,0]
     on_surface = ~np.all(skip[ids],axis=1)
-    dye = np.broadcast_to(skin_tint,xyz.shape)
+    dye = np.broadcast_to(skin_tint,xyz.shape).copy()
+    # Cool orbital shadows and warm cheeks, carried by the skin vertices.
+    # Region sizes are in metres, so the washes stay close to the eyes.
+    eye_dx = np.abs(xyz[:,0])-eye[0]
+    eye_dy = xyz[:,1]-eye[1]
+    eye_dz = xyz[:,2]-eye[2]-.008
+    shades = np.exp(-((eye_dx/.024)**2+((eye_dy-.004)/.016)**2+(eye_dz/.018)**2))
+    flush = np.exp(-(((eye_dx-.013)/.026)**2+((eye_dy+.023)/.019)**2+(eye_dz/.025)**2))
+    dye*=1-shades[:,None]*[.056,.128,.122]
+    dye*=1-flush[:,None]*[.0,.094,.087]
     core_n = normals(xyz,ids)
     # Only include the exposed head, neck, arms and hands. Omit all hidden
     # geometry underneath the wardrobe and shoes from both levels of detail.
     center = BASE[ids].mean(1)
     chest = (center[:,1]>4.57)|((np.abs(center[:,0])>1.74)&(center[:,1]>.83))
+    # Include every exposed surface between shorts and socks. The fitting
+    # masks cover the shoe cuff and hidden upper thigh. Keep both knees.
+    lower = (xyz[ids].mean(1)[:,1]<.934)
+    if suit=='female_casualsuit02':
+        chest |= lower
+    else:
+        chest &= xyz[ids].mean(1)[:,1]>.755
     model.piece(xyz,UV,TRI[FACE],WEIGHTS,morph*scale,skin,1,5630,tint=dye,normals_in=core_n)
     model.piece(xyz,UV,TRI[HANDS & on_surface],WEIGHTS,morph*scale,skin+'/hands',1,2230,tint=dye,normals_in=core_n)
     tone = np.empty_like(UV)
     tone[:] = [.856,.529]
-    model.piece(xyz,tone,TRI[BODY & chest & on_surface],WEIGHTS,morph*scale,skin,1,1470,tint=dye,normals_in=core_n)
+    model.piece(xyz,tone,TRI[BODY & chest & on_surface],WEIGHTS,morph*scale,skin,1,(3600 if suit=='female_casualsuit02' else 1550),tint=dye,normals_in=core_n)
     dark = ~BODY & ~FACE & ~HANDS & (center[:,1]>5.75)
     model.piece(xyz,UV,TRI[dark],WEIGHTS,morph*scale,'flat',6,390,'#421a1d',core_n)
-    attach('eyes','high-poly',3,1120,'#ffffff',eyes)
+    iris = dict(blue='#567b9a', brown='#765033', green='#6c8257', grey='#849093')[eyes]
+    attach('eyes','high-poly',3,1740,iris,eyes)
     attach('teeth','teeth_base',6,508)
     attach('eyebrows','eyebrow005' if body=='female' else 'eyebrow001',5,250,person['hairColor'])
-    attach('eyelashes','eyelashes01',5,428,person['hairColor'])
+    attach('eyelashes','eyelashes01',13,428,person['hairColor'])
     if hair:
-        attach('hair',hair,4,2850,person['hairColor'])
+        groom.scalp(model.piece,xyz,eye,morph*scale,core_n,person,style)
+        if hair=='afro01':
+            groom.curls(model.piece,xyz,eye,person,index)
+        else:
+            attach('hair',hair,4,3220,person['hairColor'])
     if style=='fedora':
         attach('clothes','fedora01',6,1180)
     # A facial hair layer follows the lip and cheek topology and inherits all
     # expressions. Distance from the skin increases toward the tip of the chin.
     if person['accessories'] & 34:
-        x = np.abs(xyz[:,0])
-        lip = xyz[468,1]
-        upper = xyz[466,1]
-        forward = xyz[:,2]-eye[2]
-        per_side = ((x-.021)/.037).clip(0,1)
-        front = xyz[:,2]>(eye[2]-.078)
-        top = upper+.005 - .016*(x/.034)**2
-        below = lip+.002-.018*(x/.035)**2
-        group = (xyz[:,1]<=top)&(xyz[:,1]>=below)&(x<.035)&(forward>.002)
-        if person['accessories'] & 32:
-            group |= (xyz[:,1]<lip-.019+per_side*.043)&front&(x<.076)&(xyz[:,1]>lip-.085)
-        candidate = group[ids].sum(1)>=2
-        select = TRI[FACE & candidate]
-        rough = .0028+.00113*np.cos(x*433.0)*np.sin(xyz[:,1]*1087.4)
-        thickness = np.where(group,rough+.012*((lip-.004-xyz[:,1])/.039).clip(0,1),.00018)
-        whiskers = xyz+core_n*thickness[:,None]
-        whiskers[:,1]-=.012*((lip-.014-xyz[:,1])/.036).clip(0,1)
-        model.piece(whiskers,UV,select,WEIGHTS,morph*scale,'flat',11,1040,person['hairColor'])
+        groom.beard(model.piece,xyz,eye,morph*scale,core_n,person)
     wear(model.solid,xyz,person,style,index)
     data,high,low = model.data()
     (OUTPUT/(str(index)+'.bmc')).write_bytes(data)
-    return pose, [model.size,high,low,len(data)]
+    return (pose,eye), [model.size,high,low,len(data)]
 
 
 def write_blood(poses):
@@ -246,9 +267,12 @@ def write_blood(poses):
             'namespace bloodmart','',f'pub const ACTORS: u64 = {len(poses)}',
             'pub const PARENTS: [i32; 16] = ['+', '.join(map(str,PARENTS))+']',
             f'pub const ORIGINS: [f32; {len(poses)*48}] = [']
-    for pose in poses:
+    for pose,_ in poses:
         for i in range(0,16,4):
             text.append('    '+', '.join(f'{p:.6f}' for p in pose[i:i+4].ravel())+',')
+    text+= [']',f'pub const EYE_PIVOTS: [f32; {len(poses)*3}] = [']
+    for _,eye in poses:
+        text.append('    '+', '.join(f'{p:.6f}' for p in eye)+',')
     text+= [']','']
     (ROOT/'game/cast.blood').write_text('\n'.join(text))
 
