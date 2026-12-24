@@ -166,4 +166,33 @@ try{
   assert.deepEqual(await drag([[460,264],[635,593],[747,598],[515,581],[746,609]]),[0,6,1])
   assert.deepEqual(await drag([[675,372],[675,188]]),[0,0,2])
   console.log('✓ Dragging the mop across a spill then lifting the full bag performs both inspection chores')
+  await rig.location(0,{mode:3,seed:663,running:true})
+  assert.deepEqual(await page.evaluate(()=>{
+    const {store:s,A}=studio
+    return [s.act(A.upgrade,4),s.act(A.upgrade,5)]
+  }),[true,true])
+  for(const [z,x,y,pattern] of [[7,602,321,/scan|card/i],[10,223,400,/bag|hand/i]]){
+    await page.evaluate(z=>{
+      const {store:s,A,camera,step}=studio
+      camera([0,1.514,.39],[0,1.514-Math.tan(z===7?.176:.203),-.61],1.21)
+      s.act(A.teleport,z)
+      for(let j=0;j<26;j++)step(1/30)
+    },z)
+    for(let i=0;i<2;i++){
+      await page.mouse.move(x,y)
+      await step(5)
+      await page.mouse.down()
+      const hit=await step()
+      await page.mouse.up()
+      await step()
+      assert.match(hit.label,pattern)
+      const result=await page.evaluate(([z,cmd])=>{
+        const {S,store:s}=studio
+        return [s.act(...cmd),s.v[z===7?S.LANE_STAGE:S.WINDOW_STAGE]]
+      },[z,hit.action])
+      assert.deepEqual(result,[true,i+1])
+      await step(18)
+    }
+  }
+  console.log('✓ The kiosk touchscreen and drive-through terminal each ring up a complete sale from a seat')
 }finally{await rig.close()}

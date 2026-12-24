@@ -16,6 +16,7 @@ export const fields=`
   MACHINE PROCESS PROCESS_TIME PROGRESS READY_TIME NEXT_A NEXT_B
   LAST_SKU LAST_QTY LAST_PRICE LAST_BONUS LAST_SALE LAST_TIP LAST_CHANGE
   PERFECT STARS FAILURES INCOME_SHIFT AID TIME_OF_DAY PENDING NEW_RECORD
+  LANE LANE_PRICE LANE_STAGE LANE_SALES DRIVE DRIVE_PRICE WINDOW_STAGE WINDOW_TIME WINDOW_SALES
   ZONE UI PAUSE LEFT REACH TURN HEIGHT MOVE SEATED VOLUME QUIET ROTATE
   SIGNAL CONTROL HIT_X HIT_Y HAND HOVER FLIP WALK CAMERA_SLOT
   SOUND NOTE REV DIRTY LOOKUP CODE SAMPLE RACK
@@ -75,6 +76,7 @@ export const notes={
   till:'Not enough cash in this drawer',fail:'Could not complete this action',weather:'Weather changed',
   retry:'Reorganized the counter',cleaning:'Mop again to finish',needcamera:'Check the security monitor first',
   noevent:'No open incident',train:'Finish the lesson',more:'New shoppers arrived',nodue:'No change due',
+  windowbag:'Bag ready at the window',weight:'Weight verified',served:'Drive-through sale complete',
   release:'Move the item to a matching shelf',catalog:'Stockroom updated',lottery:'Verify age for the lottery first'
 }
 export const denominations=[2000,1000,500,100,25,10,5,1]
@@ -85,4 +87,4 @@ export const hits = [
   'exit','shelf','restock','pump','window','knock','cameraPoster','person','settings','safe','change',
   'handScanner','terminal','recycle','drip','keyboard','cardSlot','bagRack','door','cart','lights'
 ]
-export const zones=['Register','Aisles','Coolers','Stockroom','Kitchen','Forecourt','Security','Kiosk','Cleaning','Freezer']
+export const zones=['Register','Aisles','Coolers','Stockroom','Kitchen','Forecourt','Security','Kiosk','Cleaning','Freezer','Drive-through']

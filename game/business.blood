@@ -57,6 +57,7 @@ pub fn Sim.management(mut s: Sim, a: i32, x: i32, y: i32) -> bool {
         if !s.charge(UP_COST[id]) { return false }
         s.v[h + L_UPGRADES] |= bit(id)
         if id==1 { s.reset_aisles() }
+        if id==4 || id==5 {s.line_up(id==4)}
         return s.tell(N_UPGRADE, C_TILL)
     }
     if a == A_HIRE && valid(x, STAFF) {
@@ -98,30 +99,6 @@ pub fn Sim.management(mut s: Sim, a: i32, x: i32, y: i32) -> bool {
     s.no(N_RANGE)
 }
 
-/// An actual unit leaves inventory when an employee, drive-through or self
-/// checkout sells it. They never authorize age-restricted goods or prepare food.
-pub fn Sim.side_sale(mut s: Sim) -> bool {
-    let h = s.here()
-    if s.v[S_BLACKOUT] == 1 || s.v[S_PHASE] != PH_OPEN { return false }
-    let start = s.roll(PRODUCTS.to_i32()).to_u64()
-    for i in 0..PRODUCTS {
-        let id = (i + start) % PRODUCTS
-        if P_AGE[id] > 0 || P_STATION[id] > 2 || !s.may_sell(id) { continue }
-        let amount = s.price(id)
-        let cost = s.cost(id)
-        s.v[h + I_SHELF + id] -= 1
-        s.v[h + I_SOLD + id] = safe_add(s.v[h + I_SOLD + id], 1)
-        s.v[h + L_REVENUE] = safe_add(s.v[h + L_REVENUE], amount)
-        s.v[S_ASSIST_SALES] += 1
-        s.v[S_SALES] = safe_add(s.v[S_SALES], amount)
-        s.v[S_COSTS] = safe_add(s.v[S_COSTS], cost)
-        s.v[S_INCOME_SHIFT] = safe_add(s.v[S_INCOME_SHIFT], cost)
-        s.change()
-        return true
-    }
-    false
-}
-
 pub fn Sim.automate(mut s: Sim) {
     let h = s.here()
     s.v[S_AI_TICKS] += 1
@@ -148,8 +125,8 @@ pub fn Sim.automate(mut s: Sim) {
         }
     }
     if s.staffed(2) && tick % 2 == 0 { let _ = s.side_sale() }
-    if s.has(4) && tick % 2 == 1 { let _ = s.side_sale() }
-    if s.has(5) && tick % 3 == 0 { let _ = s.side_sale() }
+    if s.has(4) && tick % 2 == 1 { let _ = s.side_order(true,true) }
+    if s.has(5) && tick % 3 == 0 { let _ = s.side_order(false,true) }
     if s.staffed(3) {
         let ev = s.v[S_INCIDENT]
         if ev == EV_POWER || ev == EV_COOLER || ev == EV_SCANNER || ev == EV_INTERNET || ev == EV_LEAK {

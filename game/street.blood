@@ -17,12 +17,19 @@ pub fn Plan.storefront(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
         p.wall(v(front,1.1,z),v(0.12,2.2,b-a))
         for j in 0..count {
             let c = a+width*(j.to_f32()+0.5)
-            let _ = piece(mut w,k.sheet,k.wetglass,v(front,1.39,c),v(width,1.88,1.0),WHITE,rot)
+            let window=s.has(4) && i==0 && (c+4.75).abs()<0.491+width*0.5
+            if window {
+                let left=c-width*0.5
+                let right=c+width*0.5
+                let _=piece(mut w,k.sheet,k.wetglass,v(front,0.741,c),v(width,0.518,1.0),WHITE,rot)
+                if left< -5.23 {let _=piece(mut w,k.sheet,k.wetglass,v(front,1.658,(left-5.23)*0.5),v(-5.23-left,1.281,1.0),WHITE,rot)}
+                if right> -4.27 {let _=piece(mut w,k.sheet,k.wetglass,v(front,1.658,(right-4.27)*0.5),v(right+4.27,1.281,1.0),WHITE,rot)}
+            } else {let _=piece(mut w,k.sheet,k.wetglass,v(front,1.39,c),v(width,1.88,1.0),WHITE,rot)}
             for y in [0.48f32,1.01f32,2.284f32] {
                 let _ = k.box(mut w,v(front,y,c),v(0.121,0.055,width),INK)
             }
-            let _ = k.box(mut w,v(front,1.42,c-width*0.5),v(0.125,1.91,0.074),INK)
-            if j%3 == 0 {
+            if !window || (c-width*0.5+4.75).abs()>0.487 {let _ = k.box(mut w,v(front,1.42,c-width*0.5),v(0.125,1.91,0.074),INK)}
+            if !window && j%3 == 0 {
                 let _ = piece(mut w,k.sheet,k.ad,v(front+0.07,1.53,c),v(0.65,0.65,1.0),WHITE,rot,((j+1)%4).to_f32())
             }
         }
@@ -104,10 +111,5 @@ pub fn Plan.storefront(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
     p.car(mut w,k,v(front-4.06,-0.036,1.765),parked[s.v[S_SITE].to_u64()],true)
     p.wall(v(front-4.06,0.576,1.765),v(4.57,1.15,1.9))
     p.car(mut w,k,v(front-10.0,0.0,6.28),0x82382f,false)
-    if s.has(4) {
-        let _ = k.round(mut w,v(front+0.12,0.986,-4.75),v(0.89,0.11,1.73),0x785941)
-        let _ = k.mark(mut w,62,v(front+0.19,2.03,-4.75),1.7,0.338,rot)
-        p.spot(HIT_WINDOW,v(front+0.1,1.56,-4.75),v(0.53,1.2,1.78))
-    }
+    if s.has(4) {p.pickup(mut w,k)}
 }
-

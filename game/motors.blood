@@ -97,12 +97,17 @@ priv fn windshield(y:f32) -> [math.Vec3;8] {
      v(-x,y,a+0.073),v(-x+0.067,y,a),v(x-0.067,y,a),v(x,y,a+0.073)]
 }
 
-pub fn wagon_glass() -> bxr.geo.Mesh {
+pub fn wagon_glass(open:bool) -> bxr.geo.Mesh {
     let m=bxr.geo.Mesh.new()
     let a=windshield(0.904)
     let b=windshield(1.417)
     for j in 0..8u64 {
         let k=(j+1)%8
+        if open && j==3 {
+            // Lower the driver's window, leaving a seal in the door.
+            skin_quad(mut m,v(a[j].x,a[j].y,-0.143),v(b[j].x,b[j].y,-0.143),b[k],a[k],v(-1.0,0.0,0.0))
+            continue
+        }
         skin_quad(mut m,a[j],b[j],b[k],a[k],a[j].add(a[k]).sub(v(0.0,1.81,-1.02)))
     }
     m
@@ -130,15 +135,34 @@ pub fn wagon_rim() -> bxr.geo.Mesh {
     m
 }
 
-pub fn Plan.car(mut p:Plan,mut w:bxr.World,k:Kit,at:math.Vec3,paint:u32,detail:bool) {
+pub fn Plan.car(mut p:Plan,mut w:bxr.World,k:Kit,at:math.Vec3,paint:u32,detail:bool,drive:bool=false) {
     let root=k.root(mut w,at,yaw(if detail { HALF_PI+0.024 } else { PI }))
     let start=w.slots()
     let _=k.shade(mut w,v(0.0,-0.007,0.0),3.34,6.43)
     let _=k.shade(mut w,v(0.0,-0.005,0.0),2.64,5.053)
     let _=k.box(mut w,v(0.0,0.38,0.0),v(1.482,0.369,3.98),BLACK)
-    let _=piece(mut w,k.coach,k.paint,math.Vec3.ZERO,math.Vec3.ONE,paint)
-    let _=piece(mut w,k.roofline,k.glazing,math.Vec3.ZERO,math.Vec3.ONE,0x1a2131)
-    let _=piece(mut w,k.cushion,k.paint,v(0.0,1.421,-0.67),v(1.405,0.086,2.16),paint)
+    let body=piece(mut w,k.coach,k.paint,math.Vec3.ZERO,math.Vec3.ONE,paint)
+    let _=piece(mut w,if drive {k.driveline} else {k.roofline},k.glazing,math.Vec3.ZERO,math.Vec3.ONE,0x1a2131)
+    let roof=piece(mut w,k.cushion,k.paint,v(0.0,1.421,-0.67),v(1.405,0.086,2.16),paint)
+    if drive {
+        p.repaint.push(body)
+        p.repaint.push(roof)
+        let _=k.round(mut w,v(0.0,0.941,-0.512),v(1.413,0.053,2.732),0x191b21)
+        let _=k.round(mut w,v(0.0,0.992,0.791),v(1.361,0.147,0.259),0x242431,pitch(0.206))
+        let _=k.round(mut w,v(0.0,1.357,-0.472),v(1.237,0.057,1.77),0x3a3131)
+        let _=piece(mut w,k.hoop,k.plastic,v(-0.407,1.007,0.524),v(0.356,0.375,0.356),INK,pitch(1.195))
+        let _=k.strut(mut w,v(-0.407,1.003,0.527),v(-0.407,0.923,0.842),0.105,0x2b272a)
+        for side in [-1.0f32,1.0f32] {
+            let x=0.422*side
+            let _=piece(mut w,k.cushion,k.plain,v(x,0.992,-0.132),v(0.536,0.368,0.172),0x463938,pitch(-0.227))
+            let _=piece(mut w,k.cushion,k.plain,v(x,1.203,-0.198),v(0.304,0.211,0.153),0x332b2f,pitch(-0.151))
+            let _=piece(mut w,k.cushion,k.plain,v(x,1.083,-1.24),v(0.328,0.212,0.178),0x332b2f)
+            for bar in [-0.074f32,0.074f32] {
+                let _=piece(mut w,k.rod,k.steel,v(x+bar,1.123,-0.165),v(0.02,0.178,0.02),CHROME,pitch(-0.227))
+            }
+        }
+        let _=k.box(mut w,v(0.0,1.151,-1.421),v(1.29,0.458,0.119),0x2a2428)
+    }
     for side in [-1.0f32,1.0f32] {
         let sign=yaw(if side<0.0 { PI } else { 0.0 })
         let edge=side*0.904
@@ -158,8 +182,9 @@ pub fn Plan.car(mut p:Plan,mut w:bxr.World,k:Kit,at:math.Vec3,paint:u32,detail:b
                 let _=k.box(mut w,v(0.838*side,0.222,z-0.373),v(0.176,0.244,0.023),INK,pitch(-0.14))
             }
         }
-        let _=k.strut(mut w,v(0.799*side,0.906,0.936),v(0.634*side,1.427,0.338),0.093,paint)
-        let _=k.strut(mut w,v(0.8*side,0.904,-1.969),v(0.666*side,1.422,-1.692),0.128,paint)
+        let post=k.strut(mut w,v(0.799*side,0.906,0.936),v(0.634*side,1.427,0.338),0.093,paint)
+        let back=k.strut(mut w,v(0.8*side,0.904,-1.969),v(0.666*side,1.422,-1.692),0.128,paint)
+        if drive {p.repaint.push(post);p.repaint.push(back)}
         let _=k.strut(mut w,v(0.789*side,0.910,0.904),v(0.629*side,1.428,0.278),0.019,CHROME,true)
         let _=k.strut(mut w,v(0.677*side,1.419,-1.695),v(0.677*side,1.419,0.351),0.029,CHROME,true)
         for z in [-0.165f32,-1.11f32] {
@@ -187,7 +212,8 @@ pub fn Plan.car(mut p:Plan,mut w:bxr.World,k:Kit,at:math.Vec3,paint:u32,detail:b
                 let _=k.box(mut w,v(0.932*side,y,0.0),v(0.004,0.006,1.61),0x734025)
             }
             let _=k.strut(mut w,v(0.795*side,0.903,0.721),v(0.951*side,1.02,0.68),0.052,INK)
-            let _=piece(mut w,k.cushion,k.paint,v(0.983*side,1.045,0.684),v(0.207,0.132,0.097),paint)
+            let mirror=piece(mut w,k.cushion,k.paint,v(0.983*side,1.045,0.684),v(0.207,0.132,0.097),paint)
+            if drive {p.repaint.push(mirror)}
             let _=piece(mut w,k.cushion,k.glazing,v(0.992*side,1.047,0.637),v(0.18,0.112,0.013),0x8499b9)
             for z in [-1.44f32,-0.626f32,0.082f32] {
                 let _=k.round(mut w,v(0.503*side,1.498,z),v(0.071,0.114,0.124),BLACK)

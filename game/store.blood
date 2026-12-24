@@ -183,6 +183,7 @@ pub fn Sim.reset_day(mut s: Sim) {
     s.v[S_RECORD] = record
     s.v[S_SERIAL] = serial
     s.v[S_ZONE] = 0
+    s.v[S_SAMPLE] = 0
     s.v[S_PHASE] = PH_CLOSED
     s.v[S_INCIDENT] = -1
     s.v[S_SHOPPER] = -1

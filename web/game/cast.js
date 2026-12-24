@@ -9,7 +9,7 @@ export function parseCast(buffer) {
     throw new Error('Malformed Bloodmart character')
   return {count,near,far,attributes:new Uint8Array(buffer,16,count*38),indices:new Uint16Array(buffer,end)}
 }
-const STRIDE=144,SLOTS=7
+const STRIDE=144,SLOTS=9
 export class Company {
   constructor(store,renderer) {
     this.x=store.x

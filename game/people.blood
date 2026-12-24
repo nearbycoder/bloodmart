@@ -4,7 +4,9 @@
 namespace bloodmart
 
 pub const POSE_FLOATS: u64 = 144
-pub const PERFORMERS: u64 = 7
+pub const DRIVER: i32 = 7
+pub const DEPARTURE: i32 = 8
+pub const PERFORMERS: u64 = 9
 
 pub struct Person {
     base: bxr.Entity
@@ -34,6 +36,10 @@ pub fn Person.new(mut w: bxr.World, k: Kit, role: i32, simple: bool = false) -> 
     let base = k.root(mut w,math.Vec3.ZERO)
     let body = piece(mut w,k.actors[role.to_u64()],k.wardrobe,math.Vec3.ZERO,math.Vec3.ONE,WHITE,math.Quat.IDENTITY,role.to_f32())
     w.set_parent(body,.Some(base))
+    if role==DRIVER {
+        w.set_shown(base,false)
+        return Person {base,body,role}
+    }
     let shadow = k.shade(mut w,v(0.0,0.009,0.026),0.96,0.659)
     w.set_parent(shadow,.Some(base))
     for side in [-1.0f32,1.0f32] {
@@ -46,10 +52,10 @@ pub fn Person.new(mut w: bxr.World, k: Kit, role: i32, simple: bool = false) -> 
 
 pub fn Person.dress(mut b: Person, mut w: bxr.World, id: i32, uniform: u32) {
     b.id = id
-    b.model = if id<0 { -1 } else if b.role>=3 { 24+b.role-3 } else { id % 24 }
+    b.model = if id<0 { -1 } else if b.role>=3 && b.role<DRIVER { 24+b.role-3 } else { id % 24 }
     w.set_shown(b.base,id>=0)
     if id>=0 {
-        w.set_color(b.body,color(if b.role>=3 { uniform } else { SHOP_SHIRT[id.to_u64()] }))
+        w.set_color(b.body,color(if b.role>=3 && b.role<DRIVER { uniform } else { SHOP_SHIRT[id.to_u64()] }))
     }
 }
 
@@ -84,7 +90,7 @@ pub fn Person.animate(mut b: Person, mut w: bxr.World, t: f32, elapsed: f32, ang
     let wary = SHOP_TRAIT[b.id.to_u64()]==T_SUSPECT
     let head = if wary { std.f32.sin(t*2.102)*0.291 } else { 0.067*oscillation }
     let gesture = if b.role==0 && elapsed<2.23 { std.f32.sin(saturate((elapsed-0.53)/1.70)*PI) } else { 0.0f32 }
-    let hand = if b.role>=3 { saturate(1.0-walk*1.753)*0.758 } else { b.present }
+    let hand = if b.role>=3 && b.role<DRIVER { saturate(1.0-walk*1.753)*0.758 } else { b.present }
     let heel = gait.abs()*walk
     b.blink = saturate((std.f32.sin(q*1.861)-0.988)*97.0)
     let glance = saturate(elapsed/0.65)
@@ -120,7 +126,7 @@ pub fn Person.write(b: Person, mesh: u32, mut out: [f32]) {
     out[first+132] = b.model.to_f32()
     out[first+133] = mesh.to_f32()
     out[first+134] = b.distance
-    out[first+135] = if b.role>=3 { 1.0 } else { 0.0 }
+    out[first+135] = if b.role>=3 && b.role<DRIVER { 1.0 } else { 0.0 }
     if b.model<0 { return }
     for j in 0..16u64 {
         let start = first+8*j
@@ -144,4 +150,48 @@ pub fn Person.write(b: Person, mesh: u32, mut out: [f32]) {
     out[first+139]=b.eye_x
     out[first+140]=b.eye_y
     out[first+141]=b.model.to_f32()
+}
+
+/// A seated performer looks out through the rolled-down pane. The hip anchor
+/// varies with height, keeping eyes in the opening. Torso, neck and eyes take
+/// separate parts of the turn toward the clerk and ease back on departure.
+pub fn Person.at_window(mut b:Person,mut w:bxr.World,p:Plan,s:Sim,viewer:math.Vec3,t:f32,dt:f32,uniform:u32) {
+    if p.neighbors.len()<3 || !w.shown(p.neighbors[2]) {
+        if b.id>=0 {b.dress(mut w,-1,uniform)}
+        return
+    }
+    let car=p.neighbors[2]
+    let id=(bxr.geo.hash2(409u32,s.v[S_SEED],p.window_batch).to_u64()%PEOPLE).to_i32()
+    if id!=b.id { b.dress(mut w,id,uniform) }
+    let collecting=s.v[S_WINDOW_STAGE]>0
+    let turning=s.v[S_WINDOW_STAGE]==2 || p.approach_time>0.41
+    b.look=approach(b.look,if turning {0.0} else {-1.389},4.581,dt)
+    b.present=approach(b.present,if collecting {1.0} else {0.0},5.871,dt)
+    b.mood=approach(b.mood,if collecting {1.0} else {0.125},3.2,dt)
+    let offset=v(0.41+0.018*b.present,1.315-b.bind(3).y,-0.119)
+    let at=w.pos(car).add(offset)
+    w.set_pos(b.base,at)
+    w.set_rot(b.base,yaw(PI))
+    b.distance=viewer.sub(at.add(v(0.0,b.bind(3).y,0.0))).length()
+    b.animate(mut w,t,4.0,0.0,0.0,false)
+    let pause=std.f32.sin(t*2.769)
+    let turn=b.look
+    let reach=b.present
+    b.pose(0,math.Quat.IDENTITY)
+    b.pose(1,yaw(0.253*turn).mul(roll(0.038*reach)),0.004*pause)
+    b.pose(2,yaw(turn*0.215).mul(pitch(-0.098-0.058*pause)))
+    b.pose(3,yaw(turn*0.549).mul(pitch(-0.038+0.062*pause)).mul(roll(0.036*pause)))
+    b.eye_x=turn*0.159
+    for i in 0..2u64 {
+        let sign=1.0-i.to_f32()*2.0
+        let arm=4+i*3
+        let leg=10+i*3
+        let fetch=if i==1 {reach} else {0.0f32}
+        b.pose(arm,pitch(-0.84-0.12*fetch).mul(roll(-sign*(0.704-0.38*fetch))))
+        b.pose(arm+1,pitch(0.121-0.557*fetch).mul(yaw(-sign*0.269-0.553*fetch)))
+        b.pose(arm+2,roll(sign*0.19).mul(pitch(-0.362)))
+        b.pose(leg,pitch(-1.492))
+        b.pose(leg+1,pitch(1.277))
+        b.pose(leg+2,pitch(0.064))
+    }
 }

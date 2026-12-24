@@ -131,16 +131,5 @@ pub fn Plan.terminals(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
     let _ = piece(mut w,k.sheet,k.lcd,v(-0.384*d,1.0,-0.865),v(0.154,0.076,1.0),WHITE,pitch(-HALF_PI),3.0)
     let _ = k.bulb(mut w,v(-0.384*d,1.0,-0.817),v(0.138,0.006,0.004),0xff392b)
     p.spot(HIT_ID,v(-0.384*d,0.987,-0.866),v(0.202,0.071,0.148))
-    // A mesh shopping basket and two folding handles.
-    let basket = v(1.562*d,0.957,-0.388)
-    let _ = k.round(mut w,basket,v(0.413,0.031,0.268),RED)
-    for side in [-1.0f32,1.0f32] {
-        for j in 0..9u64 {
-            let _ = k.box(mut w,basket.add(v((j.to_f32()-4.0)*0.0505,0.083,side*0.129)),v(0.018,0.184,0.012),RED)
-        }
-        let _ = k.round(mut w,basket.add(v(0.0,0.183,side*0.131)),v(0.431,0.03,0.027),RED)
-        let _ = k.round(mut w,basket.add(v(side*0.204,0.099,0.0)),v(0.021,0.20,0.274),RED)
-        let _ = k.round(mut w,basket.add(v(side*0.124,0.207,0.0)),v(0.024,0.023,0.279),INK)
-    }
-    p.spot(HIT_BASKET,basket.add(v(0.0,0.114,0.0)),v(0.47,0.231,0.301))
+    p.hopper(mut w,k,v(1.557*d,0.946,-0.319),HIT_BASKET,RED)
 }

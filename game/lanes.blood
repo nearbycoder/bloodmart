@@ -1,0 +1,91 @@
+/// Side lanes quote a particular eligible product, share stock with cashiers
+/// and stop on power and payment failures. A scanned quote is held until
+/// handoff. Unsold goods are never charged to a shift.
+namespace bloodmart
+
+pub fn Sim.counter_item(s:Sim,sku:i32) -> bool {
+    if !valid(sku,PRODUCTS) {return false}
+    let id=sku.to_u64()
+    P_AGE[id]==0 && P_STATION[id]<=2 && s.may_sell(id)
+}
+
+pub fn Sim.first_available(s:Sim,from:u64) -> i32 {
+    for i in 0..PRODUCTS {
+        let id=((i+from)%PRODUCTS).to_i32()
+        if s.counter_item(id) {return id}
+    }
+    -1
+}
+
+pub fn Sim.ring_side(mut s:Sim,id:i32,amount:i32) -> bool {
+    if s.v[S_PHASE]!=PH_OPEN || s.v[S_BLACKOUT]!=0 || !s.counter_item(id) || amount<=0 {return false}
+    let h=s.here()
+    let i=id.to_u64()
+    let cost=s.cost(i)
+    let tax=(amount*625+5000)/10000
+    s.v[h+I_SHELF+i]-=1
+    s.v[h+I_SOLD+i]=safe_add(s.v[h+I_SOLD+i],1)
+    s.v[h+L_REVENUE]=safe_add(s.v[h+L_REVENUE],amount+tax)
+    s.v[S_ASSIST_SALES]+=1
+    s.v[S_SALES]=safe_add(s.v[S_SALES],amount+tax)
+    s.v[S_COSTS]=safe_add(s.v[S_COSTS],cost+tax)
+    s.v[S_INCOME_SHIFT]=safe_add(s.v[S_INCOME_SHIFT],cost)
+    s.change()
+    true
+}
+
+pub fn Sim.side_sale(mut s:Sim) -> bool {
+    let start=s.roll(PRODUCTS.to_i32()).to_u64()
+    let id=s.first_available(start)
+    if id<0 {return false}
+    s.ring_side(id,s.price(id.to_u64()))
+}
+
+pub fn Sim.line_up(mut s:Sim,drive:bool) {
+    if s.v[S_PHASE]!=PH_OPEN || !s.has(if drive {4} else {5}) || s.v[S_MODE]==M_STOCK {return}
+    let product=if drive {S_DRIVE} else {S_LANE}
+    let value=if drive {S_DRIVE_PRICE} else {S_LANE_PRICE}
+    let stage=if drive {S_WINDOW_STAGE} else {S_LANE_STAGE}
+    let time=if drive {S_WINDOW_TIME} else {S_READY_TIME}
+    let count=if drive {S_WINDOW_SALES} else {S_LANE_SALES}
+    if s.v[S_ELAPSED]<s.v[time] || s.v[stage]!=2 && s.counter_item(s.v[product]-1) {return}
+    let start=bxr.geo.hash2(if drive {581u32} else {7722u32},s.v[S_SEED],s.v[count])
+    let id=s.first_available(start.to_u64()%PRODUCTS)
+    if s.v[product]==0 && id<0 {return}
+    s.v[product]=id+1
+    s.v[value]=if id>=0 {s.price(id.to_u64())} else {0}
+    s.v[stage]=0
+    s.change()
+}
+
+pub fn Sim.side_order(mut s:Sim,drive:bool,automatic:bool=false) -> bool {
+    let product=if drive {S_DRIVE} else {S_LANE}
+    let value=if drive {S_DRIVE_PRICE} else {S_LANE_PRICE}
+    let stage=if drive {S_WINDOW_STAGE} else {S_LANE_STAGE}
+    let time=if drive {S_WINDOW_TIME} else {S_READY_TIME}
+    let count=if drive {S_WINDOW_SALES} else {S_LANE_SALES}
+    if !s.has(if drive {4} else {5}) || s.v[S_MODE]==M_STOCK || s.v[S_PHASE]!=PH_OPEN || s.v[S_ELAPSED]<s.v[time] {
+        if automatic {return false}
+        return s.no(N_LATER)
+    }
+    if s.v[S_BLACKOUT]!=0 || s.v[S_OUTAGE]!=0 {
+        if automatic {return false}
+        return s.no(N_BLOCKED)
+    }
+    s.line_up(drive)
+    let id=s.v[product]-1
+    if id<0 {
+        if automatic {return false}
+        return s.no(N_NOORDER)
+    }
+    if s.v[stage]==0 && !automatic {
+        s.v[stage]=1
+        return s.tell(if drive {N_WINDOWBAG} else {N_WEIGHT},if drive {C_BAG} else {C_BEEP})
+    }
+    if !s.ring_side(id,s.v[value]) {return false}
+    s.v[stage]=2
+    s.v[count]+=1
+    s.v[time]=s.v[S_ELAPSED]+if drive {195} else {150}
+    if automatic {return true}
+    s.tell(if drive {N_SERVED} else {N_KIOSK},C_PRINT)
+}

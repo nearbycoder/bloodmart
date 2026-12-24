@@ -166,3 +166,73 @@ test('the pump locks the quoted price even if the store changes tomorrow’s pri
   assert.equal(s.v[S.FUEL],bill)
   assert.equal(s.local(L.PRICE_GAS),539)
 })
+
+test('window and kiosk keep their quote and debit only fresh shelf stock on handoff',async t=>{
+  const {products}=await import('../dist/content/catalog.mjs')
+  const {lane}=await import('../dist/game/express.js')
+  const s=usingStore(t,M.sandbox,663)
+  s.command(A.open)
+  for(const drive of [false,true]){
+    const op=drive?A.serve:A.kiosk, product=drive?S.DRIVE:S.LANE
+    assert.ok(!s.act(op))
+    s.command(A.upgrade,drive?4:5)
+    const first=lane(s,drive)
+    assert.ok(first.action)
+    assert.equal(products[first.sku].age,0)
+    assert.ok(products[first.sku].station<3)
+    const qty=s.local(I.SHELF,first.sku),sales=s.v[S.SALES]
+    s.command(op)
+    assert.equal(s.local(I.SHELF,first.sku),qty)
+    assert.equal(lane(s,drive).stage,1)
+    const words=s.v.slice()
+    words[product]=products.find(p=>p.age).id+1
+    assert.ok(!s.restore(words))
+    words[product]=first.sku+1
+    for(const failure of [S.OUTAGE,S.BLACKOUT]){
+      words[failure]=1
+      assert.ok(s.restore(words))
+      assert.equal(lane(s,drive).action,null)
+      assert.ok(!s.act(op))
+      assert.equal(s.v[S.SALES],sales)
+      words[failure]=0
+    }
+    assert.ok(s.restore(words))
+    s.command(A.promo,first.sku,20)
+    assert.equal(lane(s,drive).total,first.total)
+    s.command(op)
+    assert.equal(s.local(I.SHELF,first.sku),qty-1)
+    assert.equal(lane(s,drive).stage,2)
+    assert.equal(s.v[S.SALES],sales+first.total)
+    assert.ok(!s.act(op))
+    assert.equal(lane(s,drive).n,1)
+  }
+  assert.equal(s.v[S.ASSIST_SALES],2)
+  s.frames(417)
+  assert.ok(lane(s,true).action)
+  assert.ok(lane(s).action)
+  assert.equal(s.v[S.ASSIST_SALES],2)
+  s.frames(520)
+  assert.equal(s.v[S.ASSIST_SALES],4)
+  assert.equal(s.v[S.WINDOW_SALES],2)
+  assert.equal(s.v[S.LANE_SALES],2)
+})
+
+test('two lanes racing for the last item cannot duplicate a sale',t=>{
+  const s=usingStore(t,M.sandbox,663)
+  s.command(A.open)
+  s.command(A.upgrade,4)
+  s.command(A.upgrade,5)
+  const v=s.v.slice(),sku=v[S.DRIVE]-1
+  v[S.LANE]=v[S.DRIVE]
+  v[S.LANE_PRICE]=v[S.DRIVE_PRICE]
+  v.fill(0,s.base+I.SHELF,s.base+I.BACK)
+  v[s.base+I.SHELF+sku]=1
+  assert.ok(s.restore(v))
+  s.command(A.kiosk)
+  s.command(A.serve)
+  s.command(A.serve)
+  assert.ok(!s.act(A.kiosk))
+  assert.equal(s.v[S.LANE],0)
+  assert.equal(s.local(I.SHELF,sku),0)
+  assert.equal(s.v[S.ASSIST_SALES],1)
+})

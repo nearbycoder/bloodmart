@@ -1,3 +1,4 @@
+import {lane} from './express.js'
 import {S,A,O,M,PH,PAY,T,HIT,EV} from './ids.js'
 import {brand,description,guide,cart,stockFor,prepareAction} from './guide.js'
 import {products,stations} from '../content/catalog.mjs'
@@ -12,6 +13,10 @@ const hardware=[HIT.spill,HIT.breaker,HIT.cooler,HIT.scanner,HIT.sign,HIT.stock,
 export function hitLabel(s,key,option){
   const {v}=s
   if(!key)return ''
+  if((key===HIT.kiosk||key===HIT.window)&&option>0){
+    const order=lane(s,key===HIT.window)
+    return order.action||order.state
+  }
   if(key===HIT.mop)return 'Drag across the spill'
   if(key===HIT.trash&&v[S.TRASH])return 'Lift trash bag'
   const cap=keyLabel(s,key,option)
@@ -84,6 +89,10 @@ export function hitAction(s,key,option,u,y) {
     const station=3+key-HIT.coffee
     return prepareAction(s,station,option)??['ui','kitchen']
   }
+  if((key===HIT.kiosk||key===HIT.window)&&option>0){
+    const order=lane(s,key===HIT.window)
+    return order.cmd??['ui',key===HIT.kiosk?'kiosk':'drive']
+  }
   if(key===HIT.pump)return task.kind==='fuel'?[A.pump,option]:['ui','fuel']
   if(key===HIT.mop||key===HIT.spill)return [A.mop]
   if(key===HIT.trash)return [A.trash]
@@ -91,7 +100,7 @@ export function hitAction(s,key,option,u,y) {
   if(key===HIT.person&&phase===PH.receipt)return [A.next]
   const section={
     [HIT.fuel]:'fuel',[HIT.manage]:'manager',[HIT.stock]:'stock',[HIT.camera]:'camera',
-    [HIT.kiosk]:'kiosk',[HIT.window]:'kiosk',[HIT.router]:'incident',[HIT.valve]:'incident',
+    [HIT.kiosk]:'kiosk',[HIT.window]:'drive',[HIT.router]:'incident',[HIT.valve]:'incident',
     [HIT.breaker]:'incident',[HIT.basket]:'sale',[HIT.person]:'sale',[HIT.keyboard]:'sale'
   }[key]
   return section?['ui',section]:null

@@ -54,7 +54,7 @@ pub struct Plan {
     lamps: Vec<bxr.Entity> = []
     rain: Vec<bxr.Entity> = []
     drops: Vec<math.Vec3> = []
-    zones: [bxr.input.Pose;10] = [bxr.input.Pose.IDENTITY;10]
+    zones: [bxr.input.Pose;11] = [bxr.input.Pose.IDENTITY;11]
     sign: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
     screen: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
     door: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
@@ -89,6 +89,17 @@ pub struct Plan {
     license: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
     carton: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
     npc: bxr.Entity = bxr.Entity { slot: 0, gen: 0 }
+    handles:Vec<bxr.Entity>=[]
+    window:bxr.Entity=bxr.Entity {slot:0,gen:0}
+    door_bag:bxr.Entity=bxr.Entity {slot:0,gen:0}
+    drive_item:bxr.Entity=bxr.Entity {slot:0,gen:0}
+    kiosk_item:bxr.Entity=bxr.Entity {slot:0,gen:0}
+    kiosk_tip:bxr.Entity=bxr.Entity {slot:0,gen:0}
+    kiosk_slip:bxr.Entity=bxr.Entity {slot:0,gen:0}
+    weigh:bxr.Entity=bxr.Entity {slot:0,gen:0}
+    weighed:f32=0.0
+    lane_product:i32= -1
+    drive_product:i32= -1
     pole:bxr.Entity=bxr.Entity {slot:0,gen:0}
     mop:bxr.Entity=bxr.Entity {slot:0,gen:0}
     sackful:bxr.Entity=bxr.Entity {slot:0,gen:0}
@@ -119,6 +130,9 @@ pub struct Plan {
     glow_oven:bxr.Entity=bxr.Entity {slot:0,gen:0}
     nozzles: Vec<bxr.Entity> = []
     neighbors: Vec<bxr.Entity> = []
+    repaint: Vec<bxr.Entity> = []
+    window_batch:i32= -1
+    approach_time:f32=0.0
 }
 
 pub fn Plan.new(s: Sim) -> Plan {
@@ -144,9 +158,10 @@ pub fn Plan.new(s: Sim) -> Plan {
     p.zone(4,v(p.right-1.65,0.0,-2.60),-HALF_PI)
     p.zone(5,v(p.left-1.6,0.0,-2.75),HALF_PI)
     p.zone(6,v(-1.03,0.0,0.28),0.17)
-    p.zone(7,v(p.left+1.43,0.0,-1.89),0.0)
+    p.zone(7,v(p.left+1.28,0.0,-1.458),0.0)
     p.zone(8,v(0.528,0.0,1.312),1.296)
     p.zone(9,v(p.right-1.984,0.0,p.rear+2.235),0.0)
+    p.zone(10,v(p.left+1.219,0.0,-4.756),HALF_PI)
     p
 }
 

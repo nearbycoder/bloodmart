@@ -1,3 +1,4 @@
+import {laneScreens} from './express.js'
 import {cardboard,deliveryLabels} from './freight.js'
 import {Security} from './security.js'
 import {switches,lcd} from './keycaps.js'
@@ -45,9 +46,9 @@ export async function makeTextures(renderer,store){
   const live=surface(512,384),card=surface(608,368),tape=surface(360,648)
   const security=new Security(store,renderer,live)
   const redraw=(index,fn,c,s,arg=logo)=>{fn(c,s,arg);set(index,c.canvas)}
-  const ids=[-2,-2,-2,-2,-2,-2]
+  const ids=Array(8).fill(-2)
   let last=-1,motion=-1,weather=-1,clock=-1,person=-1,tid=-1,text=null,serial=-1,priv=-1,name=''
-  let shipment=null
+  let shipment=null,lanes=null
   const costs=new Int32Array(products.length*2)
   let pricePlace=-1,rival=-1,meter=null,exterior=-1,layout=-1,epoch=-1,notice='',warn=false
   const api={
@@ -116,8 +117,15 @@ export async function makeTextures(renderer,store){
         shipment=crates
         set(36,deliveryLabels(s,bins,logo))
       }
-      for(let i=0;i<6;i++){
-        const id=i===5?v[S.SAMPLE]-1:i===4?v[S.BOX_ID]:v[O.SKU+i]
+      const liveState=[v[S.LANE],v[S.LANE_PRICE],v[S.LANE_STAGE],v[S.LANE_SALES],v[S.DRIVE],v[S.DRIVE_PRICE],
+        v[S.WINDOW_SALES],v[S.WINDOW_STAGE],s.local(L.UPGRADES),sku,name,v[S.SITE],v[S.PHASE],v[S.BLACKOUT],v[S.OUTAGE],
+        Math.max(0,Math.ceil((v[S.READY_TIME]-v[S.ELAPSED])/10)),Math.max(0,Math.ceil((v[S.WINDOW_TIME]-v[S.ELAPSED])/10))]
+      if(!lanes||liveState.some((value,i)=>value!==lanes[i])){
+        lanes=liveState
+        set(37,laneScreens(s,logo))
+      }
+      for(let i=0;i<8;i++){
+        const id=i===7?v[S.DRIVE]-1:i===6?v[S.LANE]-1:i===5?v[S.SAMPLE]-1:i===4?v[S.BOX_ID]:v[O.SKU+i]
         if(id!==ids[i]) {
           drawCell(groceries,i,4,800,448,id,logo,true,id===priv?name:'',art)
           ids[i]=id;touched=true

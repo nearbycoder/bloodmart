@@ -37,7 +37,7 @@ pub fn Game.new(mut w: bxr.World, k: Kit, move s: Sim) -> Game {
     p.guests(mut w,k)
     p.spot(HIT_PERSON,v(0.0,1.212,-1.413),v(0.56,1.26,0.436))
     let people = Vec<Person>.new()
-    for i in 0..7u64 { people.push(Person.new(mut w,k,i.to_i32(),i>0)) }
+    for i in 0..PERFORMERS { people.push(Person.new(mut w,k,i.to_i32(),i>0)) }
     let panel = piece(mut w,k.sheet,k.menu,v(0.0,1.49,-0.617),v(PANEL_W,PANEL_H,1.0))
     let bubble = piece(mut w,k.sheet,k.bubble,v(0.0,1.949,-1.403),v(1.19,0.319,1.0))
     let focus = piece(mut w,k.sheet,k.card,v(-0.205,1.323,-0.53),v(0.386,0.235,1.0))
@@ -81,6 +81,10 @@ pub fn Game.update_line(mut g: Game, mut w: bxr.World, viewer:math.Vec3, dt:f32)
         let amt: f32 = 0.0
         let turn: f32 = 0.0
         let pos = math.Vec3.ZERO
+        if i==DRIVER {
+            b.at_window(mut w,g.p,g.s,viewer,t,dt,uniform)
+            continue
+        }
         if i == 0 && serving {
             id = n
             let left = 1.0-saturate(elapsed/1.093)
@@ -93,7 +97,7 @@ pub fn Game.update_line(mut g: Game, mut w: bxr.World, viewer:math.Vec3, dt:f32)
             pos = v(-g.p.side*(i.to_f32()*0.962+delay*delay*0.924),0.0,-1.78-0.286*(i.to_f32()+delay))
             turn = g.p.side * 0.39
             amt = saturate(delay*3.15)
-        } else if i>=3 && g.s.staffed((i-3).to_u64()) {
+        } else if i>=3 && i<DRIVER && g.s.staffed((i-3).to_u64()) {
             id = (6+(i-3)*5)%PEOPLE.to_i32()
             let wave = t*0.372+3.254*i.to_f32()
             let x = std.f32.sin(wave)
@@ -143,7 +147,7 @@ pub fn Game.action(mut g: Game, mut w: bxr.World, a: i32, x: i32, y: i32) -> boo
         return true
     }
     if a == A_TELEPORT || a == A_HOME {
-        g.warp = if a==A_HOME { 0 } else { bound(x,0,9) }
+        g.warp = if a==A_HOME { 0 } else { bound(x,0,10) }
         if g.warp==4 {g.at_station=y}
         g.s.v[S_ZONE] = g.warp
         g.s.v[S_UI] = 0
@@ -175,7 +179,7 @@ pub fn Game.action(mut g: Game, mut w: bxr.World, a: i32, x: i32, y: i32) -> boo
     let machine=g.s.v[S_MACHINE]
     let ok = g.s.act(a,x,y)
     if !ok { return false }
-    if a==A_OPEN || a==A_NEXT || a==A_START || a==A_CLOSE || a==A_DISCARD || a==A_STOCK || a==A_KIOSK { g.refresh=true }
+    if a==A_OPEN || a==A_NEXT || a==A_START || a==A_CLOSE || a==A_DISCARD || a==A_STOCK || a==A_KIOSK || a==A_SERVE { g.refresh=true }
     if a==A_STOCK { g.p.locate_stock(mut g.s,x,y,math.Vec3.ZERO,false) }
     if a==A_START { g.warp=0 }
     if a==A_DENOM && valid(x,8) {
@@ -245,6 +249,7 @@ pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     }
     g.handle(mut w,f)
     if dt>0.0 { g.belt.advance(mut w,mut g.s,dt,g.p.side,g.controls.hit) }
+    g.p.route(mut w,g.k,g.s,dt,g.time)
     g.p.animate(mut w,g.s,g.time,dt,f.head.pos)
     g.update_line(mut w,f.head.pos,dt)
 }

@@ -1,0 +1,236 @@
+/// Counter baskets, self-service and the pickup window use one shared set
+/// of hardware meshes. Basket handles fold around the long side of the rim.
+namespace bloodmart
+
+pub fn Plan.hopper(mut p:Plan,mut w:bxr.World,k:Kit,at:math.Vec3,key:i32,tint:u32) {
+    let _=k.shade(mut w,at.add(v(0.0,-0.002,0.0)),0.627,0.413)
+    let _=k.round(mut w,at.add(v(0.0,0.009,0.0)),v(0.382,0.024,0.242),tint)
+    for side in [-1.0f32,1.0f32] {
+        for j in 0..11u64 {
+            let u=(j.to_f32()-5.0)*0.038
+            let _=k.box(mut w,at.add(v(u,0.091,side*0.125)),v(0.009,0.177,0.012),tint,pitch(side*0.086))
+        }
+        for j in 0..7u64 {
+            let z=(j.to_f32()-3.0)*0.0391
+            let _=k.box(mut w,at.add(v(side*0.198,0.09,z)),v(0.011,0.179,0.012),tint,roll(-side*0.079))
+        }
+        for y in [0.036f32,0.084f32,0.123f32,0.158f32] {
+            let _=k.box(mut w,at.add(v(0.0,y,side*(0.117+y*0.089))),v(0.414,0.009,0.012),tint)
+            let _=k.box(mut w,at.add(v(side*(0.191+y*0.079),y,0.0)),v(0.011,0.009,0.27),tint)
+        }
+        let _=k.round(mut w,at.add(v(0.0,0.179,side*0.134)),v(0.444,0.034,0.028),tint)
+        let _=k.round(mut w,at.add(v(side*0.208,0.179,0.0)),v(0.029,0.034,0.283),tint)
+        let _=k.round(mut w,at.add(v(0.0,0.109,side*0.133)),v(0.136,0.068,0.013),tint)
+        let _=k.detail(mut w,0,at.add(v(0.0,0.112,side*0.142)),0.065,0.067,yaw(if side>0.0 {0.0} else {PI}))
+        let handle=k.root(mut w,at.add(v(0.0,0.179,0.014*side)),pitch(side*1.374))
+        let first=w.slots()
+        for d in [-1.0f32,1.0f32] {
+            let _=k.strut(mut w,v(0.222*d,0.0,0.0),v(0.222*d,0.129,0.0),0.014,BLACK)
+            let _=k.strut(mut w,v(0.222*d,0.129,0.0),v(0.201*d,0.143,0.0),0.014,BLACK)
+            let _=piece(mut w,k.rod,k.steel,v(0.223*d,0.0,0.0),v(0.027,0.014,0.027),CHROME,roll(HALF_PI))
+        }
+        let _=k.strut(mut w,v(-0.206,0.143,0.0),v(0.206,0.143,0.0),0.012,INK)
+        let _=piece(mut w,k.rod,k.plastic,v(0.0,0.143,0.0),v(0.028,0.175,0.028),BLACK,roll(HALF_PI))
+        attach_range(mut w,handle,first)
+        p.handles.push(handle)
+    }
+    p.spot(key,at.add(v(0.0,0.112,0.0)),v(0.459,0.234,0.299),math.Quat.IDENTITY,if key==HIT_KIOSK {1} else {0})
+}
+
+pub fn Plan.express(mut p:Plan,mut w:bxr.World,k:Kit,s:Sim) {
+    let center=v(p.left+1.284,0.0,-2.889)
+    let root=k.root(mut w,center)
+    let start=w.slots()
+    let _=k.shade(mut w,v(0.0,0.009,0.0),2.431,1.72)
+    let _=k.round(mut w,v(0.0,0.072,0.0),v(1.224,0.142,0.501),0x2d2731)
+    let _=k.round(mut w,v(0.0,0.476,0.0),v(1.259,0.761,0.541),p.brand)
+    let _=k.round(mut w,v(0.0,0.507,0.259),v(0.537,0.71,0.088),0x25212a)
+    let _=k.feature(mut w,11,v(0.0,0.306,0.305),0.416,0.188)
+    let _=piece(mut w,k.rod,k.steel,v(0.214,0.801,0.307),v(0.036,0.018,0.036),CHROME,pitch(HALF_PI))
+    let _=k.box(mut w,v(0.214,0.799,0.319),v(0.006,0.022,0.003),INK)
+    for d in [-1.0f32,1.0f32] {
+        let _=piece(mut w,k.soft,k.steel,v(d*0.452,0.474,0.261),v(0.312,0.663,0.067),0xc0bdb5)
+        let _=k.round(mut w,v(d*0.452,0.696,0.294),v(0.221,0.058,0.016),BLACK)
+        let _=k.round(mut w,v(d*0.452,0.709,0.312),v(0.231,0.021,0.042),0x323039)
+    }
+    let _=piece(mut w,k.soft,k.steel,v(0.0,0.884,0.023),v(1.446,0.071,0.671),CHROME)
+    let _=k.round(mut w,v(0.0,0.924,0.031),v(0.441,0.031,0.608),0x161822)
+    let _=piece(mut w,k.soft,k.steel,v(0.0,0.941,0.111),v(0.406,0.027,0.419),0xe2dbce)
+    let _=k.round(mut w,v(0.0,0.954,0.111),v(0.371,0.009,0.296),0x33212b)
+    let _=piece(mut w,k.sheet,k.glass,v(0.0,0.961,0.117),v(0.352,0.271,1.0),0xe11a26,pitch(-HALF_PI))
+    let _=k.mark(mut w,23,v(0.0,0.962,0.293),0.18,0.042,pitch(-HALF_PI))
+    p.weigh=k.bulb(mut w,v(0.0,0.961,0.124),v(0.318,0.006,0.008),RED)
+    let _=k.round(mut w,v(0.0,1.187,-0.22),v(0.198,0.455,0.144),0x353340)
+    let tilt=pitch(-0.187)
+    let at=v(0.0,1.416,-0.123)
+    let _=k.round(mut w,at,v(0.56,0.448,0.119),0x181825,tilt)
+    let _=k.round(mut w,at.add(tilt.mul_vec3(v(0.0,0.0,0.036))),v(0.544,0.428,0.049),0x3d4143,tilt)
+    let glass=at.add(tilt.mul_vec3(v(0.0,0.0,0.062)))
+    let _=piece(mut w,k.sheet,k.lane_ui,glass,v(0.509,0.376,1.0),WHITE,tilt)
+    let _=piece(mut w,k.rod,k.plastic,at.add(v(0.0,0.205,0.022)),v(0.015,0.017,0.015),BLACK,pitch(HALF_PI))
+    let _=k.round(mut w,v(0.0,1.115,-0.172),v(0.416,0.144,0.153),0x2f2a33)
+    let _=k.round(mut w,v(0.0,1.113,-0.092),v(0.372,0.086,0.015),BLACK)
+    let _=k.mark(mut w,51,v(0.0,1.176,-0.092),0.12,0.026)
+    let _=k.round(mut w,v(0.0,1.106,-0.079),v(0.237,0.016,0.027),0x070b10)
+    p.kiosk_slip=piece(mut w,k.ribbon,k.plain,v(0.0,1.116,-0.082),v(0.116,0.001,0.001),IVORY,pitch(1.579))
+    let _=k.round(mut w,v(0.0,1.826,-0.219),v(0.897,0.211,0.081),0x292634)
+    let _=k.mark(mut w,27,v(0.0,1.826,-0.176),0.844,0.173)
+    for x in [-0.256f32,0.256f32] {
+        let _=piece(mut w,k.rod,k.steel,v(x,1.559,-0.227),v(0.022,0.465,0.022),CHROME)
+    }
+    let _=piece(mut w,k.rod,k.steel,v(0.553,1.421,-0.235),v(0.027,0.99,0.027),CHROME)
+    let _=piece(mut w,k.rod,k.plastic,v(0.553,1.806,-0.235),v(0.076,0.133,0.076),0x2a2d31)
+    p.kiosk_tip=piece(mut w,k.rod,k.light,v(0.553,1.93,-0.235),v(0.066,0.125,0.066),0xff954a)
+    let _=piece(mut w,k.rod,k.metal,v(0.553,1.996,-0.235),v(0.073,0.011,0.073),CHROME)
+    let _=piece(mut w,k.soft,k.steel,v(0.466,0.935,0.017),v(0.431,0.029,0.501),CHROME)
+    let _=k.mark(mut w,22,v(0.47,0.954,0.216),0.261,0.061,pitch(-HALF_PI))
+    for z in [-0.148f32,0.115f32] {
+        let _=piece(mut w,k.rod,k.steel,v(0.677,1.092,z),v(0.02,0.34,0.02),CHROME)
+    }
+    let _=k.strut(mut w,v(0.677,1.251,-0.148),v(0.677,1.251,0.115),0.024,CHROME,true)
+    let _=piece(mut w,k.sack,k.kraft,v(0.471,0.95,0.0),math.Vec3.ONE)
+    for sign in [-0.12f32,0.12f32] {let _=piece(mut w,k.loop_handle,k.plain,v(0.471,0.95,sign),math.Vec3.ONE,0xc48e55)}
+    let _=k.round(mut w,v(0.35,1.294,0.119),v(0.131,0.235,0.077),BLACK,yaw(-0.38).mul(pitch(-0.44)))
+    let _=k.mark(mut w,21,v(0.316,1.379,0.117),0.123,0.073,yaw(-0.38).mul(pitch(-0.44)))
+    let _=k.detail(mut w,9,v(0.338,1.262,0.177),0.106,0.122,yaw(-0.38).mul(pitch(-0.44)))
+    let _=k.strut(mut w,v(0.248,1.449,-0.112),v(0.346,1.29,0.127),0.048,BLACK)
+    p.kiosk_item=piece(mut w,k.near[0],k.big_label,v(-0.464,1.047,0.031),math.Vec3.ONE)
+    attach_range(mut w,root,start)
+    p.hopper(mut w,k,center.add(v(-0.466,0.923,0.078)),HIT_KIOSK,0x178580)
+    p.spot(HIT_KIOSK,center.add(glass),v(0.531,0.428,0.046),tilt,1)
+    p.spot(HIT_KIOSK,center.add(v(0.352,1.311,0.132)),v(0.158,0.268,0.127),yaw(-0.38).mul(pitch(-0.44)),2)
+    p.spot(HIT_KIOSK,center.add(v(0.0,0.966,0.129)),v(0.442,0.136,0.413),math.Quat.IDENTITY,1)
+    p.spot(HIT_KIOSK,center.add(v(0.0,0.66,-0.171)),v(1.399,1.221,0.462))
+    p.wall(center.add(v(0.0,0.648,0.0)),v(1.419,1.32,0.652))
+}
+
+pub fn Plan.pickup(mut p:Plan,mut w:bxr.World,k:Kit) {
+    let front=p.left
+    let rot=yaw(HALF_PI)
+    let origin=v(front+0.064,0.0,-4.75)
+    let root=k.root(mut w,origin,rot)
+    let start=w.slots()
+    let _=piece(mut w,k.soft,k.steel,v(0.0,1.031,0.091),v(1.807,0.092,0.929),0xc7b9a6)
+    let _=k.round(mut w,v(0.0,0.915,0.182),v(1.798,0.143,0.643),p.brand)
+    let _=k.mark(mut w,62,v(0.0,2.134,0.123),1.714,0.273)
+    let _=k.round(mut w,v(0.0,2.134,0.087),v(1.806,0.312,0.057),INK)
+    let _=k.mark(mut w,62,v(0.0,2.134,-0.289),1.762,0.315,yaw(PI))
+    for x in [-0.861f32,0.862f32] {
+        let _=k.round(mut w,v(x,1.556,0.041),v(0.067,1.07,0.123),0x302c30)
+        let _=k.round(mut w,v(x,0.592,0.249),v(0.068,0.769,0.406),INK)
+        let _=k.strut(mut w,v(x,0.806,-0.013),v(x,1.011,-0.34),0.054,CHROME,true)
+    }
+    let pane=k.root(mut w,v(0.0,1.557,0.013))
+    let j=w.slots()
+    let _=piece(mut w,k.sheet,k.wetglass,math.Vec3.ZERO,v(0.991,0.957,1.0),WHITE)
+    for x in [-0.47f32,0.471f32] {
+        let _=k.box(mut w,v(x,0.0,0.0),v(0.024,0.934,0.036),INK)
+    }
+    for y in [-0.443f32,0.451f32] {
+        let _=k.box(mut w,v(0.0,y,0.0),v(0.964,0.037,0.039),INK)
+    }
+    let _=k.strut(mut w,v(0.435,-0.103,0.051),v(0.435,0.103,0.051),0.025,CHROME,true)
+    attach_range(mut w,pane,j)
+    p.window=pane
+    let device=v(-0.539,1.356,0.323)
+    let tilt=yaw(0.391).mul(pitch(-0.286))
+    let _=k.round(mut w,device,v(0.523,0.408,0.065),INK,tilt)
+    let _=piece(mut w,k.sheet,k.lane_ui,device.add(tilt.mul_vec3(v(0.0,0.0,0.035))),v(0.495,0.365,1.0),WHITE,tilt,1.0)
+    let _=k.round(mut w,v(-0.529,1.129,0.286),v(0.296,0.133,0.189),0x332734)
+    let _=k.feature(mut w,11,v(-0.53,1.143,0.383),0.247,0.067)
+    let _=k.round(mut w,v(0.262,1.081,0.232),v(0.96,0.014,0.513),0x402f36)
+    let _=k.mark(mut w,22,v(0.266,1.091,0.436),0.307,0.058,pitch(-HALF_PI))
+    p.door_bag=k.root(mut w,v(0.247,1.091,0.174))
+    let from=w.slots()
+    let _=piece(mut w,k.sack,k.kraft,math.Vec3.ZERO,math.Vec3.ONE)
+    for side in [-0.119f32,0.119f32] {
+        let _=piece(mut w,k.loop_handle,k.plain,v(0.0,0.0,side),math.Vec3.ONE,0xbf8f54)
+    }
+    attach_range(mut w,p.door_bag,from)
+    p.drive_item=piece(mut w,k.near[0],k.big_label,v(0.237,1.154,0.189),math.Vec3.ONE)
+    attach_range(mut w,root,start)
+    p.spot(HIT_WINDOW,origin.add(rot.mul_vec3(device)),v(0.547,0.415,0.099),rot.mul(tilt),1)
+    p.spot(HIT_WINDOW,origin.add(rot.mul_vec3(v(0.256,1.264,0.252))),v(0.859,0.434,0.568),rot,1)
+    p.spot(HIT_WINDOW,v(front+0.083,1.552,-4.75),v(0.308,1.173,1.74))
+    p.wall(v(front+0.211,0.513,-4.75),v(0.836,1.024,1.801))
+    p.car(mut w,k,v(front-1.501,-0.027,-4.614),0x817444,true,true)
+    w.set_scale(p.neighbors[2],v(1.038,1.109,1.038))
+    w.set_rot(p.neighbors[2],yaw(PI))
+}
+
+pub fn Plan.route(mut p:Plan,mut w:bxr.World,k:Kit,s:Sim,dt:f32,t:f32) {
+    let present=s.v[S_PHASE]==PH_OPEN || s.v[S_PHASE]==PH_RECEIPT
+    let working=present && s.v[S_BLACKOUT]==0 && s.v[S_OUTAGE]==0
+    let stage=s.v[S_LANE_STAGE]
+    let live=present && s.has(5) && s.v[S_LANE]>0
+    let shape=if live {s.v[S_LANE]-1} else {-1i32}
+    let lamp=if !live || !working {0xff3d21u32} else if stage==1 {0xffc211u32} else {0x14ff99u32}
+    w.set_color(p.kiosk_tip,color(lamp))
+    w.set_color(p.weigh,color(if stage==1 {0x00fa9c} else {0xff1224}))
+    w.set_shown(p.weigh,working && live && stage!=2)
+    w.set_pos(p.weigh,v(0.0,0.963,0.133+std.f32.sin(t*4.376)*0.106))
+    w.set_shown(p.kiosk_tip,s.v[S_BLACKOUT]!=1)
+    let bagged=live && stage==2 && s.v[S_READY_TIME]-s.v[S_ELAPSED]>126
+    w.set_shown(p.kiosk_slip,bagged)
+    let size=approach(w.scale(p.kiosk_slip).y/0.153,if bagged {1.0} else {0.001},7.01,dt)
+    w.set_scale(p.kiosk_slip,v(0.115,0.153*size,0.153*size))
+    w.set_shown(p.kiosk_item,live && (stage!=2 || bagged))
+    for i in 0..p.handles.len() {
+        let angle=if i<2 {p.activity==HIT_BASKET && p.open_for>1.61} else {live && stage==1}
+        let side=if i%2==0 {-1.0f32} else {1.0f32}
+        let handle=p.handles[i]
+        w.set_rot(handle,w.rot(handle).slerp(pitch(side*(if angle {0.076} else {1.374})),1.0-std.f32.exp(-9.414*dt)))
+    }
+    if live {
+        let id=shape.to_u64()
+        let dim=dimensions(id)
+        let item=p.kiosk_item
+        if p.lane_product!=shape {
+            p.lane_product=shape
+            w.set_mesh(item,k.checkout_mesh(id))
+            w.set_scale(item,dim)
+            w.set_param(item,6.0)
+            p.weighed=0.0
+        }
+        p.weighed=approach(p.weighed,stage.to_f32(),10.21,dt)
+        let weight=p.weighed
+        let slope=std.f32.sin(weight*PI)
+        let y=0.959+dim.y*0.5+0.278*slope.abs()
+        w.set_pos(item,v(-0.462+weight*0.463,y,0.115-0.054*weight))
+        w.set_rot(item,yaw(0.256*(1.0-weight)).mul(roll(0.176*slope)))
+    }
+    if p.neighbors.len()<3 {return}
+    let phase=s.v[S_WINDOW_STAGE]
+    let serving=present && s.v[S_DRIVE]>0
+    let handed=phase==2
+    let away=saturate((s.v[S_ELAPSED]-s.v[S_WINDOW_TIME]+195).to_f32()/22.0)
+    let wait=if phase==2 {away*away} else {0.0f32}
+    let car=p.neighbors[2]
+    if serving && p.window_batch!=s.v[S_WINDOW_SALES] && !handed {
+        p.window_batch=s.v[S_WINDOW_SALES]
+        p.approach_time=if p.window_batch==0 {0.0} else {1.0}
+        let colors=[0x81834fu32,0x952930u32,0x126477u32,0x395984u32,0xd99b43u32,0xe2d7c9u32,0x712242u32]
+        for e in p.repaint { w.set_color(e,color(colors[p.window_batch.to_u64()%7])) }
+    }
+    p.approach_time=saturate(p.approach_time-dt*0.559)
+    if phase>0 { p.approach_time=0.0 }
+    w.set_shown(car,serving && wait<1.0)
+    w.set_pos(car,v(p.left-1.694,-0.014,-4.579-wait*8.496+p.approach_time*p.approach_time*8.91))
+    let open=serving && (phase==1 || handed && wait<0.35)
+    let x=approach(w.pos(p.window).x,if open {-0.953} else {0.0},8.37,dt)
+    w.set_pos(p.window,v(x,1.557,0.013))
+    w.set_shown(p.drive_item,serving && wait<0.313)
+    w.set_shown(p.door_bag,serving && phase>0 && wait<0.313)
+    if serving {
+        let id=(s.v[S_DRIVE]-1).to_u64()
+        if id.to_i32()!=p.drive_product {
+            p.drive_product=id.to_i32()
+            w.set_mesh(p.drive_item,k.checkout_mesh(id))
+            w.set_scale(p.drive_item,dimensions(id))
+            w.set_param(p.drive_item,7.0)
+        }
+        let at=v(0.239,1.093,0.154-1.648*wait)
+        w.set_pos(p.door_bag,at)
+        w.set_pos(p.drive_item,at.add(v(0.0,dimensions(id).y*0.5+0.003,0.0)))
+    }
+}

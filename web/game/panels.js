@@ -1,3 +1,4 @@
+import {lane} from './express.js'
 // Every physical panel can also be reached from the shift book. Headset and
 // flat displays render the same rows of controls and send the same commands.
 import {S,A,M,O,L,I,PH,PAY,EV,T,HEAD,SPAN} from './ids.js'
@@ -26,7 +27,7 @@ export const siteDefault=mode=>[0,0,11,0,2,0,1,0,4,3,0,11][mode]||0
 export const cashName=cents=>cents>=100?'$'+cents/100:cents+'¢'
 export const access=(mode)=>mode!==M.career&&mode!==M.hardcore&&mode!==M.daily
 export const anchors=[7,8,2,0,1,3,5,1,0,8,0,5,8,6,9,4,8]
-export const openPages=['home','sale','change','camera','stock','stockItem','aisles','order','price','manager','contract','staff','style','layout','locations','upgrade','labels','report','fuel','kitchen','incident','chores','kiosk','events','lottery','career','challenge','modes','options','settings','audio','pause','help','help2','save']
+export const openPages=['home','sale','change','camera','stock','stockItem','aisles','order','price','manager','contract','staff','style','layout','locations','upgrade','labels','report','fuel','kitchen','incident','chores','kiosk','drive','events','lottery','career','challenge','modes','options','settings','audio','pause','help','help2','save']
 export function shiftNumber(v){
   return String(v[S.DAY]).padStart(2,'0')
 }
@@ -164,9 +165,18 @@ export function page(d){
     return ui('Incident desk','Sandbox   /   Trigger an encounter to rehearse it.',
       ...pairs(events.map(e=>item(e.name,['event',e.id],e.paranormal?'Supernatural':'')),3))
   case 'kiosk':
-    return ui('Self-checkout',s.has(5)?'Lane 02   /   Online':'Lane 02   /   Upgrade required',
-      [metric('Assisted sales',v[S.ASSIST_SALES]),metric('Sales',money(v[S.SALES]))],
-      [s.has(5)?item('Serve basket',[A.kiosk],v[S.ELAPSED]<v[S.READY_TIME]?'Cooldown '+Math.ceil((v[S.READY_TIME]-v[S.ELAPSED])/10)+' s':'Ready','primary'):link('Upgrades','upgrade'),go(7),go(0)])
+  case 'drive': {
+    const drive=d.page==='drive',window=lane(s,drive)
+    const info=item(window.name,null,window.flavor,'product')
+    info.sku=window.sku
+    return ui(window.lane,window.state,
+      window.p&&[info,metric('Total with tax',money(window.total))],
+      [metric('Lane orders',window.n),metric('All assisted sales',v[S.ASSIST_SALES]),metric('Store sales',money(v[S.SALES]))],
+      [tip(window.installed?(drive?'Pack the order and hand it through the window.':'Move the item to the scale, then take the card.'):'Upgrade this branch to open the lane.',
+        window.installed?'Unattended orders can also be served automatically.':'The office handles installation.')],
+      [window.installed?item(window.action||window.state,window.cmd,'','primary'):link('Upgrades','upgrade'),go(drive?10:7),go(0)],
+      [drive?link('Self-checkout','kiosk'):link('Drive-through','drive'),link('Back to office','manager')])
+  }
   default:
     return office(d,{ui,s,v,h,phase,mode,site,shop,person,offer,goal,isOwner,sandbox,funds,rank,event,stage,hint,launch,id,p,shelf,stock,sellBy,price,promo,pump,fuel,old,goto})
   }
@@ -238,7 +248,7 @@ function office(d,ctx) {
       [link('Upgrades','upgrade','Equipment & permits','bolt'),link('Employees','staff','Hire & schedule','person')],
       [link('Suppliers','contract','Set terms','box'),link('Pricing','stock','Price & promote','tag')],
       [link('Interior','style','Signs & uniforms','paint'),link('Floor plan','layout','Arrange aisles','map')],
-      [link('Self-checkout','kiosk'),link('Fuel','fuel'),link('Private label','labels')],
+      [link('Self-checkout','kiosk'),link('Drive-through','drive'),link('Fuel','fuel'),link('Private label','labels')],
       [sandbox?link('Trigger incident','events'):link('Shift goal','challenge'),launch])
   case 'career':
     return ui('Career ledger',rank.name+'   /   '+v[S.XP]+' XP',

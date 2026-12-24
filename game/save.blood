@@ -12,7 +12,7 @@ pub fn valid_save(v: [i32]) -> bool {
     if !absent_or(v[S_SHOPPER], PEOPLE) || !absent_or(v[S_INCIDENT], EVENTS) { return false }
     if !valid(v[S_SELECTED],PRODUCTS) || !absent_or(v[S_BOX_ID], PRODUCTS) || !absent_or(v[S_STOCK_TASK], PRODUCTS) { return false }
     if !absent_or(v[S_MACHINE],8) || !valid(v[S_PROCESS],4) || !valid(v[S_METHOD],3) { return false }
-    if v[S_DAY] < 1 || v[S_DAY] > 1000000 || !valid(v[S_ZONE],10) || !valid(v[S_WEATHER],3) { return false }
+    if v[S_DAY] < 1 || v[S_DAY] > 1000000 || !valid(v[S_ZONE],11) || !valid(v[S_WEATHER],3) { return false }
     if v[S_ELAPSED] < 0 || v[S_ELAPSED] > 4000000 || v[S_GIVEN] < 0 || v[S_GIVEN] > 1000000 { return false }
     if v[S_REACH] < 0 || v[S_REACH] > 3 || v[S_HEIGHT] < -20 || v[S_HEIGHT] > 20 { return false }
     for i in 0..O_SKU {
@@ -37,6 +37,16 @@ pub fn valid_save(v: [i32]) -> bool {
     if v[S_TOTAL] + v[S_CHANGE] != v[S_TENDER] || v[S_GIVEN] > v[S_CHANGE] { return false }
     if v[S_PHASE] == PH_OPEN && v[S_MODE] != M_STOCK && (v[S_SHOPPER]<0 || v[S_LINES]==0 || v[S_PAID]!=0) { return false }
     if v[S_MACHINE]>=0 && (v[S_MACHINE]<3 || v[S_PROCESS]>=v[S_LINES]) { return false }
+    if !valid(v[S_LANE],PRODUCTS+1) || !valid(v[S_DRIVE],PRODUCTS+1) {return false}
+    if !valid(v[S_LANE_STAGE],3) || !valid(v[S_WINDOW_STAGE],3) {return false}
+    if !valid(v[S_LANE_PRICE],200001) || !valid(v[S_DRIVE_PRICE],200001) {return false}
+    if !valid(v[S_LANE_SALES],1000000) || !valid(v[S_WINDOW_SALES],1000000) {return false}
+    if !valid(v[S_WINDOW_TIME],4000196) || !valid(v[S_READY_TIME],4000151) {return false}
+    for i in [S_LANE,S_DRIVE] {
+        let sku=v[i]-1
+        if sku<0 && (v[i+1]!=0 || v[i+2]!=0) {return false}
+        if sku>=0 && (v[i+1]<=0 || P_STATION[sku.to_u64()]>2 || P_AGE[sku.to_u64()]!=0) {return false}
+    }
     if !valid(v[S_RACK],PRODUCTS) {return false}
     if !valid(v[S_SAMPLE],PRODUCTS+1) {return false}
     if v[S_SAMPLE]>0 {

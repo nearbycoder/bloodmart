@@ -1,11 +1,11 @@
 // Optional, compact four-weight skeletal meshes. The bind data are immutable.
-// Each frame seven sets of joint transforms occupy just 4,032 bytes.
+// Each frame nine sets of joint transforms occupy just 5,184 bytes.
 import {pointInstances} from './meshes.js'
 export const ACTOR_BLOCK=3
-export const POSE_WORDS=7*144
+export const POSE_WORDS=9*144
 export const SKIN_ATTRS=`
 #ifdef SKINNED
-layout(std140) uniform Cast { highp vec4 bones[252]; };
+layout(std140) uniform Cast { highp vec4 bones[324]; };
 layout(location=7) in vec4 joints;
 layout(location=8) in vec4 weights;
 layout(location=9) in vec4 dyes;

@@ -232,8 +232,8 @@ vec3 retail(vec3 base, vec3 n, vec3 v, inout float alpha) {
       highp float t=abs(shopFront.x-p.x)/max(.09,abs(bounce.x));
       highp vec2 uv=vec2(1.-(2.46-p.z-t*bounce.z)/(shopFront.y+.42),1.-(p.y+t*bounce.y)/4.0);
       float bay=smoothstep(.09,.56,bounce.x)*step(.0,uv.y)*step(uv.y,1.)*step(.0,uv.x)*step(uv.x,1.);
-      vec3 facade=textureLod(u_facade,clamp(uv,.003,.997),2.3).rgb;
-      c=c*.51+facade*(.43*bay)+.026*vec3(.44,.56,.75)*abs(sin(62.*p.y));
+      vec3 facade=textureLod(u_facade,clamp(uv,.003,.997),1.63).rgb;
+      c=c*.67+facade*((.128+.183*edge)*bay)+.016*vec3(.44,.56,.75)*abs(sin(62.*p.y));
     }
     c+=warm*highlight*.52;
   }
