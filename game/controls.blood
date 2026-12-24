@@ -67,6 +67,7 @@ priv fn plane(ray:Aim,y:f32,limit:f32) -> math.Vec3 {
 
 pub fn Game.grasp(mut g:Game,mut w:bxr.World,ray:Aim,hit:Target,a:bxr.interact.Actor,i:u64) {
     if g.s.v[S_PAUSE]!=0 || !g.belt.items[i].active { return }
+    g.s.take_out(i)
     let parcel=g.belt.items[i]
     let (p,q)=g.belt.phys.pose(parcel.body)
     let near=p.distance(a.pinch)<0.195
@@ -122,6 +123,8 @@ pub fn Game.hold(mut g:Game,mut w:bxr.World,f:bxr.input.Frame,ray:Aim,hit:Target
         if tap {
             let cmd=if scanned { A_BAG } else { A_SCAN }
             let _=g.belt.start(i,cmd)
+        } else if hit.key==HIT_BASKET || in_hopper(g.belt.phys.center(body),g.p.side) {
+            if g.basket(mut w,i.to_i32()) {w.haptic(a.hand,0.28,51.0)}
         } else if hit.key==HIT_BAG && scanned {
             let _=g.belt.start(i,A_BAG)
         } else if !g.vr && hit.key==HIT_SCANNER && !scanned {
@@ -136,6 +139,7 @@ pub fn Game.hold(mut g:Game,mut w:bxr.World,f:bxr.input.Frame,ray:Aim,hit:Target
         let y=std.f32.max(1.0+item.size.y*0.51,1.087)
         target=plane(ray,y,2.5)
         if hit.key==HIT_BAG { target=v(g.p.side*BAG_X,1.209,BAG_Z) }
+        else if hit.key==HIT_BASKET && i<CASE_ROW {target=basket_place(g.p.side).add(v(0.0,0.239,0.0))}
         else if hit.key==HIT_SCANNER { target=v(0.0,1.079,READER_Z) }
         else if i==CASE_ROW && (hit.key==HIT_SHELF || hit.key==HIT_COOLER || hit.key==HIT_FREEZER) {
             target=hit.point.sub(ray.dir.scale(0.1))

@@ -122,6 +122,16 @@ pub fn Belt.sync(mut b: Belt, mut w: bxr.World, k: Kit, p: Plan, s: Sim) {
             let packed = show && s.v[O_BAGGED+i] > 0
             let point = if packed { sack(i,p.side) } else { infeed(i,s.v[S_LINES],p.side,size) }
             b.load(mut w,k,i,sku,point,packed)
+            if show && !packed && s.stowed(i) {
+                let (at,rot,scale)=basket_target(i,size,p.side)
+                let item=b.items[i]
+                b.phys.teleport(item.body,at,rot)
+                b.phys.lull(item.body)
+                b.items[i].previous=at
+                w.set_pos(item.e,at)
+                w.set_rot(item.e,rot)
+                w.set_scale(item.e,size.scale(scale))
+            }
         }
     }
     let selected = if s.v[S_BOX_QTY] > 0 { s.v[S_BOX_ID] } else { -1 }
@@ -225,7 +235,17 @@ pub fn Belt.advance(mut b: Belt, mut w: bxr.World, mut s: Sim, dt: f32, side: f3
         let (point,q) = b.phys.pose(a.body)
         let speed = if s.has(0) { 0.219f32 } else { 0.318f32 }
         let wide = if s.has(0) { 0.058f32 } else { 0.006f32 }
+        let store=s.stowed(i)
+        let size=1.0f32
+        if store && a.flight<0 {
+            let (at,r,fit)=basket_target(i,a.size,side)
+            point=at
+            q=r
+            size=fit
+        }
         if a.flight >= 0 {
+            let park=a.flight==A_BASKET
+            if park {speed=0.473+i.to_f32()*0.049}
             let t = saturate((a.age+dt)/speed)
             b.items[i].age += dt
             let eased = t*t*(3.0-2.0*t)
@@ -235,13 +255,22 @@ pub fn Belt.advance(mut b: Belt, mut w: bxr.World, mut s: Sim, dt: f32, side: f3
             let dx = if s.v[S_LINES]<=1 { 0.0f32 } else { (0.097-(i%2).to_f32()*0.194)*side }
             let dz = if s.v[S_LINES]<=2 { 0.0f32 } else { (i/2).to_f32()*0.132-0.066 }
             let end = if scan { v(dx,0.991+a.size.y*0.5,READER_Z+dz) } else { sack(i,side) }
+            let target_rot=math.Quat.IDENTITY
+            if park {
+                let (at,tilt,scale)=basket_target(i,a.size,side)
+                end=if store {at} else {a.home}
+                let k=if store {eased} else {1.0-eased}
+                target_rot=math.Quat.IDENTITY.slerp(tilt,k)
+                size=1.0+(scale-1.0)*k
+            }
             point = a.launch.lerp(end,eased)
             let arc = std.f32.sin(t*PI)
-            point.y += arc * if scan { 0.098 } else { 0.21 }
-            q = pitch(-0.26*arc).mul(roll(0.176*arc))
+            point.y += arc * if park {0.31} else if scan {0.098} else {0.21}
+            q = pitch(-0.26*arc).mul(roll(0.176*arc)).mul(target_rot)
             if t >= 1.0 {
                 b.items[i].flight = -1
-                if !scan && b.pack(mut w,mut s,i,side) { continue }
+                if park { w.sound(C_THUD.to_u32(),end,0.388,1.0+0.034*i.to_f32()) }
+                if a.flight==A_BAG && b.pack(mut w,mut s,i,side) { continue }
                 b.phys.teleport(a.body,point,q)
                 b.phys.lull(a.body)
             }
@@ -251,9 +280,15 @@ pub fn Belt.advance(mut b: Belt, mut w: bxr.World, mut s: Sim, dt: f32, side: f3
             point = a.home
             q = math.Quat.IDENTITY
         }
-        if i != CASE_ROW && s.v[O_SCANNED+i] == 0 && a.lock <= 0.0 &&
+        if !store && a.flight!=A_BASKET && i != CASE_ROW && s.v[O_SCANNED+i] == 0 && a.lock <= 0.0 &&
            crossed(a.previous,point,q,wide,s.v[S_MODE] == M_HARDCORE) {
             let _ = b.swipe(mut s,mut w,i,if a.palm < 0 { 1 } else { a.palm })
+        }
+        if i < CASE_ROW && !store && a.palm<0 && a.flight<0 && in_hopper(point,side) && point.y<=a.previous.y {
+            if b.start(i,A_BASKET) {
+                s.v[S_BASKET]+=bit(i)
+                let _=s.tell(N_STOWED,C_CRATE)
+            }
         }
         if i < CASE_ROW && a.palm < 0 && a.flight < 0 && s.v[O_SCANNED+i] == 1 && in_bag(point,side,0.006) {
             if b.pack(mut w,mut s,i,side) { continue }
@@ -262,7 +297,7 @@ pub fn Belt.advance(mut b: Belt, mut w: bxr.World, mut s: Sim, dt: f32, side: f3
         w.set_pos(a.e,point)
         w.set_rot(a.e,q)
         w.set_color(a.e,color(if a.flash > 0.0 { 0xbfffe0 } else if picked { 0xfff1ca } else { WHITE }))
-        w.set_scale(a.e,a.size.scale(if picked { 1.035 } else { 1.0 }))
+        w.set_scale(a.e,a.size.scale(if picked { 1.035*size } else { size }))
         b.items[i].previous = point
         let on_glass = point.x.abs() < 0.17 && (point.z-READER_Z).abs() < 0.18
         let at = v(point.x,if on_glass { 0.9866 } else { 0.9561 },point.z)

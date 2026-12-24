@@ -82,7 +82,7 @@ export function page(d){
     const cells=order.map(l=>{
       const prepare=[A.prepare,l.row,l.product.station]
       const cmd=l.bagged||l.flying||phase!==PH.open?null:!l.cooked?prepare:[l.scanned?A.bag:A.scan,l.row]
-      const verb=l.price===0?'Refused':l.bagged?'Bagged':l.flying?'Moving':!l.cooked?'Prepare':l.scanned?'Bag':'Scan'
+      const verb=l.price===0?'Refused':l.bagged?'Bagged':l.flying?'Moving':!l.cooked?'Prepare':v[S.BASKET]&(1<<l.row)?(l.scanned?'Bag from basket':'Scan from basket'):l.scanned?'Bag':'Scan'
       const card=item(l.name+'  '+money(l.price),cmd,verb+'  /  '+l.product.flavor,l.bagged?'done':'')
       card.sku=l.id
       return card
@@ -91,7 +91,7 @@ export function page(d){
     return ui(person?.name||'Register',tenderTypes[v[S.METHOD]]+' payment   /   '+pay,
       ...pairs(cells),[tip(extra.join('   •   '))],
       [tip(offer.title,offer.detail)],taskButtons(offer),
-      [link('Lottery','lottery'),link('Prepare','kitchen'),link('Fuel','fuel'),item('Reset items',[A.recover])])
+      [link('Lottery','lottery'),link('Prepare','kitchen'),link('Fuel','fuel'),item(v[S.BASKET]?'Unload basket':'Use basket',[A.basket])])
   }
   case 'change': {
     const suggest=s.has(8)?nextDenomination(s):-1,amount=v[S.CHANGE],given=v[S.GIVEN]

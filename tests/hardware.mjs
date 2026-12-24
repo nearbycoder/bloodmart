@@ -195,4 +195,23 @@ try{
     }
   }
   console.log('✓ The kiosk touchscreen and drive-through terminal each ring up a complete sale from a seat')
+  await page.setViewportSize({width:1344,height:840})
+  await rig.location(0,{mode:0,seed:14,running:true})
+  const view=[0,1.529,.39,-.837,1.154,-.399,1.17]
+  await rig.frame(view)
+  await drag([[962,552],[905,551],[808,487],[665,431],[560,429],[477,416]])
+  await step(38)
+  const basket=()=>page.evaluate(()=>{
+    const {S,store:s}=studio
+    return [s.v[S.BASKET],s.v[S.SCANS]]
+  })
+  assert.deepEqual(await basket(),[1,0])
+  await page.mouse.move(465,395)
+  assert.match((await step(3)).label,/Scan Gravebolt/)
+  await page.mouse.down()
+  assert.equal((await step(2)).held,100)
+  await page.mouse.up()
+  await step(22)
+  assert.deepEqual(await basket(),[0,1])
+  console.log('✓ A can placed in the basket is retrievable through the rim and scans exactly once')
 }finally{await rig.close()}

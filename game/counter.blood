@@ -131,5 +131,5 @@ pub fn Plan.terminals(mut p: Plan, mut w: bxr.World, k: Kit, s: Sim) {
     let _ = piece(mut w,k.sheet,k.lcd,v(-0.384*d,1.0,-0.865),v(0.154,0.076,1.0),WHITE,pitch(-HALF_PI),3.0)
     let _ = k.bulb(mut w,v(-0.384*d,1.0,-0.817),v(0.138,0.006,0.004),0xff392b)
     p.spot(HIT_ID,v(-0.384*d,0.987,-0.866),v(0.202,0.071,0.148))
-    p.hopper(mut w,k,v(1.557*d,0.946,-0.319),HIT_BASKET,RED)
+    p.hopper(mut w,k,basket_place(d),HIT_BASKET,RED)
 }

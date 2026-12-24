@@ -29,6 +29,7 @@ export function hitLabel(s,key,option){
   }
   const ev=v[S.INCIDENT]
   if(hardware[ev]===key)return events[ev].action
+  if(key===HIT.basket)return v[S.BASKET]?'Unload basket':'Park loose items'
   if(key===HIT.cash)return v[S.RESTRICTED]&&!v[S.VERIFIED]?'Check ID':v[S.METHOD]===PAY.card?'Tap card':v[S.METHOD]===PAY.coins?'Count pennies':'Take '+money(v[S.TENDER])
   if(key===HIT.shelf&&option>=0)return description(s,option)
   if(key===HIT.restock){
@@ -58,6 +59,7 @@ export function hitAction(s,key,option,u,y) {
   if(key===HIT.terminal)return ['ui','sale']
   if(key===HIT.pos)return posClick(s,u,y)
   if(ev>=0&&key===hardware[ev]&&(key!==HIT.camera||v[S.CAMERA]===3)&&ev!==EV.inspection)return [A.fix,ev]
+  if(key===HIT.basket&&phase===PH.open&&cart(s).some(l=>l.cooked&&!l.bagged))return [A.basket]
   if(key===HIT.scanner){
     const line=cart(s).find(l=>l.cooked&&!l.scanned&&!l.flying)
     return line?[A.scan,line.row]:['ui','sale']

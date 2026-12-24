@@ -154,7 +154,9 @@ pub fn Game.action(mut g: Game, mut w: bxr.World, a: i32, x: i32, y: i32) -> boo
         g.s.change()
         return true
     }
+    if a == A_BASKET {return g.basket(mut w,-1)}
     if a == A_RECOVER {
+        g.s.v[S_BASKET]=0
         for i in 0..5u64 { if g.belt.items[i].active && !g.belt.items[i].packed { g.belt.reset(i) } }
         return g.s.tell(N_COUNTER,C_THUD)
     }
@@ -174,7 +176,9 @@ pub fn Game.action(mut g: Game, mut w: bxr.World, a: i32, x: i32, y: i32) -> boo
         if g.s.v[O_COOKED+i] == 0 { return g.s.no(N_PREP) }
         if g.s.v[O_AMOUNT+i] == 0 { return g.s.no(N_SKIPPED) }
         g.belt.sync(mut w,g.k,g.p,g.s)
-        return g.belt.start(i,a)
+        if !g.belt.start(i,a) {return false}
+        g.s.take_out(i)
+        return true
     }
     let machine=g.s.v[S_MACHINE]
     let ok = g.s.act(a,x,y)

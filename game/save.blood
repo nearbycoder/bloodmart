@@ -54,6 +54,10 @@ pub fn valid_save(v: [i32]) -> bool {
         if v[S_MACHINE]<3 || P_STATION[(v[S_SAMPLE]-1).to_u64()]!=v[S_MACHINE] {return false}
     }
     if v[S_MACHINE]>=0 && (v[S_PROCESS_TIME]<=0 || v[S_PROCESS_TIME]>50 || v[S_PROGRESS]<0) {return false}
+    if !valid(v[S_BASKET],bit(v[S_LINES].to_u64()).to_u64()) {return false}
+    for i in 0..CASE_ROW {
+        if (v[S_BASKET]&bit(i))!=0 && (v[O_COOKED+i]!=1 || v[O_BAGGED+i]!=0 || v[O_AMOUNT+i]==0) {return false}
+    }
     let counted = 0i32
     for i in 0..8u64 {
         if !valid(v[O_SKU + i],PRODUCTS) || !valid(v[O_AMOUNT + i],200001) { return false }

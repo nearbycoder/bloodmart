@@ -83,6 +83,9 @@ pub fn nearest(g:Game,w:bxr.World,ray:Aim) -> Target {
         }
     }
     for sp in g.p.spots {
+        // A product seen through the lattice or touched from above wins
+        // over the basket's broad drop volume.
+        if sp.key==HIT_BASKET && hit.key>=PRODUCT_HIT && hit.key<PRODUCT_HIT+4 && g.s.stowed((hit.key-PRODUCT_HIT).to_u64()) {continue}
         if sp.key==HIT_RESTOCK && sp.option== -1 {continue}
         if sp.key==HIT_CASH && (!show_cash(g.s) || g.controls.tender>=0) { continue }
         if sp.key==HIT_RECEIPT && (g.s.v[S_PHASE]!=PH_RECEIPT || g.s.v[S_RECEIPT]!=1) {continue}

@@ -11,7 +11,7 @@ import {Ledger} from './ledger.js'
 import {HUD} from './hud.js'
 
 const suspended=new Set(['settings','audio','modes','pause','help','help2','save','options','confirm','import'])
-const done=new Set([A.open,A.start,A.next,A.recover,A.home,A.teleport,A.tap,A.give,A.scan,A.bag,A.pump,A.print,A.lotto,A.check,A.reject,A.respond,A.stop])
+const done=new Set([A.open,A.start,A.next,A.recover,A.basket,A.home,A.teleport,A.tap,A.give,A.scan,A.bag,A.pump,A.print,A.lotto,A.check,A.reject,A.respond,A.stop])
 const quiet=new Set([N.none,N.count,N.on,N.camera,N.select,N.coin,N.scan,N.bag,N.open,N.newshift,N.start,N.view,N.receipt,N.thanks,N.cash])
 const commands=[A.settings,A.paranormal,A.pause,A.panel]
 

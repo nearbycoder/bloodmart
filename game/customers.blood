@@ -79,6 +79,7 @@ pub fn Sim.unreserve(mut s: Sim, i: u64) {
     let id = s.v[O_SKU + i].to_u64()
     if s.v[h + I_SHELF + id] < s.limit() { s.v[h + I_SHELF + id] += 1 }
     else { s.v[h + I_BACK + id] += 1 }
+    s.take_out(i)
     s.v[O_AMOUNT + i] = 0
     s.v[O_SCANNED + i] = 1
     s.v[O_BAGGED + i] = 1
@@ -126,6 +127,7 @@ pub fn Sim.arrive(mut s: Sim, customer: i32) {
     let first = m == M_CAREER && s.v[S_DAY] == 1 && s.v[S_ARRIVALS] == 0
     let serial = s.v[S_SERIAL]
     let spend = s.v[S_SPEND]
+    s.v[S_BASKET]=0
     for i in S_SHOPPER..S_INCIDENT { s.v[i] = 0 }
     for i in O_SKU..HEAD { s.v[i] = 0 }
     s.v[S_SPEND] = spend

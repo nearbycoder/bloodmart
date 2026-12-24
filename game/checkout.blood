@@ -89,6 +89,7 @@ pub fn Sim.bag(mut s: Sim, row: i32) -> bool {
     let i = row.to_u64()
     if s.v[O_SCANNED + i] == 0 { return s.no(N_NEEDSCAN) }
     if s.v[O_BAGGED + i] == 1 { return s.no(N_BAGGED) }
+    s.take_out(i)
     s.v[O_BAGGED + i] = 1
     s.v[S_LAST_SKU] = s.v[O_SKU + i]
     s.tell(N_BAG, C_BAG)

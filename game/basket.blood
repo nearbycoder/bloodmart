@@ -1,0 +1,52 @@
+/// Park unpaid groceries off the reader. The ledger holds one bit per line,
+/// never a second copy of the product. Packing, refusal, or recovering the
+/// counter removes the corresponding bit. Restores use the same cradle pose.
+namespace bloodmart
+
+pub fn basket_place(side:f32) -> math.Vec3 {v(-1.427*side,0.946,-0.287)}
+
+pub fn Sim.stowed(s:Sim,i:u64) -> bool {
+    i<CASE_ROW && (s.v[S_BASKET]&bit(i))!=0
+}
+
+pub fn Sim.take_out(mut s:Sim,i:u64) {
+    if s.stowed(i) {
+        s.v[S_BASKET]-=bit(i)
+        s.change()
+    }
+}
+
+pub fn basket_target(i:u64,size:math.Vec3,side:f32) -> (math.Vec3,math.Quat,f32) {
+    let tall=size.x>0.166 && size.y<0.149
+    let width=if tall {size.y} else {size.x}
+    let height=if tall {size.x} else {size.y}
+    let scale=std.f32.min(1.0,std.f32.min(0.183/width,0.113/size.z))
+    let dx=(0.094-0.188*(i%2).to_f32())*side
+    let dz=0.058-0.116*(i/2).to_f32()
+    let point=basket_place(side).add(v(dx,0.024+height*0.5*scale,dz))
+    (point,roll(if tall {HALF_PI} else {0.0}),scale)
+}
+
+pub fn in_hopper(pos:math.Vec3,side:f32) -> bool {
+    let d=pos.sub(basket_place(side))
+    d.x.abs()<0.229 && d.z.abs()<0.153 && d.y>0.046 && d.y<0.392
+}
+
+/// A ray click packs all loose groceries or returns parked items to the belt.
+/// A held product can instead be placed in one of four individual slots.
+pub fn Game.basket(mut g:Game,mut w:bxr.World,row:i32) -> bool {
+    if g.s.v[S_PHASE]!=PH_OPEN || g.s.v[S_PAUSE]!=0 {return false}
+    g.belt.sync(mut w,g.k,g.p,g.s)
+    let loading=row>=0 || g.s.v[S_BASKET]==0
+    let changed=false
+    for i in 0..CASE_ROW {
+        if row>=0 && row!=i.to_i32() || g.belt.items[i].palm>=0 {continue}
+        if loading==g.s.stowed(i) || !g.belt.start(i,A_BASKET) {continue}
+        if loading {g.s.v[S_BASKET]+=bit(i)}
+        else {g.s.take_out(i)}
+        changed=true
+    }
+    if !changed {return g.s.no(N_NOORDER)}
+    g.p.operate(HIT_BASKET)
+    g.s.tell(if loading {N_STOWED} else {N_UNLOADED},C_CRATE)
+}
