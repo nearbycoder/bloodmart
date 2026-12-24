@@ -96,13 +96,22 @@ pub fn Sim.bag(mut s: Sim, row: i32) -> bool {
 
 pub fn Sim.cook(mut s: Sim, row: i32, machine: i32) -> bool {
     if s.v[S_MACHINE] >= 0 { return s.no(N_RUNNING) }
-    if !valid(row, s.v[S_LINES].to_u64()) { return s.no(N_NOORDER) }
-    let i = row.to_u64()
-    let id = s.v[O_SKU + i].to_u64()
-    if machine < 3 || P_STATION[id] != machine || s.v[O_COOKED + i] == 1 { return s.no(N_USE) }
+    if machine<3 || machine>7 {return s.no(N_USE)}
+    // A negative row identifies a staff tasting. Training never cooks a
+    // customer's ticket, modifies its price or pays out the timing bonus.
+    if row<0 {
+        if s.v[S_ACCEPTED]!=0 || (!s.sandbox() && s.v[S_MODE]!=M_ASMR) || row < -PRODUCTS.to_i32() {return s.no(N_NOORDER)}
+        if P_STATION[(-row-1).to_u64()]!=machine {return s.no(N_USE)}
+    } else {
+        if !valid(row, s.v[S_LINES].to_u64()) { return s.no(N_NOORDER) }
+        let i=row.to_u64()
+        let id=s.v[O_SKU+i].to_u64()
+        if P_STATION[id]!=machine || s.v[O_COOKED+i]==1 {return s.no(N_USE)}
+    }
     if s.v[S_BLACKOUT] == 1 || (machine == 4 && s.v[S_INCIDENT] == EV_LEAK) { return s.no(N_BLOCKED) }
     s.v[S_MACHINE] = machine
-    s.v[S_PROCESS] = row
+    s.v[S_SAMPLE]=if row<0 {-row} else {0}
+    s.v[S_PROCESS]=std.num.max(0,row)
     s.v[S_PROGRESS] = 0
     s.v[S_PROCESS_TIME] = if machine == 7 { 31 } else if machine == 6 { 24 } else { 15 }
     let fx = if machine == 6 { C_FRY } else if machine == 7 { C_OVEN } else if machine == 5 { C_SLUSH } else { C_CUP }
@@ -115,6 +124,10 @@ pub fn Sim.collect(mut s: Sim) -> bool {
     if t < 0 { return s.no(N_EARLY) }
     let i = s.v[S_PROCESS].to_u64()
     s.v[S_MACHINE] = -1
+    if s.v[S_SAMPLE]!=0 {
+        s.v[S_SAMPLE]=0
+        return s.tell(N_SAMPLE,C_THUD)
+    }
     s.v[O_COOKED + i] = 1
     if t < 10 {
         s.v[S_TIPS] += 40
@@ -126,6 +139,7 @@ pub fn Sim.collect(mut s: Sim) -> bool {
 pub fn Sim.ready_to_pay(mut s: Sim) -> bool {
     if s.v[S_PHASE] != PH_OPEN || s.v[S_LINES] == 0 { return s.no(N_NOORDER) }
     if s.sale_blocked() { return s.no(N_BLOCKED) }
+    if s.v[S_SAMPLE]>0 { return s.no(N_RUNNING) }
     if s.v[S_PROBLEM] >= 0 { return s.no(N_ANSWER) }
     if s.v[S_RESTRICTED] == 1 && s.v[S_VERIFIED] == 0 { return s.no(N_NEEDID) }
     if s.v[S_LOTTO] == 1 { return s.no(N_NEEDTICKET) }

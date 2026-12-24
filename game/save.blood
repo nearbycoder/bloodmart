@@ -37,6 +37,12 @@ pub fn valid_save(v: [i32]) -> bool {
     if v[S_TOTAL] + v[S_CHANGE] != v[S_TENDER] || v[S_GIVEN] > v[S_CHANGE] { return false }
     if v[S_PHASE] == PH_OPEN && v[S_MODE] != M_STOCK && (v[S_SHOPPER]<0 || v[S_LINES]==0 || v[S_PAID]!=0) { return false }
     if v[S_MACHINE]>=0 && (v[S_MACHINE]<3 || v[S_PROCESS]>=v[S_LINES]) { return false }
+    if !valid(v[S_SAMPLE],PRODUCTS+1) {return false}
+    if v[S_SAMPLE]>0 {
+        if v[S_MODE]!=M_SANDBOX && v[S_MODE]!=M_ASMR {return false}
+        if v[S_MACHINE]<3 || P_STATION[(v[S_SAMPLE]-1).to_u64()]!=v[S_MACHINE] {return false}
+    }
+    if v[S_MACHINE]>=0 && (v[S_PROCESS_TIME]<=0 || v[S_PROCESS_TIME]>50 || v[S_PROGRESS]<0) {return false}
     let counted = 0i32
     for i in 0..8u64 {
         if !valid(v[O_SKU + i],PRODUCTS) || !valid(v[O_AMOUNT + i],200001) { return false }

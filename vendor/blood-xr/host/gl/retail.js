@@ -191,6 +191,33 @@ vec3 retail(vec3 base, vec3 n, vec3 v, inout float alpha) {
     vec3 brushed = vec3(.077,.083,.13)*(.23+horizon*1.85);
     c = c*0.51 + brushed + 0.87*highlight;
   }
+  if (style==24.0) {
+    // Satin stainless. Anisotropic bands of room light follow the reflected
+    // vector around the urns, hardware and nickel-plated rollers.
+    float top=smoothstep(.14,.36,bounce.y);
+    float floorLight=1.-smoothstep(-.69,-.065,bounce.y);
+    float door=exp(-9.6*abs(bounce.z+.42))*smoothstep(.016,.44,-bounce.x);
+    float ceiling=exp(-17.8*abs(bounce.y-.33));
+    float rim=exp(-18.8*abs(bounce.y+.34));
+    vec3 room=mix(vec3(.059,.043,.06),vec3(.41,.413,.442),top);
+    room+=floorLight*vec3(.38,.29,.237)+door*cool*.37+warm*ceiling*1.02+warm*rim*.45;
+    room+=vec3(.21,.17,.14)*pow(abs(sin(6.13*bounce.z)),6.);
+    float grain=sin(1902.*p.y+35.*(p.x+p.z))*(1.-smoothstep(.001,.003,fwidth(p.y)));
+    c=base*room*(1.04+grain*.054)+c*.30+highlight*.36;
+  }
+  if (style==25.0) c+=base*vec3(.79,.34,.06)+vec3(.15,.036,.003)*(1.-edge);
+  if (style==26.0) {
+    // Apertures fade into the smoky screen instead of aliasing at a distance.
+    highp vec2 uv=p.zy*158.;
+    float d=length(fract(uv)-.5);
+    float net=1.-smoothstep(.19,.6,fwidth(uv.y));
+    alpha=mix(.46,mix(.077,.879,smoothstep(.272,.397,d)),net);
+  }
+  if (style==27.0) {
+    float crystal=sin(372.*p.x+491.*p.y)*sin(307.*p.z+498.*p.y);
+    c+=base*(.65+.23*crystal)+vec3(.18,.111,.123)*edge;
+    alpha=.62+.22*edge;
+  }
   if (style==17.0 || style==18.0) {
     // A clear coat catches the sky, the light bars and neon across the road.
     float horizon=smoothstep(-.036,.71,bounce.y);

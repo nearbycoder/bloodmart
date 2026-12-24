@@ -1,5 +1,5 @@
 import {S,A,O,M,PH,PAY,T,HIT,EV} from './ids.js'
-import {brand,description,guide,cart,stockFor} from './guide.js'
+import {brand,description,guide,cart,stockFor,prepareAction} from './guide.js'
 import {products,stations} from '../content/catalog.mjs'
 import {denominations} from '../content/rules.mjs'
 import {events} from '../content/world.mjs'
@@ -25,6 +25,14 @@ export function hitLabel(s,key,option){
   if(key===HIT.cash)return v[S.RESTRICTED]&&!v[S.VERIFIED]?'Check ID':v[S.METHOD]===PAY.card?'Tap card':v[S.METHOD]===PAY.coins?'Count pennies':'Take '+money(v[S.TENDER])
   if(key===HIT.shelf&&option>=0)return description(s,option)
   if(key===HIT.sign)return v[S.PHASE]===PH.closed?'Open store':'Close store'
+  if(key>=HIT.coffee&&key<=HIT.oven){
+    const action=prepareAction(s,3+key-HIT.coffee,option)
+    if(action?.[0]===A.stop)return v[S.PROGRESS]>=v[S.PROCESS_TIME]?'Collect order':'Preparing…'
+    if(action?.[0]===A.prepare) {
+      const row=action[1]
+      return (row<0?'Try ':'Make ')+products[row<0?-1-row:v[O.SKU+row]].flavor
+    }
+  }
   if(key===HIT.pump)return 'Pump '+option
   return titles[key]||''
 }
@@ -62,9 +70,7 @@ export function hitAction(s,key,option,u,y) {
   }
   if(key>=HIT.coffee&&key<=HIT.oven){
     const station=3+key-HIT.coffee
-    if(v[S.MACHINE]===station)return [A.stop]
-    const line=cart(s).find(l=>!l.cooked&&l.product.station===station)
-    return line?[A.prepare,line.row,station]:['ui','kitchen']
+    return prepareAction(s,station,option)??['ui','kitchen']
   }
   if(key===HIT.pump)return task.kind==='fuel'?[A.pump,option]:['ui','fuel']
   if(key===HIT.mop||key===HIT.spill)return [A.mop]

@@ -69,4 +69,29 @@ try{
  }
  assert.equal(new Set(feeds.map(x=>x.geometry)).size,4)
  console.log('✓ Four distinct CCTV camera passes leave the live simulation untouched')
+  await rig.location(0,{mode:3,seed:3731,running:true})
+  await page.mouse.move(450,315)
+  const taps=[
+    ['coffee',[-.183,.183],.588,.258],
+    ['fountain',[-.274,-.137,0,.137,.274],.394,.202],
+    ['slush',[-.189,.189],.568,.339]
+  ]
+  for(const [i,[name,options,h,z]] of taps.entries()){
+    for(const [n,dx] of options.entries()){
+      const eye=[3.27,1.514,-.91-.925*i]
+      const target=[4.58-z,.993+h,eye[2]+dx]
+      await page.evaluate(({eye,target})=>{studio.camera(eye,target,.97);studio.step(1/60)},{eye,target})
+      await page.mouse.down()
+      const hit=await page.evaluate(async()=>{
+        const {step,store}=studio
+        step(1/60)
+        const {HIT}=await import('../game/ids.js')
+        return [Object.keys(HIT).find(key=>HIT[key]===store.aim[1])||store.aim[1],store.aim[2]]
+      })
+      await page.mouse.up()
+      await page.evaluate(()=>studio.step(1/60))
+      assert.deepEqual(hit,[name,n+1])
+    }
+  }
+  console.log('✓ Nine individual coffee, soda and slush handles select the correct nozzle')
 }finally{await rig.close()}

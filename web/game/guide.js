@@ -104,6 +104,12 @@ export function guide(store) {
     return task('paid',printed?next:'Print receipt',money(v[S.LAST_SALE])+' paid',label,
       [printed?A.next:A.print],printed?null:[next,A.next])
   }
+  if(v[S.MACHINE]>=0) {
+    const running=v[S.MACHINE],left=(v[S.PROCESS_TIME]-v[S.PROGRESS])/10
+    const product=products[v[S.SAMPLE]?v[S.SAMPLE]-1:v[O.SKU+v[S.PROCESS]]]
+    const what=v[S.SAMPLE]?'Staff sample • '+product.flavor:product.flavor
+    return task('cooking',left>0?'Preparing…':'Collect',what,left>0?stations[running]+' · '+left.toFixed(1)+' s to go':'Ready! Collect it now.',[A.stop])
+  }
   if(event){
     const ev=event.id,click=['ui','incident']
     if(ev===EV.inspection){
@@ -127,12 +133,8 @@ export function guide(store) {
   if(v[S.LOTTO]===1)return task('lotto','Print ticket','Lucky Lung','One $2 lottery ticket.',[A.lotto])
   if(v[S.PUMP]&&!v[S.PRICE_LOCK])return task('fuel','Fuel register','Pump '+v[S.PUMP],v[S.GALLONS]+' gal • '+money(v[S.FUEL]),['ui','fuel'])
   const lines=cart(store)
-  if(v[S.MACHINE]>=0) {
-    const running=v[S.MACHINE],left=(v[S.PROCESS_TIME]-v[S.PROGRESS])/10
-    return task('cooking',left>0?'Preparing…':'Collect',stations[running],left>0?left.toFixed(1)+' s to go':'Ready! Collect it now.',[A.stop])
-  }
   const order=lines.find(l=>!l.cooked)
-  if(order)return task('prep','Start '+stations[order.product.station].toLowerCase(),order.name,order.product.flavor,[A.prepare,order.row,order.product.station])
+  if(order)return task('prep','Start '+stations[order.product.station].toLowerCase(),order.name,order.product.flavor,[A.prepare,order.row,order.product.station],['Go to kitchen',A.teleport,4,order.product.station])
   const loose=lines.filter(l=>!l.bagged)
   const line=loose.find(l=>!l.flying&&l.scanned)||loose.find(l=>!l.flying)||loose[0]
   if(line){
@@ -149,4 +151,18 @@ export function guide(store) {
   if(!v[S.ACCEPTED])return task('cash','Take '+money(v[S.TENDER]),'Cash payment',money(v[S.CHANGE])+' change due',[A.cash])
   if(v[S.GIVEN]===v[S.CHANGE])return task('give','Give change',money(v[S.GIVEN])+' ready','Hand it back on the tray.',[A.give])
   return task('change','Count change','Return '+money(v[S.CHANGE]),money(v[S.CHANGE]-v[S.GIVEN])+' left to count',['ui','change'])
+}
+
+// The first waiting ticket has priority. With no orders, the actual tap
+// chooses a practice flavour in relaxed play. Negative rows reserve no goods.
+export function prepareAction(s,station,option=0) {
+  const {v}=s
+  if(v[S.PHASE]!==PH.open)return null
+  if(v[S.MACHINE]>=0)return station===v[S.MACHINE]?[A.stop]:null
+  const line=cart(s).find(l=>!l.cooked&&l.product.station===station)
+  if(line)return [A.prepare,line.row,station]
+  if(v[S.ACCEPTED]||![M.sandbox,M.asmr].includes(v[S.MODE]))return null
+  const choices=products.filter(p=>p.station===station)
+  const pick=station===3&&option===2?4:Math.max(0,option-1)
+  return choices.length?[A.prepare,-1-choices[pick%choices.length].id,station]:null
 }

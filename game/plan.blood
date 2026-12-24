@@ -97,6 +97,17 @@ pub struct Plan {
     steam: Vec<bxr.Entity> = []
     stream: Vec<bxr.Entity> = []
     beverages: Vec<bxr.Entity> = []
+    taps:Vec<Tap>=[]
+    augers:Vec<bxr.Entity>=[]
+    dials:Vec<bxr.Entity>=[]
+    prep_lights:Vec<bxr.Entity>=[]
+    liquid:Vec<bxr.Entity>=[]
+    foam:Vec<bxr.Entity>=[]
+    oven_digits:Vec<bxr.Entity>=[]
+    meal:bxr.Entity=bxr.Entity {slot:0,gen:0}
+    turntable:bxr.Entity=bxr.Entity {slot:0,gen:0}
+    heat:bxr.Entity=bxr.Entity {slot:0,gen:0}
+    glow_oven:bxr.Entity=bxr.Entity {slot:0,gen:0}
     nozzles: Vec<bxr.Entity> = []
     neighbors: Vec<bxr.Entity> = []
 }

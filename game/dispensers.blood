@@ -1,0 +1,358 @@
+/// Equipment is built in local counter space, +Z toward the player. Each tap
+/// has its own selectable handle, travel, return spring and nozzle position.
+namespace bloodmart
+
+@derive(Copy)
+pub struct Tap {
+    machine:i32
+    variant:i32
+    handle:bxr.Entity
+    pivot:math.Vec3
+    nozzle:math.Vec3
+    filled:u32
+    table:f32
+    travel:f32=0.0
+}
+
+pub fn Plan.tap(mut p:Plan,mut w:bxr.World,k:Kit,station:i32,number:i32,
+    home:math.Vec3,spout:math.Vec3,h:f32,rgb:u32,tint:u32,base:math.Vec3) {
+    let e=k.root(mut w,home)
+    let j=w.slots()
+    if station==4 {
+        let _=piece(mut w,k.soft,k.steel,v(0.0,-0.079,-0.008),v(0.016,0.169,0.012),CHROME,pitch(0.167))
+        let _=piece(mut w,k.cushion,k.steel,v(0.0,-0.173,-0.023),v(0.061,0.075,0.019),0xd1c8bb,pitch(-0.22))
+    } else {
+        let _=piece(mut w,k.rod,k.steel,v(0.0,0.039,0.018),v(0.021,0.087,0.021),CHROME,pitch(0.34))
+        let _=piece(mut w,k.grip,k.plastic,v(0.0,0.095,0.038),v(0.056,0.091,0.052),tint,pitch(0.402))
+        let _=piece(mut w,k.bead,k.metal,v(0.0,0.139,0.056),v(0.016,0.011,0.016),CHROME)
+    }
+    attach_range(mut w,e,j)
+    p.taps.push(Tap {machine:station,variant:number,handle:e,pivot:home,nozzle:spout,filled:rgb,table:h})
+    let point=home.add(if station==4 {v(0.0,-0.08,0.069)} else {v(0.0,0.047,0.033)})
+    let q=yaw(-HALF_PI)
+    p.spot(HIT_COFFEE+station-3,base.add(q.mul_vec3(point)),v(if station==4 {0.102} else {0.156},0.266,0.183),q,number+1)
+}
+
+pub fn Plan.drain(mut p:Plan,mut w:bxr.World,k:Kit,y:f32,width:f32,z:f32) {
+    let _=k.round(mut w,v(0.0,y-0.035,z),v(width,0.068,0.261),0x23212b)
+    let _=piece(mut w,k.soft,k.steel,v(0.0,y-0.009,z),v(width-0.006,0.018,0.252),CHROME)
+    let _=k.box(mut w,v(0.0,y-0.003,z),v(width-0.036,0.009,0.223),BLACK)
+    for i in 0..22u64 {
+        let dx=(i.to_f32()-10.5)*(width-0.054)/21.0
+        let _=piece(mut w,k.cube,k.steel,v(dx,y+0.001,z),v(0.013,0.006,0.219),CHROME)
+    }
+    for sign in [-1.0f32,1.0f32] {
+        let _=piece(mut w,k.cube,k.steel,v(0.0,y+0.001,z+sign*0.049),v(width-0.035,0.005,0.011),CHROME)
+    }
+}
+
+pub fn Plan.vessel(mut p:Plan,mut w:bxr.World,k:Kit,y:f32,z:f32) {
+    let cup=piece(mut w,k.goblet,k.big_label,v(0.0,y+0.093,z),v(0.123,0.182,0.123))
+    p.beverages.push(cup)
+    p.stream.push(piece(mut w,k.rod,k.fluid,v(0.0,y+0.262,z),v(0.018,0.167,0.018)))
+    p.liquid.push(piece(mut w,k.rod,k.plastic,v(0.0,y+0.111,z),v(0.112,0.007,0.112)))
+    p.foam.push(piece(mut w,k.hoop,k.plastic,v(0.0,y+0.112,z),v(0.112,0.047,0.112)))
+    let led=k.bulb(mut w,v(0.0,y-0.028,z+0.126),v(0.112,0.011,0.012),0x53ffd5)
+    p.prep_lights.push(led)
+}
+
+/// Twin vacuum flasks. The front sight-glasses have a printed scale and
+/// coffee level. A ribbed plinth raises the taps above the cups.
+pub fn Plan.brewer(mut p:Plan,mut w:bxr.World,k:Kit,base:math.Vec3) {
+    let _=k.round(mut w,v(0.0,0.049,-0.066),v(0.773,0.098,0.55),INK)
+    let _=piece(mut w,k.soft,k.steel,v(0.0,0.205,-0.109),v(0.682,0.314,0.368),0xbebdbd)
+    let _=k.round(mut w,v(0.0,0.368,-0.11),v(0.742,0.071,0.438),0x211e24)
+    let _=k.feature(mut w,11,v(0.0,0.21,0.076),0.573,0.153)
+    let _=k.round(mut w,v(0.0,0.408,-0.27),v(0.763,0.624,0.138),0x502327)
+    let _=piece(mut w,k.soft,k.steel,v(0.0,0.65,-0.322),v(0.797,0.605,0.093),CHROME)
+    let _=k.round(mut w,v(0.0,0.92,-0.08),v(0.796,0.115,0.559),0x272427)
+    let _=k.mark(mut w,53,v(0.0,0.924,0.201),0.412,0.079)
+    p.drain(mut w,k,0.093,0.749,0.209)
+    for i in 0..2u64 {
+        let side=if i==0 {-1.0f32} else {1.0f32}
+        let x=side*0.183
+        let tint=if i==0 {0x232229u32} else {0xde5819u32}
+        let _=piece(mut w,k.rod,k.plastic,v(x,0.409,-0.005),v(0.314,0.041,0.314),BLACK)
+        let _=piece(mut w,k.brew,k.steel,v(x,0.626,-0.005),v(0.313,0.403,0.313),0xd4cfbb)
+        let _=piece(mut w,k.rod,k.plastic,v(x,0.801,-0.005),v(0.319,0.04,0.319),tint)
+        let _=piece(mut w,k.rod,k.plastic,v(x,0.835,-0.005),v(0.283,0.025,0.283),BLACK)
+        let _=piece(mut w,k.rod,k.steel,v(x,0.849,-0.005),v(0.188,0.039,0.188),CHROME)
+        let _=piece(mut w,k.hoop,k.steel,v(x,0.463,-0.005),v(0.323,0.132,0.323),CHROME)
+        let _=piece(mut w,k.rod,k.plastic,v(x,0.576,-0.005),v(0.313,0.018,0.313),0x3d2929)
+        let _=k.round(mut w,v(x,0.682,0.145),v(0.188,0.116,0.024),0x29222b)
+        let _=k.feature(mut w,12+i.to_i32(),v(x,0.682,0.158),0.182,0.106)
+        let ox=x+side*0.124
+        let _=piece(mut w,k.rod,k.plastic,v(ox,0.63,0.099),v(0.027,0.263,0.027),INK)
+        let _=piece(mut w,k.rod,k.glass,v(ox,0.63,0.119),v(0.021,0.224,0.021),IVORY)
+        let _=piece(mut w,k.rod,k.plastic,v(ox,0.597,0.119),v(0.014,0.144,0.014),0x59250f)
+        for m in 0..6u64 {
+            let _=k.box(mut w,v(ox,0.555+0.029*m.to_f32(),0.131),v(0.015,0.002,0.001),IVORY)
+        }
+        let _=piece(mut w,k.rod,k.steel,v(x,0.495,0.174),v(0.052,0.083,0.052),CHROME,pitch(HALF_PI))
+        let _=piece(mut w,k.rod,k.plastic,v(x,0.496,0.213),v(0.063,0.044,0.063),INK,pitch(HALF_PI))
+        let _=piece(mut w,k.spigot,k.plastic,v(x,0.453,0.218),v(0.051,0.074,0.051),BLACK)
+        let _=k.round(mut w,v(x+0.119*side,0.917,0.205),v(0.098,0.042,0.011),BLACK)
+        p.light(mut w,k,v(x+0.119*side,0.918,0.215),v(0.070,0.021,0.011),0x82fbb5)
+        p.tap(mut w,k,3,i.to_i32(),v(x,0.493,0.225),v(x,0.418,0.218),0.096,if i==0 {0x451f11} else {0x9d5935},tint,base)
+    }
+    // A stack of nested paper cups at the edge of the drip tray.
+    let _=k.pack(mut w,30,v(0.0,0.172,0.227),0.92)
+    for i in 0..7u64 {
+        let _=piece(mut w,k.rod,k.plastic,v(0.0,0.244+i.to_f32()*0.0087,0.227),v(0.093,0.0076,0.093),if i%2==0 {IVORY} else {0xeeb483})
+    }
+    let _=piece(mut w,k.goblet,k.label,v(0.0,0.223,0.227),v(0.097,0.162,0.097),WHITE,yaw(-0.72),30.0)
+    p.vessel(mut w,k,0.096,0.216)
+    for j in 0..5u64 {
+        p.steam.push(piece(mut w,k.sheet,k.steam,v(0.0,0.123,0.214),v(0.067,0.096,1.0),0xffd3ac))
+    }
+}
+
+pub fn Plan.fountain(mut p:Plan,mut w:bxr.World,k:Kit,base:math.Vec3) {
+    let _=k.round(mut w,v(0.0,0.358,-0.131),v(0.803,0.713,0.396),0x2b2630)
+    let _=piece(mut w,k.soft,k.steel,v(0.0,0.339,0.054),v(0.733,0.553,0.087),CHROME)
+    for x in [-0.377f32,0.377f32] {
+        let _=k.round(mut w,v(x,0.295,0.085),v(0.05,0.568,0.136),0x191a28)
+        let _=piece(mut w,k.soft,k.steel,v(x,0.322,0.15),v(0.031,0.467,0.01),CHROME)
+    }
+    let _=k.round(mut w,v(0.0,0.704,-0.013),v(0.842,0.308,0.612),0x183750)
+    let _=piece(mut w,k.soft,k.steel,v(0.0,0.717,0.287),v(0.832,0.269,0.029),CHROME)
+    let _=k.feature(mut w,14,v(0.0,0.716,0.303),0.802,0.243)
+    let _=piece(mut w,k.sheet,k.glass,v(0.0,0.716,0.305),v(0.802,0.243,1.0),GLASS)
+    let _=k.round(mut w,v(0.0,0.865,-0.017),v(0.845,0.042,0.623),0x211e2c)
+    p.drain(mut w,k,0.084,0.798,0.216)
+    p.light(mut w,k,v(0.0,0.545,0.158),v(0.693,0.011,0.061),0xfff2b9)
+    for i in 0..5u64 {
+        let x=(i.to_f32()-2.0)*0.137
+        let _=k.round(mut w,v(x,0.503,0.212),v(0.117,0.106,0.166),INK)
+        let _=k.feature(mut w,15+i.to_i32(),v(x,0.505,0.296),0.098,0.077)
+        let _=piece(mut w,k.spigot,k.plastic,v(x,0.43,0.243),v(0.076,0.068,0.076),BLACK)
+        let _=piece(mut w,k.rod,k.steel,v(x,0.431,0.243),v(0.061,0.011,0.061),CHROME)
+        let rgb=[0xad1f28u32,0x562611u32,0xef6611u32,0x421804u32,0xe49335u32][i]
+        p.tap(mut w,k,4,i.to_i32(),v(x,0.47,0.183),v(x,0.396,0.244),0.087,rgb,INK,base)
+    }
+    p.vessel(mut w,k,0.087,0.222)
+}
+
+pub fn Plan.slusher(mut p:Plan,mut w:bxr.World,k:Kit,base:math.Vec3) {
+    let _=k.round(mut w,v(0.0,0.239,-0.117),v(0.728,0.452,0.495),0x253654)
+    let _=piece(mut w,k.soft,k.steel,v(0.0,0.24,0.104),v(0.736,0.362,0.054),0xb7b9c0)
+    let _=k.feature(mut w,11,v(0.0,0.224,0.133),0.643,0.187)
+    let _=k.round(mut w,v(0.0,0.449,-0.048),v(0.762,0.082,0.593),0x21202e)
+    let _=k.round(mut w,v(0.0,0.612,-0.284),v(0.746,0.539,0.129),0x2b3753)
+    let _=k.mark(mut w,11,v(0.0,0.449,0.251),0.197,0.052)
+    p.drain(mut w,k,0.079,0.73,0.231)
+    for i in 0..2u64 {
+        let x=if i==0 {-0.189f32} else {0.189f32}
+        let rgb=if i==0 {0x13aaf4u32} else {0xef1843u32}
+        let twist=if i==0 {0x92e9ffu32} else {0xff8c8au32}
+        let _=piece(mut w,k.cushion,k.glass,v(x,0.683,-0.012),v(0.353,0.433,0.529),0xd6eff1)
+        let _=piece(mut w,k.cushion,k.freezer,v(x,0.656,-0.018),v(0.34,0.363,0.513),rgb)
+        let _=piece(mut w,k.rod,k.plastic,v(x,0.643,-0.016),v(0.213,0.454,0.213),rgb,pitch(HALF_PI))
+        let e=piece(mut w,k.mixer,k.plastic,v(x,0.643,-0.016),math.Vec3.ONE,twist)
+        p.augers.push(e)
+        let _=piece(mut w,k.rod,k.steel,v(x,0.645,0.21),v(0.056,0.096,0.056),CHROME,pitch(HALF_PI))
+        let _=piece(mut w,k.rod,k.plastic,v(x,0.645,0.26),v(0.069,0.021,0.069),0x293453,pitch(HALF_PI))
+        let _=k.round(mut w,v(x,0.87,-0.017),v(0.369,0.099,0.57),0x303461)
+        let _=piece(mut w,k.cushion,k.plastic,v(x,0.909,-0.012),v(0.366,0.067,0.569),0x1a2440)
+        let _=k.round(mut w,v(x,0.876,0.27),v(0.327,0.139,0.031),0x152639)
+        let _=k.feature(mut w,20+i.to_i32(),v(x,0.874,0.288),0.314,0.13)
+        let _=piece(mut w,k.rod,k.plastic,v(x,0.479,0.251),v(0.103,0.113,0.103),INK,pitch(HALF_PI))
+        let _=piece(mut w,k.spigot,k.steel,v(x,0.417,0.281),v(0.081,0.079,0.081),CHROME)
+        p.tap(mut w,k,5,i.to_i32(),v(x,0.487,0.308),v(x,0.378,0.281),0.083,rgb,if i==0 {0x1745a3} else {0xbe1737},base)
+    }
+    p.vessel(mut w,k,0.083,0.23)
+}
+
+pub fn Plan.roller(mut p:Plan,mut w:bxr.World,k:Kit) {
+    let _=k.round(mut w,v(0.0,0.028,0.004),v(0.718,0.056,0.454),INK)
+    let _=piece(mut w,k.soft,k.steel,v(0.0,0.098,0.018),v(0.779,0.141,0.561),CHROME)
+    let _=k.round(mut w,v(0.0,0.1,0.299),v(0.732,0.098,0.018),0x7c1c22)
+    let _=k.feature(mut w,23,v(0.0,0.1,0.309),0.244,0.081)
+    let _=k.box(mut w,v(0.0,0.161,0.006),v(0.723,0.021,0.518),0x3a2124)
+    let _=piece(mut w,k.guard,k.glass,math.Vec3.ZERO,math.Vec3.ONE,0xffdba6)
+    let _=piece(mut w,k.soft,k.steel,v(0.0,0.455,-0.131),v(0.777,0.042,0.335),CHROME)
+    let _=piece(mut w,k.rod,k.steel,v(0.0,0.207,0.298),v(0.021,0.758,0.021),CHROME,roll(HALF_PI))
+    let _=piece(mut w,k.rod,k.steel,v(0.0,0.439,0.03),v(0.032,0.772,0.032),CHROME,roll(HALF_PI))
+    for x in [-0.362f32,0.362f32] {
+        let _=piece(mut w,k.soft,k.steel,v(x,0.292,-0.05),v(0.041,0.337,0.067),CHROME)
+        let _=piece(mut w,k.soft,k.steel,v(x,0.196,0.007),v(0.052,0.091,0.543),CHROME)
+        let _=piece(mut w,k.sheet,k.glass,v(x,0.315,-0.006),v(0.496,0.236,1.0),0xc1a583,yaw(HALF_PI))
+        let dx=x*0.788
+        let _=piece(mut w,k.rod,k.steel,v(dx,0.101,0.309),v(0.084,0.012,0.084),CHROME,pitch(HALF_PI))
+        let _=piece(mut w,k.rod,k.plastic,v(dx,0.101,0.328),v(0.057,0.043,0.057),0x19191d,pitch(HALF_PI))
+        let dial=k.root(mut w,v(dx,0.101,0.351),roll(x*0.87))
+        let j=w.slots()
+        let _=k.round(mut w,v(0.0,0.0,0.0),v(0.022,0.057,0.018),0x272526)
+        let _=k.box(mut w,v(0.0,0.017,0.01),v(0.005,0.018,0.004),IVORY)
+        attach_range(mut w,dial,j)
+        p.dials.push(dial)
+    }
+    let lamp=piece(mut w,k.rod,k.light,v(0.0,0.418,-0.021),v(0.025,0.648,0.025),0xff9d39,roll(HALF_PI))
+    p.lamps.push(lamp)
+    let glow=piece(mut w,k.sheet,k.halo,v(0.0,0.401,0.012),v(0.906,0.224,1.0),0xff651a)
+    p.lamps.push(glow)
+    let warm=k.bulb(mut w,v(0.192,0.101,0.309),v(0.056,0.019,0.01),0xff5627)
+    p.prep_lights.push(warm)
+    for j in 0..9u64 {
+        let z=-0.203+j.to_f32()*0.055
+        let _=piece(mut w,k.rod,k.steel,v(0.0,0.193,z),v(0.051,0.675,0.051),0xeac2a3,roll(HALF_PI))
+        if j<8 {
+            for n in 0..2u64 {
+                if (n==0 && j==5) || (n==1 && j==7) { continue }
+                let x=if n==0 {-0.137f32} else {0.157f32}
+                let dog=piece(mut w,k.sausage,k.grill,v(x+0.02*std.f32.cos(37.4*j.to_f32()),0.232,z+0.027),v(0.247,0.042,0.043),if (j+n)%3==0 {0xf0b19e} else {WHITE})
+                p.rollers.push(dog)
+            }
+        }
+    }
+    for i in 0..2u64 {
+        let x=if i==0 {0.269f32} else {0.153f32}
+        let tint=if i==0 {0xd11b1bu32} else {0xfbb40au32}
+        let _=piece(mut w,k.sauce,k.plastic,v(x,0.606,-0.086),v(0.089,0.264,0.089),tint)
+        let _=piece(mut w,k.rod,k.plastic,v(x,0.677,-0.086),v(0.066,0.026,0.066),tint)
+        let _=k.shade(mut w,v(x,0.478,-0.086),0.149,0.149)
+    }
+    let _=k.round(mut w,v(-0.154,0.542,-0.132),v(0.348,0.131,0.197),0x2c2228)
+    let _=k.mark(mut w,47,v(-0.154,0.551,-0.032),0.326,0.084)
+    for i in 0..8u64 {
+        let _=k.box(mut w,v(-0.154,0.601+i.to_f32()*0.008,-0.135),v(0.308,0.007,0.141),if i%2==0 {0xeab974} else {IVORY},yaw(0.021*i.to_f32()))
+    }
+    p.meal=piece(mut w,k.frank,k.big_label,v(-0.15,0.725,-0.132),v(0.243,0.127,0.124))
+}
+
+pub fn Plan.oven(mut p:Plan,mut w:bxr.World,k:Kit) {
+    for x in [-0.32f32,0.317f32] {
+        let _=k.round(mut w,v(x,0.079,0.0),v(0.041,0.149,0.491),INK)
+    }
+    let _=k.round(mut w,v(0.0,0.115,0.0),v(0.764,0.07,0.519),INK)
+    let _=piece(mut w,k.soft,k.steel,v(0.0,0.153,0.0),v(0.80,0.032,0.572),CHROME)
+    let _=k.box(mut w,v(0.0,0.374,-0.244),v(0.779,0.427,0.058),0xb6a68f)
+    let _=piece(mut w,k.soft,k.steel,v(-0.374,0.369,0.0),v(0.038,0.413,0.56),CHROME)
+    let _=piece(mut w,k.soft,k.steel,v(0.0,0.561,0.0),v(0.796,0.05,0.572),0xd6d5d1)
+    let _=piece(mut w,k.soft,k.steel,v(0.296,0.367,0.0),v(0.202,0.411,0.565),CHROME)
+    let _=k.feature(mut w,11,v(-0.087,0.415,-0.214),0.293,0.121)
+    let _=piece(mut w,k.hoop,k.metal,v(-0.085,0.176,0.0),v(0.388,0.13,0.388),CHROME)
+    let _=piece(mut w,k.rod,k.glass,v(-0.085,0.189,0.0),v(0.429,0.021,0.429),IVORY)
+    p.turntable=piece(mut w,k.near[2],k.big_label,v(-0.085,0.245,0.0),v(0.224,0.163,0.094),WHITE,pitch(-HALF_PI))
+    p.heat=k.bulb(mut w,v(-0.091,0.529,0.016),v(0.412,0.012,0.211),0xff9741)
+    p.glow_oven=piece(mut w,k.sheet,k.halo,v(-0.116,0.346,0.111),v(0.662,0.362,1.0),0xff9741)
+    let hatch=k.root(mut w,v(-0.393,0.366,0.296))
+    let j=w.slots()
+    let _=k.round(mut w,v(0.051,0.0,0.0),v(0.101,0.377,0.049),0x1c1b21)
+    let _=k.round(mut w,v(0.509,0.0,0.0),v(0.129,0.377,0.049),0x1c1b21)
+    for y in [-0.15f32,0.15f32] {
+        let _=k.round(mut w,v(0.287,y,0.0),v(0.575,0.078,0.049),0x1c1b21)
+        let _=k.round(mut w,v(0.502,y,0.033),v(0.048,0.038,0.094),0x3b3a3f)
+    }
+    let _=piece(mut w,k.sheet,k.perforated,v(0.275,0.0,0.009),v(0.364,0.232,1.0),0x1c1923)
+    let _=piece(mut w,k.sheet,k.glass,v(0.287,0.0,0.026),v(0.566,0.364,1.0),0x373347)
+    let _=piece(mut w,k.rod,k.steel,v(0.501,0.0,0.082),v(0.037,0.353,0.037),CHROME)
+    let _=k.mark(mut w,13,v(0.273,-0.148,0.028),0.212,0.041)
+    attach_range(mut w,hatch,j)
+    p.slide(w,hatch,HIT_OVEN,math.Vec3.ZERO)
+    let _=k.round(mut w,v(0.292,0.365,0.28),v(0.183,0.389,0.025),0x19191e)
+    let _=k.feature(mut w,22,v(0.292,0.459,0.294),0.157,0.067)
+    for i in 0..12u64 {
+        let x=0.292+((i%3).to_f32()-1.0)*0.05
+        let y=0.402-0.044*(i/3).to_f32()
+        let ix=if i==9 {23} else if i==10 {33} else if i==11 {35} else {20+i.to_i32()+(i/3).to_i32()}
+        let _=piece(mut w,k.cap,k.keytops,v(x,y,0.294),v(0.049,0.039,0.015),WHITE,math.Quat.IDENTITY,ix.to_f32())
+    }
+    let _=k.round(mut w,v(0.292,0.523,0.294),v(0.163,0.049,0.011),0x071515)
+    for i in 0..4u64 {
+        let dx=0.292+(i.to_f32()-1.5)*0.033
+        p.oven_digits.push(piece(mut w,k.sheet,k.timer,v(dx,0.523,0.301),v(0.025,0.037,1.0),0xaeffb2))
+    }
+    let _=piece(mut w,k.sheet,k.timer,v(0.307,0.523,0.302),v(0.006,0.036,1.0),0xaeffb2,math.Quat.IDENTITY,10.0)
+    let _=piece(mut w,k.soft,k.steel,v(0.292,0.211,0.303),v(0.154,0.041,0.036),CHROME)
+    p.prep_lights.push(k.bulb(mut w,v(0.292,0.212,0.322),v(0.062,0.009,0.004),0x89d877))
+    let _=k.shade(mut w,v(0.0,0.003,0.0),1.09,0.78)
+}
+
+pub fn Plan.run_kitchen(mut p:Plan,mut w:bxr.World,s:Sim,t:f32,dt:f32,dark:bool) {
+    let hot=s.v[S_MACHINE]
+    let progress=s.v[S_PROGRESS].to_f32()/std.f32.max(1.0,s.v[S_PROCESS_TIME].to_f32())
+    let working=hot>=3 && progress<1.0
+    let slot=s.v[S_PROCESS].to_u64()
+    let sample=s.v[S_SAMPLE]
+    let id=if sample>0 {sample-1} else {s.v[O_SKU+slot]}
+    let variant=id%10
+    let tile=if sample>0 {5.0f32} else {slot.to_f32()}
+    for i in 0..p.prep_lights.len() {
+        let light=p.prep_lights[i]
+        w.set_shown(light,!dark)
+        let state=if hot==3+i.to_i32() {if working {0xff7b14u32} else {0x52ff86u32}} else {0x674141u32}
+        w.set_color(light,color(state))
+    }
+    for i in 0..p.beverages.len() {
+        let show=hot==3+i.to_i32()
+        w.set_shown(p.beverages[i],show)
+        w.set_shown(p.liquid[i],show)
+        w.set_shown(p.foam[i],show)
+        w.set_shown(p.stream[i],show && working)
+    }
+    for e in p.steam {w.set_shown(e,hot==3)}
+    for a in mut p.taps {
+        let tap=if a.machine==3 {if variant==4 {1} else {0}} else {variant%(if a.machine==4 {5} else {2})}
+        let selected=hot==a.machine && a.variant==tap
+        if selected || a.travel>0.0001 {
+            a.travel=approach(a.travel,if selected && working {1.0} else {0.0},14.7,dt)
+            w.set_rot(a.handle,pitch((if a.machine==4 {0.282f32} else {0.736f32})*a.travel))
+        }
+        if !selected {continue}
+        let n=(hot-3).to_u64()
+        let x=a.nozzle.x
+        let z=a.nozzle.z
+        let cup=p.beverages[n]
+        let height=if hot==3 {0.159f32} else {0.207f32}
+        let width=if hot==3 {0.106f32} else {0.135f32}
+        w.set_pos(cup,v(x,a.table+height*0.5,z))
+        w.set_scale(cup,v(width,height,width))
+        w.set_param(cup,tile)
+        let fill=saturate(progress+0.027*std.f32.sin(t*18.0))
+        let y=a.table+height*(0.10+0.788*fill)
+        let diameter=(0.704+0.196*fill)*width
+        let wide=if hot==5 {0.027f32} else {0.016f32}
+        w.set_color(p.stream[n],color(a.filled))
+        w.set_color(p.liquid[n],color(a.filled))
+        w.set_color(p.foam[n],color(if hot==3 {0xba7c49} else {IVORY}))
+        w.set_scale(p.stream[n],v(wide+0.002*std.f32.sin(t*68.0),a.nozzle.y-y+0.01,wide))
+        w.set_pos(p.stream[n],v(x,(a.nozzle.y+y)*0.5,z))
+        w.set_pos(p.liquid[n],v(x,y,z))
+        w.set_scale(p.liquid[n],v(diameter,0.012,diameter))
+        w.set_pos(p.foam[n],v(x,y+0.0048,z))
+        w.set_scale(p.foam[n],v(diameter,0.043,diameter))
+        if hot==3 {
+            for j in 0..p.steam.len() {
+                let time=t*0.927+j.to_f32()*0.2
+                let phase=time-std.f32.floor(time)
+                let size=0.085*std.f32.sin(PI*phase)
+                w.set_pos(p.steam[j],v(x+0.032*std.f32.sin(4.0*time),y+0.287*phase,z+0.02*std.f32.cos(t*3.45)))
+                w.set_scale(p.steam[j],v(size,size*1.359,1.0))
+            }
+        }
+    }
+    if !dark {
+        for i in 0..p.rollers.len() {w.set_rot(p.rollers[i],pitch(t*1.52+i.to_f32()*0.741))}
+        for i in 0..p.augers.len() {w.set_rot(p.augers[i],roll(t*1.254+i.to_f32()))}
+    }
+    for b in p.dials {
+        let q=roll(if hot==6 && working {1.647} else {-0.427})
+        w.set_rot(b,w.rot(b).slerp(q,1.0-std.f32.exp(-11.87*dt)))
+    }
+    w.set_shown(p.meal,hot==6 && !working)
+    if hot==6 {w.set_param(p.meal,tile)}
+    w.set_shown(p.turntable,hot==7)
+    if hot==7 {
+        w.set_param(p.turntable,tile)
+        w.set_rot(p.turntable,yaw(saturate(progress)*2.0*PI).mul(pitch(-HALF_PI)))
+    }
+    w.set_shown(p.heat,hot==7 && working && !dark)
+    w.set_shown(p.glow_oven,hot==7 && working && !dark)
+    let remain=if hot==7 {std.num.max(0,s.v[S_PROCESS_TIME]-s.v[S_PROGRESS])} else {0i32}
+    for i in 0..p.oven_digits.len() {
+        let digit=if i<2 {0} else if i==2 {remain/10} else {remain%10}
+        w.set_param(p.oven_digits[i],digit.to_f32())
+        w.set_shown(p.oven_digits[i],!dark)
+    }
+}

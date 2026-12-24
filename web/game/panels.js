@@ -1,7 +1,7 @@
 // Every physical panel can also be reached from the shift book. Headset and
 // flat displays render the same rows of controls and send the same commands.
 import {S,A,M,O,L,I,PH,PAY,EV,T,HEAD,SPAN} from './ids.js'
-import {guide,brand,description,stale,cart,request,tenderTypes,nextDenomination,chatter,challenge,stockFor} from './guide.js'
+import {guide,brand,description,stale,cart,request,tenderTypes,nextDenomination,chatter,challenge,stockFor,prepareAction} from './guide.js'
 import {people} from '../content/people.mjs'
 import {modes,locations,upgrades,careers,staff,labels,decorations,uniforms,events} from '../content/world.mjs'
 import {products,departments,stations} from '../content/catalog.mjs'
@@ -135,13 +135,15 @@ export function page(d){
     const order=cart(s),machine=v[S.MACHINE],line=order.find(l=>!l.cooked)
     const controls=stations.slice(3).map((name,j)=>{
       const i=j+3,match=order.find(l=>!l.cooked&&l.product.station===i)
-      return item(name,match&&machine<0?[A.prepare,match.row,i]:null,match?match.name:'Standby',match?'chosen':'')
+      const action=prepareAction(s,i)
+      const taste=action?.[0]===A.prepare&&action[1]<0
+      return item(name,machine<0?action:null,match?match.product.flavor:taste?'Staff sample':'Standby',match?'chosen':'')
     })
     const cooking=machine>=0
     return ui('Kitchen',cooking?'Preparing '+stations[machine]:line?line.name+'   /   '+line.product.flavor:'No open tickets',
       ...pairs(controls,3),
-      [tip(cooking?offer.title:'Order rail',cooking?offer.detail:line?'Use the matching machine to start.':'Customers order hot food and drinks at the till.')],
-      cooking&&taskButtons(offer),[go(4),go(0),link('Register','sale')])
+      [tip(cooking?offer.title:'Order rail',cooking?offer.detail:line?'Use the matching machine to start.':sandbox||mode===M.asmr?'Pull a tap to try a free sample. Samples never change the bill.':'Customers order hot food and drinks at the till.')],
+      cooking&&taskButtons(offer),[item('Coffee',[A.teleport,4,3],'','travel','pin'),item('Cold drinks',[A.teleport,4,5],'','travel','pin'),item('Hot food',[A.teleport,4,6],'','travel','pin')],[go(0),link('Register','sale')])
   }
   case 'aisles':
     return ui('Move around','Pick a station to teleport. You can play entirely seated.',

@@ -242,6 +242,7 @@ pub fn Sim.settle(mut s: Sim) -> bool {
     if n > s.v[S_RECORD] { s.v[S_RECORD] = n; s.v[S_NEW_RECORD] = 1 }
     s.v[S_PHASE] = PH_REPORT
     s.v[S_MACHINE] = -1
+    s.v[S_SAMPLE]=0
     s.tell(N_CLOSE, C_TILL)
 }
 

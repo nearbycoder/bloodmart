@@ -20,6 +20,7 @@ pub struct Game {
     vr: bool = false
     stand_panel: bool = false
     narrow: f32 = 0.0
+    at_station:i32=0
 }
 
 pub fn Game.new(mut w: bxr.World, k: Kit, move s: Sim) -> Game {
@@ -143,6 +144,7 @@ pub fn Game.action(mut g: Game, mut w: bxr.World, a: i32, x: i32, y: i32) -> boo
     }
     if a == A_TELEPORT || a == A_HOME {
         g.warp = if a==A_HOME { 0 } else { bound(x,0,9) }
+        if g.warp==4 {g.at_station=y}
         g.s.v[S_ZONE] = g.warp
         g.s.v[S_UI] = 0
         g.s.change()
@@ -170,6 +172,7 @@ pub fn Game.action(mut g: Game, mut w: bxr.World, a: i32, x: i32, y: i32) -> boo
         g.belt.sync(mut w,g.k,g.p,g.s)
         return g.belt.start(i,a)
     }
+    let machine=g.s.v[S_MACHINE]
     let ok = g.s.act(a,x,y)
     if !ok { return false }
     if a==A_OPEN || a==A_NEXT || a==A_START || a==A_CLOSE || a==A_DISCARD || a==A_STOCK || a==A_KIOSK { g.refresh=true }
@@ -179,7 +182,7 @@ pub fn Game.action(mut g: Game, mut w: bxr.World, a: i32, x: i32, y: i32) -> boo
         g.controls.count_time=0.315
         g.controls.pile=x.to_u64()
     }
-    if a==A_STOP { g.p.operate(HIT_OVEN) }
+    if a==A_STOP && machine==7 { g.p.operate(HIT_OVEN) }
     if a==A_UPGRADE || a==A_INSTALL || a==A_LAYOUT || a==A_VISIT || a==A_DECOR || a==A_UNIFORM || (a==A_SETTINGS && x==0) {
         g.rebuild(mut w)
     }
@@ -202,6 +205,20 @@ pub fn Game.place(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     if g.warp < 0 { return }
     g.narrow=narrow
     let at = g.p.zones[g.warp.to_u64()]
+    if g.warp==4 {
+        let station=g.at_station
+        if station<3 || station>7 {
+            station=g.s.v[S_MACHINE]
+            if station<3 {
+                let row=g.s.next_line(O_COOKED)
+                if row>=0 {station=P_STATION[g.s.v[O_SKU+row.to_u64()].to_u64()]}
+            }
+        }
+        if station>=3 && station<=7 {at.pos.z= -0.91-(station-3).to_f32()*0.925}
+        // The deck and tap are both visible from the stool. Narrow windows
+        // gain the same clearance as they do at the register.
+        if !vr {at.pos.x-=0.235+narrow*0.48}
+    }
     let y = if g.s.v[S_SEATED]==1 || !vr { 1.514-f.head.pos.y } else { 0.0f32 }
     let height = y-g.s.v[S_HEIGHT].to_f32()*0.01
     let z = if g.warp == 0 && !vr { 0.39+narrow } else { at.pos.z }

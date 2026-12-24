@@ -18,7 +18,7 @@ export const fields=`
   PERFECT STARS FAILURES INCOME_SHIFT AID TIME_OF_DAY PENDING NEW_RECORD
   ZONE UI PAUSE LEFT REACH TURN HEIGHT MOVE SEATED VOLUME QUIET ROTATE
   SIGNAL CONTROL HIT_X HIT_Y HAND HOVER FLIP WALK CAMERA_SLOT
-  SOUND NOTE REV DIRTY LOOKUP CODE
+  SOUND NOTE REV DIRTY LOOKUP CODE SAMPLE
 `.trim().split(/\s+/)
 export const orderFields=['SKU','AMOUNT','SCANNED','BAGGED','COOKED','CENTS','DRAWER']
 export const localFields=`
@@ -41,7 +41,7 @@ export const actions=`
 export const cues=`none beep bag drawer tap coin print door cup mop crate fry buzz glass thud
   pennies oven slush spook power traffic trash till splash`.split(/\s+/)
 export const notes={
-  none:'',open:'Open for business',close:'Shift complete',newshift:'Ready to open',
+  none:'',sample:'Staff sample collected',open:'Open for business',close:'Shift complete',newshift:'Ready to open',
   scan:'Item scanned',bag:'In the bag',twice:'Already scanned',needscan:'Scan it first',bagged:'Already bagged',
   needbag:'Bag every item before payment',needid:'Check their ID first',reject:'Restricted item removed',
   invalid:'That ID is not valid',verified:'Age verified',view:'Check age and expiration',answer:'Handle the customer request first',

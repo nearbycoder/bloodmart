@@ -1,0 +1,90 @@
+/// Food-service fittings are made once. Each dispenser uses the same cup,
+/// fluid and nozzle meshes, even when it has several independent tap handles.
+namespace bloodmart
+
+pub fn urn() -> bxr.geo.Mesh {
+    turned([v(0.0,-0.5,0.0),v(0.354,-0.493,0.354),v(0.416,-0.475,0.416),v(0.479,-0.438,0.479),
+        v(0.493,-0.402,0.493),v(0.493,0.356,0.493),v(0.49,0.383,0.49),v(0.47,0.4,0.47),
+        v(0.46,0.426,0.46),v(0.481,0.459,0.481),v(0.458,0.478,0.458),
+        v(0.35,0.5,0.35),v(0.0,0.5,0.0)],32)
+}
+
+pub fn open_cup() -> bxr.geo.Mesh {
+    let m=turned([v(0.001,-0.499,0.001),v(0.356,-0.499,0.356),v(0.36,-0.488,0.36),
+        v(0.484,0.423,0.484),v(0.5,0.433,0.5),v(0.5,0.46,0.5),v(0.485,0.478,0.485),
+        v(0.467,0.45,0.467),v(0.341,-0.438,0.341),v(0.0,-0.438,0.0)],26)
+    for i in 0..m.vertex_count() {
+        if i/27>=4 { m.set_uv(i,math.Vec2.new(0.102,0.891)) }
+    }
+    m
+}
+
+pub fn tapered_nozzle() -> bxr.geo.Mesh {
+    turned([v(0.0,-0.5,0.0),v(0.253,-0.5,0.253),v(0.257,-0.38,0.257),v(0.351,-0.345,0.351),
+        v(0.358,-0.17,0.358),v(0.41,-0.125,0.41),v(0.498,0.28,0.498),v(0.5,0.48,0.5),
+        v(0.419,0.5,0.419),v(0.0,0.5,0.0)],20)
+}
+
+/// A broad helical agitator inside each transparent frozen drink hopper.
+pub fn spiral() -> bxr.geo.Mesh {
+    let m=bxr.geo.Mesh.new()
+    for j in 0..=74u64 {
+        let t=j.to_f32()/74.0
+        let (sn,cs)=std.f32.sin_cos(t*15.12)
+        for i in 0..=5u64 {
+            let (r,b)=std.f32.sin_cos(i.to_f32()*1.25663706)
+            let radius=0.133+0.012*r
+            let n=v(sn*r,cs*r,b*0.624)
+            let a=m.vertex(v(sn*radius,cs*radius,0.215-0.434*t+b*0.027),n.normalize_or_zero(),t,0.5+b*0.5)
+            if i>0 && j>0 { m.triangle(a-7,a-6,a);m.triangle(a-7,a,a-1) }
+        }
+    }
+    m
+}
+
+pub fn roast() -> bxr.geo.Mesh {
+    let m=bxr.geo.Mesh.new()
+    for i in 0..=26u64 {
+        let t=i.to_f32()/26.0
+        let x=2.0*t-1.0
+        let radius=std.f32.sqrt(1.0-std.f32.pow(x.abs(),10.0))
+        for j in 0..=14u64 {
+            let u=j.to_f32()/14.0
+            let (sn,cs)=std.f32.sin_cos(u*2.0*PI)
+            let wrinkle=1.0+0.032*std.f32.sin(u*31.416+4.4*t)*x*x
+            let r=radius*0.496*wrinkle
+            let pos=v(x*0.5,r*sn+0.128*x*x,r*cs+0.044*std.f32.sin(t*4.0))
+            let normal=v(x*std.f32.pow(x.abs(),8.0),sn*radius,cs*radius).normalize_or_zero()
+            let a=m.vertex(pos,normal,t,u)
+            if i>0 && j>0 {m.triangle(a-16,a-1,a);m.triangle(a-16,a,a-15)}
+        }
+    }
+    m
+}
+
+pub fn sneeze_guard() -> bxr.geo.Mesh {
+    let m=bxr.geo.Mesh.new()
+    for i in 0..=12u64 {
+        let t=i.to_f32()/12.0
+        let (sn,cs)=std.f32.sin_cos(t*HALF_PI)
+        let n=v(0.0,sn,cs)
+        let row=v(0.0,0.208+0.228*sn,0.029+0.27*cs)
+        let a=m.vertex(row.add(v(-0.378,0.0,0.0)),n,0.0,t)
+        let _=m.vertex(row.add(v(0.378,0.0,0.0)),n,1.0,t)
+        if i>0 {m.triangle(a-2,a-1,a);m.triangle(a,a-1,a+1)}
+    }
+    m
+}
+
+pub fn steam_knob() -> bxr.geo.Mesh {
+    turned([v(0.0,-0.5,0.0),v(0.334,-0.5,0.334),v(0.415,-0.413,0.415),v(0.356,-0.327,0.356),
+        v(0.313,-0.091,0.313),v(0.393,0.073,0.393),v(0.48,0.231,0.48),
+        v(0.5,0.368,0.5),v(0.397,0.454,0.397),v(0.0,0.5,0.0)],16)
+}
+
+pub fn sauce() -> bxr.geo.Mesh {
+    turned([v(0.0,-0.5,0.0),v(0.427,-0.5,0.427),v(0.474,-0.483,0.474),v(0.488,-0.437,0.488),
+        v(0.48,0.184,0.48),v(0.472,0.219,0.472),v(0.38,0.255,0.38),
+        v(0.33,0.261,0.33),v(0.336,0.28,0.336),v(0.313,0.288,0.313),v(0.14,0.316,0.14),
+        v(0.052,0.49,0.052),v(0.0,0.5,0.0)],16)
+}

@@ -89,6 +89,7 @@ pub fn Sim.release_cart(mut s: Sim) {
     if s.v[S_PAID] == 0 {
         for i in 0..s.v[S_LINES].to_u64() { s.unreserve(i) }
     }
+    s.v[S_SAMPLE]=0
     s.v[S_MACHINE] = -1
     s.v[S_LINES] = 0
 }
@@ -131,6 +132,7 @@ pub fn Sim.arrive(mut s: Sim, customer: i32) {
     s.v[S_SERIAL] = (serial + 1) % 100000000
     s.v[S_SHOPPER] = customer
     s.v[S_PROBLEM] = -1
+    s.v[S_SAMPLE]=0
     s.v[S_MACHINE] = -1
     s.v[S_GREETING] = s.roll(6000)
     s.v[S_FAREWELL] = s.roll(200)

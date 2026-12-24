@@ -8,7 +8,7 @@ import {drawCell} from './wrappers.js'
 import {fascia,stamps} from './signage.js'
 import {falloff,glazing,material,skyline} from './surfaces.js'
 import {pointOfSale,talk,idCard,printReceipt,lotteryTicket} from './screens.js'
-import {details,reflectedFacade,brickwork,sidewalk,channelLetters,pumpMeters,pegboard,tagSheet,kraft} from './details.js'
+import {details,reflectedFacade,brickwork,sidewalk,channelLetters,pumpMeters,pegboard,tagSheet,kraft,grilled,sevenSegment} from './details.js'
 import {chatter} from './guide.js'
 
 export async function makeTextures(renderer,store){
@@ -32,6 +32,8 @@ export async function makeTextures(renderer,store){
   set(28,pegboard())
   set(29,kraft(logo))
   set(30,switches())
+  set(33,grilled())
+  set(34,sevenSegment())
   const devices=surface(352,544),ticket=surface(336,476)
   let deviceState=null
   set(7,falloff())
@@ -41,7 +43,7 @@ export async function makeTextures(renderer,store){
   const live=surface(512,384),card=surface(608,368),tape=surface(360,648)
   const security=new Security(store,renderer,live)
   const redraw=(index,fn,c,s,arg=logo)=>{fn(c,s,arg);set(index,c.canvas)}
-  const ids=[-2,-2,-2,-2,-2]
+  const ids=[-2,-2,-2,-2,-2,-2]
   let last=-1,motion=-1,weather=-1,clock=-1,person=-1,tid=-1,text=null,serial=-1,priv=-1,name=''
   const costs=new Int32Array(products.length*2)
   let pricePlace=-1,rival=-1,meter=null,exterior=-1,layout=-1,epoch=-1,notice='',warn=false
@@ -104,8 +106,8 @@ export async function makeTextures(renderer,store){
         set(2,shelves.canvas)
         ids.fill(-2)
       }
-      for(let i=0;i<5;i++){
-        const id=i===4?v[S.BOX_ID]:v[O.SKU+i]
+      for(let i=0;i<6;i++){
+        const id=i===5?v[S.SAMPLE]-1:i===4?v[S.BOX_ID]:v[O.SKU+i]
         if(id!==ids[i]) {
           drawCell(groceries,i,4,800,448,id,logo,true,id===priv?name:'',art)
           ids[i]=id;touched=true

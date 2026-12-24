@@ -68,3 +68,35 @@ test "events, power and the first shift" {
     assert s.act(A_START, 0, 0)
     assert s.v[S_DAY] == 2 && s.v[S_PHASE] == PH_CLOSED
 }
+
+test "a tasting is a real timed machine run but never earns a tip or alters a sale" {
+    for mode in [M_ASMR,M_SANDBOX] {
+        let s=Sim.new(mode,5721,0,0)
+        assert s.open_shift()
+        let basket=s.v[S_TOTAL]
+        let count=s.v[S_LINES]
+        let tips=s.v[S_TIPS]
+        let first=s.v[O_COOKED]
+        for id in [34i32,110i32,121i32,90i32,100i32] {
+            let key=P_STATION[id.to_u64()]
+            assert !s.act(A_PREPARE,-id-1,key-1)
+            assert s.act(A_PREPARE,-id-1,key)
+            assert s.v[S_SAMPLE]==id+1
+            assert !s.act(A_STOP,0,0)
+            assert !s.act(A_PREPARE,-91,6)
+            let more=Sim.new(M_CAREER,7,0,0)
+            assert more.restore(s.v)
+            assert more.v[S_MACHINE]==key
+            for j in 0..32u64 {s.tick()}
+            assert s.act(A_STOP,0,0)
+            assert s.v[S_NOTE]==N_SAMPLE && s.v[S_SAMPLE]==0
+            assert s.v[S_TOTAL]==basket && s.v[S_TIPS]==tips
+            assert s.v[S_LINES]==count && s.v[O_COOKED]==first
+        }
+    }
+    let s=Sim.new(M_CAREER,33,0,0)
+    assert s.open_shift()
+    assert !s.act(A_PREPARE,-31,3)
+    assert !s.act(A_PREPARE,-2147483647,7)
+    assert s.v[S_MACHINE]==-1
+}
