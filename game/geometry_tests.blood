@@ -231,3 +231,14 @@ test "a receipt sends the customer out with the correct bag while the next steps
         if n==125 { assert w.pos(g.p.door).z< -1.391 }
     }
 }
+
+test "the hand basis keeps the palm aligned under pronation and supination" {
+    for angle in [-2.871f32,-1.197f32,0.0f32,1.131f32,2.903f32] {
+        let q=pitch(0.402).mul(yaw(1.284)).mul(roll(angle))
+        let front=q.mul_vec3(math.Vec3.NEG_Z)
+        let back=q.mul_vec3(math.Vec3.Y)
+        let fitted=palm_frame(front,back)
+        assert fitted.mul_vec3(math.Vec3.Y).distance(back)<0.0006
+        assert fitted.mul_vec3(math.Vec3.NEG_Z).distance(front)<0.0006
+    }
+}

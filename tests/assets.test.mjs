@@ -82,3 +82,21 @@ test('loader rejects truncated and oversized cast data',()=>{
   const h=new Uint32Array([0x424d4331,65536,3,3])
   assert.throws(()=>parseCast(h.buffer),/Malformed/)
 })
+
+test('each glove has a continuous weighted hand, independent digits and a cuff',()=>{
+  for(const side of ['l','r']){
+    const raw=gunzipSync(readFileSync('dist/cast/glove-'+side+'.bmc'))
+    const {attributes,indices,count,near}=parseCast(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength))
+    const bones=Array(16).fill(0),surfaces=new Set()
+    for(let v=0;v<count;v++){
+      const p=v*38
+      bones[attributes[p+14]]++
+      surfaces.add(attributes[p+9])
+      assert.equal(attributes[p+18]+attributes[p+19]+attributes[p+20]+attributes[p+21],255)
+    }
+    assert.ok(bones.every(n=>n>=5))
+    for(const tag of [17,18,19,21,22])assert.ok(surfaces.has(tag))
+    assert.ok(near/3>3000&&near/3<7500)
+    assert.ok(indices.every(i=>i<count))
+  }
+})

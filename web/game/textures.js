@@ -1,3 +1,4 @@
+import {workGlove} from './cloth.js'
 import {laneScreens} from './express.js'
 import {cardboard,deliveryLabels} from './freight.js'
 import {Security} from './security.js'
@@ -37,6 +38,7 @@ export async function makeTextures(renderer,store){
   set(33,grilled())
   set(34,sevenSegment())
   set(35,cardboard())
+  set(38,workGlove(logo))
   const devices=surface(352,544),ticket=surface(336,476)
   let deviceState=null
   set(7,falloff())

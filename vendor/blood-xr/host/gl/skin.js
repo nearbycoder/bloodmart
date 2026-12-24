@@ -1,11 +1,11 @@
 // Optional, compact four-weight skeletal meshes. The bind data are immutable.
-// Each frame ten sets of joint transforms occupy just 5,760 bytes.
+// Each frame twelve sets of joint transforms occupy just 6,912 bytes.
 import {pointInstances} from './meshes.js'
 export const ACTOR_BLOCK=3
-export const POSE_WORDS=10*144
+export const POSE_WORDS=12*144
 export const SKIN_ATTRS=`
 #ifdef SKINNED
-layout(std140) uniform Cast { highp vec4 bones[360]; };
+layout(std140) uniform Cast { highp vec4 bones[432]; };
 layout(location=7) in vec4 joints;
 layout(location=8) in vec4 weights;
 layout(location=9) in vec4 dyes;
@@ -95,7 +95,25 @@ vec3 wardrobe(vec3 surface, vec3 n, vec3 v) {
   float kind = v_kind;
   float occlusion = v_dye.a;
   vec3 dye = v_dye.rgb*v_dye.rgb;
-  if(kind==1.0){
+  if(kind>=17.0) {
+    highp vec2 knit=v_bind.xz+v_bind.yy*vec2(.441,.329);
+    float grain=shallowNoise(floor(knit*1282.));
+    float finger=smoothstep(.39,.66,v_dye.g);
+    float hide=smoothstep(.125,.615,v_dye.r)*(1.-finger);
+    vec3 rubber=vec3(.022,.019,.033)*(.69+.75*grain);
+    vec3 back=surface*(.791+.38*grain);
+    float edge=pow(1.-abs(dot(v,n)),2.);
+    if(kind==17.) {
+      surface=mix(rubber,back,hide);
+      surface+=vec3(.109,.091,.13)*edge;
+    } else if(kind==18.) {
+      surface=vec3(.023,.017,.029)*(.68+.67*grain+.164*sin(v_bind.z*3740.));
+    } else if(kind==19.) {
+      surface=vec3(.53,.02,.024)*(.87+.24*grain);
+    } else if(kind==21.) {
+      surface=vec3(.863,.628,.399);
+    } else surface=vec3(.008,.008,.014);
+  } else if(kind==1.0){
     // Diffuse wrap, cooler edge bounce and a broad sheen on the cheeks.
     float edge = pow(1.0-abs(dot(v,n)),2.0);
     float side = max(dot(n,vec3(-.73,.23,-.63)),0.0);

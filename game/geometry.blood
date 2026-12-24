@@ -171,7 +171,8 @@ pub struct Kit {
     sheet: bxr.MeshId
     floor: bxr.MeshId
     pivot: bxr.MeshId
-    actors: [bxr.MeshId;10]
+    actors: [bxr.MeshId;12]
+    mitt:bxr.MaterialId
     wardrobe: bxr.MaterialId
     shapes: [bxr.MeshId; 12]
     near: [bxr.MeshId; 12]
@@ -232,8 +233,8 @@ pub fn Kit.new(mut w: bxr.World) -> Kit {
         r(0.5,0.437),r(0.469,0.445),r(0.457,0.488),r(0.418,0.5),r(0.0,0.5)],20))
     let jar = w.mesh(turned([r(0.0,-0.5),r(0.424,-0.5),r(0.5,-0.43),r(0.49,0.27),r(0.44,0.34),r(0.46,0.36),
         r(0.46,0.47),r(0.43,0.5),r(0.0,0.5)],16))
-    let actors = [cube;10]
-    for j in 0..PERFORMERS {
+    let actors = [cube;12]
+    for j in 0..SKIN_ROLES {
         let mesh = w.mesh(bxr.geo.Mesh.new())
         actors[j] = mesh
         w.loaded(bxr.abi.LOAD_MESH,mesh.raw,2.117,0)
@@ -272,6 +273,10 @@ pub fn Kit.new(mut w: bxr.World) -> Kit {
         coin: w.mesh(mint()), note: w.mesh(banknote()),
         rod: w.mesh(bxr.geo.cylinder(0.5,1.0,16)), hoop: w.mesh(bxr.geo.torus(0.45,0.05,24,7)),
         sheet: w.mesh(bxr.geo.quad(1.0,1.0)), floor: w.mesh(bxr.geo.plane(1.0,1.0)), pivot: w.mesh(bxr.geo.Mesh.new()),
+        mitt:w.material(bxr.Material {
+            shade:bxr.abi.SHADE_LIT, texture:38, flags:bxr.abi.MATF_TWO_SIDED,
+            roughness:0.79, params:math.Vec4.new(1.0,1.0,16.0,73.0)
+        }),
         actors, wardrobe: w.material(bxr.Material {
             shade:bxr.abi.SHADE_LIT, texture:20, flags:bxr.abi.MATF_TWO_SIDED,
             roughness:0.749, params:math.Vec4.new(1.0,1.0,16.0,73.0)

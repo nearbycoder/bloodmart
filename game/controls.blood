@@ -269,6 +269,11 @@ pub fn Game.handle(mut g:Game,mut w:bxr.World,f:bxr.input.Frame) {
     g.count_animation(mut w,dt)
     let pointed=false
     for h in 0..2u64 {
+        if !g.vr && g.controls.gloves[h].visible {
+            let off=get_ray(f,actors[h],comfort)
+            off.hand=h
+            g.controls.gloves[h].draw(mut w,actors[h],f,off,Target {},false,false)
+        }
         if !g.vr && h==0 { continue }
         let a=actors[h]
         let ray=get_ray(f,a,comfort)

@@ -69,7 +69,25 @@ export async function headset(env,hands){
       await waitViews(15)
     })
     if(process.env.CAPTURE)await page.screenshot({path:'.work/'+(hands?'hand':'quest')+'-open.jpg'})
-    if(!hands)await page.evaluate(async()=>{
+    if(hands)await page.evaluate(async()=>{
+      // The emulated index tip moves toward the thumb on pinch. Place the
+      // contact at the can's surface and keep the closed fingers in reach.
+      point(-.309,1.154,-.669)
+      await waitViews(5)
+      trigger(1)
+      await waitViews(8)
+      for(const x of [-.226,-.135,-.064,.025,.137]){
+        point(x,1.193,-.656)
+        await waitViews(4)
+      }
+      point(.25,1.349,-.742)
+      await waitViews(6)
+      point(.342,1.285,-.825)
+      await waitViews(6)
+      trigger(0)
+      await waitViews(19)
+    })
+    else await page.evaluate(async()=>{
       // Pick up the first can, sweep it through the reader and let go in
       // the bag, without clicking any contextual action.
       point(-.308,1.132,-.36)
@@ -93,9 +111,9 @@ export async function headset(env,hands){
     await page.waitForSelector('#loading',{state:'hidden'})
     await page.locator('#tray').waitFor({state:'visible',timeout:3500})
     const task=await page.locator('#action').textContent()
-    assert.match(task,hands?/Scan Gravebolt/:/Scan Ruckus/)
+    assert.match(task,/Scan Ruckus/)
     assert.deepEqual(faults,[])
-    console.log('✓ WebXR',hands?'hands, no frame rate API':'Quest 3, controller scan and bag','→',task)
+    console.log('✓ WebXR',hands?'hands, pinch, scan and bag, no frame rate API':'Quest 3, controller scan and bag','→',task)
   }catch(error){
     console.error(faults,await page.locator('body').innerText().catch(()=>''))
     throw error

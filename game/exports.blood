@@ -165,9 +165,12 @@ pub fn mart_aim(h:u64, mut out:[f32]) -> i32 {
 @export("mart_cast")
 pub fn mart_cast(h:u64, mut out:[f32]) {
     let (lease,s) = open(h)
-    if out.len >= PERFORMERS*POSE_FLOATS {
+    if out.len >= SKIN_ROLES*POSE_FLOATS {
         for b in s.game.people {
             b.write(s.game.k.actors[b.role.to_u64()].raw,mut out)
+        }
+        for h in 0..2u64 {
+            s.game.controls.gloves[h].write(s.game.k.actors[PERFORMERS+h].raw,h,mut out)
         }
     }
     close(move lease,move s)

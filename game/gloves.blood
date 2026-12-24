@@ -1,0 +1,84 @@
+/// The mesh lives in a wrist space with +Y on the back and -Z down the palm.
+/// Recover that basis from knuckles, independent of vendor joint axes. A
+/// controller remains available when hand tracking is not granted.
+namespace bloodmart
+
+pub const SKIN_ROLES:u64=12
+
+pub fn glove_rest(hand:u64,digit:u64,bone:u64) -> math.Vec3 {
+    let i=hand*60+digit*12+bone*3
+    v(GLOVE_LANDMARKS[i],GLOVE_LANDMARKS[i+1],GLOVE_LANDMARKS[i+2])
+}
+
+pub fn palm_frame(forward:math.Vec3,up:math.Vec3) -> math.Quat {
+    let first=math.Quat.from_rotation_arc(math.Vec3.NEG_Z,forward)
+    let raised=first.mul_vec3(math.Vec3.Y)
+    let angle=std.f32.atan2(raised.cross(up).dot(forward),raised.dot(up))
+    first.mul(roll(-angle)).normalize_or_identity()
+}
+
+pub fn Glove.fit(mut gloves:Glove,mut w:bxr.World,f:bxr.input.Frame,hand:u64) {
+    let wrist=f.joint_pos(hand,0)
+    let middle=f.joint_pos(hand,11).sub(wrist)
+    let index=f.joint_pos(hand,6).sub(wrist)
+    let pinky=f.joint_pos(hand,21).sub(wrist)
+    let up=index.cross(pinky).normalize_or_zero().scale(-bxr.input.side(hand))
+    let length=middle.length()
+    if !(length>0.028 && length<0.247 && up.length_sq()>0.81) {
+        w.set_shown(gloves.palm,false)
+        return
+    }
+    let forward=middle.normalize_or_zero()
+    let pose=palm_frame(forward,up)
+    let inv=pose.conjugate()
+    let size=std.f32.clamp(length/0.09642,0.691,1.321)
+    w.set_shown(gloves.palm,true)
+    w.set_pos(gloves.palm,wrist)
+    w.set_rot(gloves.palm,pose)
+    w.set_scale(gloves.palm,math.Vec3.splat(size))
+    for digit in 0..5u64 {
+        let joint=digit*5+1
+        let last=math.Quat.IDENTITY
+        for j in 0..3u64 {
+            let k=1+digit*3+j
+            let at=glove_rest(hand,digit,j)
+            let tip=glove_rest(hand,digit,j+1)
+            let a=inv.mul_vec3(f.joint_pos(hand,joint+j).sub(wrist)).scale(1.0/size)
+            let b=inv.mul_vec3(f.joint_pos(hand,joint+j+1).sub(wrist)).scale(1.0/size)
+            let along=last.mul_vec3(tip.sub(at)).normalize_or_zero()
+            let motion=b.sub(a)
+            if !(motion.length_sq()>0.000001 && b.length_sq()<0.182 && a.length_sq()<0.182) {
+                w.set_shown(gloves.palm,false)
+                return
+            }
+            let q=math.Quat.from_rotation_arc(along,motion.normalize_or_zero()).mul(last).normalize_or_identity()
+            // Centre the contact surface of each phalanx on its measured
+            // segment. The original four skin weights soften the boundaries.
+            let f=if j==0 {0.324f32} else if j==1 {0.5f32} else {0.717f32}
+            gloves.rot[k]=q
+            gloves.delta[k]=a.lerp(b,f).sub(q.mul_vec3(at.lerp(tip,f)))
+            last=q
+        }
+    }
+}
+
+pub fn Glove.write(g:Glove,mesh:u32,hand:u64,mut out:[f32]) {
+    let start=(PERFORMERS+hand)*POSE_FLOATS
+    out[start+132]=if g.bare && g.visible {100.0+hand.to_f32()} else {-1.0}
+    out[start+133]=mesh.to_f32()
+    out[start+134]=0.247
+    if !g.bare || !g.visible {return}
+    for j in 0..16u64 {
+        let k=start+8*j
+        let q=g.rot[j]
+        let p=g.delta[j]
+        out[k]=q.x
+        out[k+1]=q.y
+        out[k+2]=q.z
+        out[k+3]=q.w
+        out[k+4]=p.x
+        out[k+5]=p.y
+        out[k+6]=p.z
+        out[k+7]=0.0
+    }
+}

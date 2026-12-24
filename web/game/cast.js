@@ -9,7 +9,7 @@ export function parseCast(buffer) {
     throw new Error('Malformed Bloodmart character')
   return {count,near,far,attributes:new Uint8Array(buffer,16,count*38),indices:new Uint16Array(buffer,end)}
 }
-const STRIDE=144,SLOTS=10
+const STRIDE=144,SLOTS=12
 export class Company {
   constructor(store,renderer) {
     this.x=store.x
@@ -36,13 +36,14 @@ export class Company {
   load(id) {
     if(this.cache.has(id))return Promise.resolve(this.cache.get(id))
     if(this.requested.has(id))return this.requested.get(id)
-    const promise=fetch(new URL('../cast/'+id+'.bmc',import.meta.url)).then(async response=>{
+    const file=id===100?'glove-l':id===101?'glove-r':id
+    const promise=fetch(new URL('../cast/'+file+'.bmc',import.meta.url)).then(async response=>{
       if(!response.ok)throw new Error('Could not load customer '+id)
       const bytes=await response.arrayBuffer()
       const source=new Uint8Array(bytes)
       const buffer=source[0]===0x1f?await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():bytes
       const model=parseCast(buffer)
-      if(this.cache.size>=12) {
+      if(this.cache.size>=14) {
         for(const key of this.cache.keys()){
           if(!this.roles.some(r=>r.id===key)) {this.cache.delete(key);break}
         }
@@ -74,7 +75,7 @@ export class Company {
         const pending=this.load(id).then(set).catch(error=>{
           console.warn(error.message)
           // The preloaded driver stands in only if a later download fails.
-          set(this.cache.get(0))
+          if(id<100)set(this.cache.get(0))
         }).finally(()=>this.pending.delete(pending))
         this.pending.add(pending)
       }
