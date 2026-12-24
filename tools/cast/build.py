@@ -17,6 +17,7 @@ from model import ROOT, RIG, FACE, BODY, HANDS, UV, TRI, BASE, WEIGHTS, JOINTS, 
 from model import shape, anchor, rigid, fit, normals, clothing_parts
 from accessories import wear
 import groom
+import fingers
 
 ROLES = json.loads((ROOT/'tools/cast/roles.json').read_text())
 INFO = json.loads((ROOT/'.work/atlas.json').read_text())
@@ -233,7 +234,8 @@ def make(index):
     else:
         chest &= xyz[ids].mean(1)[:,1]>.755
     model.piece(xyz,UV,TRI[FACE],WEIGHTS,morph*scale,skin,1,5630,tint=dye,normals_in=core_n)
-    model.piece(xyz,UV,TRI[HANDS & on_surface],WEIGHTS,morph*scale,skin+'/hands',1,2230,tint=dye,normals_in=core_n)
+    flexion,grips=fingers.poses(xyz)
+    model.piece(xyz,UV,TRI[HANDS & on_surface],WEIGHTS,flexion,skin+'/hands',16,2500,tint=dye,normals_in=core_n)
     tone = np.empty_like(UV)
     tone[:] = [.856,.529]
     model.piece(xyz,tone,TRI[BODY & chest & on_surface],WEIGHTS,morph*scale,skin,1,(3600 if suit=='female_casualsuit02' else 1550),tint=dye,normals_in=core_n)
@@ -259,7 +261,7 @@ def make(index):
     wear(model.solid,xyz,person,style,index)
     data,high,low = model.data()
     (OUTPUT/(str(index)+'.bmc')).write_bytes(data)
-    return (pose,eye), [model.size,high,low,len(data)]
+    return (pose,eye,grips), [model.size,high,low,len(data)]
 
 
 def write_blood(poses):
@@ -267,12 +269,15 @@ def write_blood(poses):
             'namespace bloodmart','',f'pub const ACTORS: u64 = {len(poses)}',
             'pub const PARENTS: [i32; 16] = ['+', '.join(map(str,PARENTS))+']',
             f'pub const ORIGINS: [f32; {len(poses)*48}] = [']
-    for pose,_ in poses:
+    for pose,_,_ in poses:
         for i in range(0,16,4):
             text.append('    '+', '.join(f'{p:.6f}' for p in pose[i:i+4].ravel())+',')
     text+= [']',f'pub const EYE_PIVOTS: [f32; {len(poses)*3}] = [']
-    for _,eye in poses:
+    for _,eye,_ in poses:
         text.append('    '+', '.join(f'{p:.6f}' for p in eye)+',')
+    text+= [']',f'pub const GRIP_PIVOTS: [f32; {len(poses)*6}] = [']
+    for _,_,grips in poses:
+        text.append('    '+', '.join(f'{p:.6f}' for p in grips.ravel())+',')
     text+= [']','']
     (ROOT/'game/cast.blood').write_text('\n'.join(text))
 

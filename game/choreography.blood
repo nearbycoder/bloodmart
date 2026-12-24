@@ -1,0 +1,197 @@
+/// Two-bone joint targets in model space. Shoulder and hip positions are
+/// inherited from the spine. The wrist/ankle is clamped to the actual lengths
+/// of each performer's limbs. The pole decides which way the elbow folds.
+namespace bloodmart
+
+pub fn fade01(t:f32) -> f32 {
+    let x=saturate(t)
+    x*x*(3.0-2.0*x)
+}
+
+pub fn Person.point(b:Person,j:u64) -> math.Vec3 {
+    b.rot[j].mul_vec3(b.bind(j)).add(b.delta[j])
+}
+
+priv fn aim_bone(mut b:Person,j:u64,from:math.Vec3,to:math.Vec3,mix:f32) {
+    let pose=b.rot[j]
+    let axis=pose.mul_vec3(b.bind(j+1).sub(b.bind(j))).normalize_or_zero()
+    let target=to.sub(from).normalize_or_zero()
+    let turn=math.Quat.from_rotation_arc(axis,target).mul(pose)
+    b.rot[j]=pose.slerp(turn,mix)
+    b.delta[j]=from.sub(b.rot[j].mul_vec3(b.bind(j)))
+}
+
+pub fn Person.reach(mut b:Person,j:u64,goal:math.Vec3,pole:math.Vec3,mix:f32) {
+    if mix<=0.0001 {return}
+    let from=b.point(j)
+    let a=b.bind(j+1).distance(b.bind(j))
+    let c=b.bind(j+2).distance(b.bind(j+1))
+    let axis=goal.sub(from).normalize_or_zero()
+    let length=std.f32.clamp(goal.distance(from),(a-c).abs()+0.004,a+c-0.003)
+    let offset=(a*a-c*c+length*length)/(2.0*length)
+    let high=std.f32.sqrt(std.f32.max(0.0,a*a-offset*offset))
+    let elbow=from.add(axis.scale(offset)).add(pole.sub(axis.scale(axis.dot(pole))).normalize_or_zero().scale(high))
+    let wrist=from.add(axis.scale(length))
+    let local=b.rot[j+1].conjugate().mul(b.rot[j+2])
+    aim_bone(mut b,j,from,elbow,mix)
+    let pivot=b.rot[j].mul_vec3(b.bind(j+1)).add(b.delta[j])
+    aim_bone(mut b,j+1,pivot,wrist,mix)
+    b.pose(j+2,local)
+}
+
+/// Preserve stride length across different height presets. Feet travel back
+/// along the ground on the planted half, then rise on a shorter return arc.
+pub fn Person.stride(mut b:Person,phase:f32,power:f32) {
+    if power<=0.002 {return}
+    let step=power*0.251
+    for i in 0..2u64 {
+        let leg=10+i*3
+        let sign=1.0-2.0*i.to_f32()
+        let run=std.f32.sin(phase)*sign
+        let up=std.f32.max(0.0,std.f32.cos(phase)*sign)
+        let air=up*up*power
+        let toe=0.263*air*(0.509-run)-0.084*run*power
+        let ankle=v(sign*0.108,b.bind(leg+2).y+air*0.097,run*step)
+        b.reach(leg,ankle,v(sign*0.126,0.0,1.0),power)
+        let joint=leg+2
+        let at=b.point(joint)
+        let rot=b.rot[joint].slerp(pitch(toe).mul(yaw(sign*0.09)),power)
+        b.rot[joint]=rot
+        b.delta[joint]=at.sub(rot.mul_vec3(b.bind(joint)))
+    }
+}
+
+/// Two twisted handles gather at the grip, leaving clearance for the goods.
+pub fn bag_loop() -> bxr.geo.Mesh {
+    wire([v(-0.067,0.155,0.121),v(-0.067,0.189,0.121),v(-0.057,0.233,0.087),
+        v(-0.041,0.282,0.026),v(-0.025,0.294,0.007),v(0.022,0.294,0.007),
+        v(0.043,0.282,0.026),v(0.057,0.233,0.087),v(0.067,0.189,0.121),v(0.067,0.155,0.121)],0.0076,4,8)
+}
+
+pub struct Departure {
+    bag:bxr.Entity
+    goods:Vec<bxr.Entity>=[]
+    id:i32= -1
+    time:f32=0.0
+    paid:bool=false
+    quick:bool=false
+    chime:bool=false
+}
+
+pub fn Departure.new(mut w:bxr.World,k:Kit) -> Departure {
+    let bag=k.root(mut w,math.Vec3.ZERO)
+    let first=w.slots()
+    let props=Vec<bxr.Entity>.new()
+    let _=piece(mut w,k.sack,k.kraft,math.Vec3.ZERO,math.Vec3.ONE)
+    let _=k.box(mut w,v(0.0,0.0047,0.0),v(0.286,0.008,0.216),0x986442)
+    for sign in [-1.0f32,1.0f32] {
+        let _=piece(mut w,k.gathered,k.plain,math.Vec3.ZERO,math.Vec3.ONE,0xbd843b,yaw(if sign>0.0 {0.0} else {PI}))
+    }
+    for i in 0..4u64 {
+        let item=k.pack(mut w,0,v(0.0,0.06,0.0),1.0)
+        props.push(item)
+    }
+    attach_range(mut w,bag,first)
+    w.set_shown(bag,false)
+    Departure {bag,goods:move props}
+}
+
+pub fn Departure.leave(mut d:Departure,mut w:bxr.World,k:Kit,t:f32,id:i32,items:[i32],rush:bool) {
+    d.id=id
+    d.time=t
+    d.paid=false
+    d.quick=rush
+    d.chime=false
+    for i in 0..4u64 {
+        let sku=items[i]
+        let e=d.goods[i]
+        w.set_shown(e,sku>=0)
+        if sku<0 {continue}
+        d.paid=true
+        let u=sku.to_u64()
+        let size=dimensions(u)
+        let tall=size.x>0.136 && size.y<0.134
+        let width=if tall {size.y} else {size.x}
+        let height=if tall {size.x} else {size.y}
+        let fit=std.f32.min(1.0,std.f32.min(0.129/width,0.098/size.z))
+        w.set_pos(e,v((i%2).to_f32()*0.133-0.0665,height*fit*0.5+0.012,(i/2).to_f32()*0.109-0.0545))
+        w.set_rot(e,roll(if tall {HALF_PI} else {0.0}))
+        w.set_mesh(e,k.shapes[P_SHAPE[u].to_u64()])
+        w.set_param(e,sku.to_f32())
+        w.set_scale(e,size.scale(fit))
+    }
+    w.set_shown(d.bag,d.paid)
+}
+
+/// Pickup and exit follow a route in front of the line. Two slots let a
+/// regular take a slow exit while a second customer rushes out behind them.
+pub fn Departure.walk(mut d:Departure,mut b:Person,mut w:bxr.World,mut p:Plan,viewer:math.Vec3,t:f32) {
+    if d.id<0 {return}
+    let dt=t-d.time
+    let side=p.side
+    let speed=if d.quick {1.897f32} else if d.paid {1.462f32} else {1.703f32}
+    let pause=if d.paid {0.547f32} else {0.028f32}
+    let moving=std.f32.max(0.0,dt-pause)
+    let distance=std.f32.max(0.0,(moving-0.136*(1.0-std.f32.exp(-7.35*moving)))*speed)
+    let door_depth= -p.left
+    let outside=std.f32.max(0.0,distance-door_depth-0.416)
+    if outside>6.71 {
+        d.id= -1
+        b.dress(mut w,-1,RED)
+        w.set_shown(d.bag,false)
+        return
+    }
+    if b.id!=d.id {
+        b.dress(mut w,d.id,RED)
+        b.mood=if d.paid {0.836} else {-0.88}
+        b.present=0.0
+    }
+    if distance>door_depth-1.09 && distance<door_depth+0.468 {
+        if !d.chime {
+            w.sound(C_DOOR.to_u32(),v(p.left,1.89,-0.72),0.283,1.063)
+            d.chime=true
+        }
+        p.walker=0.419
+    }
+    let lift=fade01((dt-0.107)/0.383)
+    let lean=if d.paid {std.f32.sin(PI*saturate((dt+0.167)/0.749))} else {0.0f32}
+    let pivot=fade01((dt-pause+0.241)/0.528)
+    let step=fade01(moving/0.235)
+    let curve=fade01((distance-door_depth+2.525)/2.489)
+    let x= -0.046*side + lean*0.104*side - distance+outside*0.962
+    let z= -1.40+lean*0.128-0.109*pivot+0.775*curve+outside
+    let pos=v(x,if outside>0.0 {-0.021} else {0.0},z)
+    let turn= -HALF_PI*pivot+0.391*std.f32.sin(PI*curve)+0.178*side*lean+1.52*fade01((distance-door_depth+0.144)/0.777)
+    let rot=yaw(turn)
+    w.set_pos(b.base,pos)
+    w.set_rot(b.base,rot)
+    b.distance=viewer.sub(pos.add(v(0.0,b.bind(3).y,0.0))).length()
+    let gait=distance*5.913
+    b.look=0.293*pivot*(1.0-fade01((distance-0.516)/1.154))
+    b.lean= -0.162*lean
+    b.animate(mut w,t,dt+4.5,if d.paid {0.0} else {0.811},step,false)
+    b.stride(gait,step)
+    if !d.paid {b.grip=0.0;return}
+    let arm=if side>0.0 {4u64} else {7u64}
+    let pinch=rot.conjugate().mul_vec3(v(BAG_X*side,1.239,BAG_Z-0.074).sub(pos))
+    let sway=std.f32.sin(gait+0.413)*0.107*step
+    let lowered=v(side*0.362,b.bind(0).y-0.034+0.022*std.f32.sin(gait),0.105+sway)
+    let target=pinch.lerp(lowered,fade01((dt-0.225)/0.665))
+    b.reach(arm,target,v(side*0.71,-0.64,-0.32),fade01((dt+0.053)/0.247))
+    b.grip=side*fade01(dt/0.243)
+    let wrist=b.point(arm+2)
+    let slot=b.model.to_u64()*6+(if side>0.0 {0u64} else {3u64})
+    let fingers=b.rot[arm+2].mul_vec3(v(GRIP_PIVOTS[slot],GRIP_PIVOTS[slot+1],GRIP_PIVOTS[slot+2]))
+    let hold=pos.add(rot.mul_vec3(wrist.add(fingers))).sub(v(0.0,0.292,0.0))
+    let start=v(BAG_X*side,DECK+0.003,BAG_Z)
+    let at=start.lerp(hold,lift)
+    at.y+=0.046*std.f32.sin(lift*PI)
+    let facing=yaw(turn+side*1.27*lift)
+    w.set_pos(d.bag,at)
+    w.set_rot(d.bag,facing.mul(roll(-sway*side)).mul(pitch(-0.082*lift)))
+    if dt<0.532 {w.set_shown(p.bag,false)}
+    else if dt<0.816 {
+        let unfolded=fade01((dt-0.528)/0.286)
+        w.set_scale(p.bag,v(1.0,0.103+0.897*unfolded,0.097+0.903*unfolded))
+    }
+}

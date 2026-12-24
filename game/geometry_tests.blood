@@ -179,3 +179,55 @@ test "mopping requires a contact path and rejects tracking jumps" {
     assert c.stroke(spill_at(),0.02)
     assert !c.stroke(spill_at().add(v(0.12,0.0,0.0)),0.02)
 }
+
+test "inverse kinematics keep both hand grips connected across the cast" {
+    let w=bxr.World.new()
+    let k=Kit.new(mut w)
+    let b=Person.new(mut w,k,DEPARTURE)
+    for id in 0..PEOPLE {
+        b.dress(mut w,id.to_i32(),RED)
+        b.animate(mut w,1.262,2.04,0.26,0.596,true)
+        for a in [4u64,7u64] {
+            let start=b.point(a)
+            let goal=start.add(v(0.047,-0.189,0.248))
+            b.reach(a,goal,v(0.386,-0.477,-0.15),1.0)
+            assert b.point(a+2).distance(goal)<0.001
+            b.reach(a,v(1.472,2.012,-1.0),v(0.1,-0.38,0.021),1.0)
+            for j in a..a+2 {
+                assert (b.point(j+1).distance(b.point(j))-b.bind(j+1).distance(b.bind(j))).abs()<0.0005
+            }
+        }
+    }
+}
+
+test "a receipt sends the customer out with the correct bag while the next steps up" {
+    let w=bxr.World.new()
+    let k=Kit.new(mut w)
+    let g=Game.new(mut w,k,Sim.new(M_CAREER,91,0,0))
+    assert g.s.open_shift()
+    let head=v(0.0,1.51,0.39)
+    g.update_line(mut w,head,0.01)
+    for i in 0..2i32 {
+        assert g.s.scan(i)
+        assert g.s.bag(i)
+    }
+    assert g.s.act(A_TAP,0,0)
+    g.time=2.0
+    g.update_line(mut w,head,0.01)
+    let next=g.s.v[S_NEXT_A]
+    assert g.s.next_customer()
+    for n in 0..240u64 {
+        g.time=2.0+n.to_f32()/30.0
+        g.p.animate(mut w,g.s,g.time,1.0/30.0,head)
+        g.update_line(mut w,head,1.0/30.0)
+        if n==15 {
+            assert g.people[0].id==next
+            assert g.people[8].id==0
+            assert g.leaving[0].paid
+            assert w.shown(g.leaving[0].goods[1])
+            assert !w.shown(g.leaving[0].goods[2])
+        }
+        if n==62 { assert w.pos(g.people[8].base).x< -1.178 }
+        if n==125 { assert w.pos(g.p.door).z< -1.391 }
+    }
+}

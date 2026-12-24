@@ -9,7 +9,7 @@ export function parseCast(buffer) {
     throw new Error('Malformed Bloodmart character')
   return {count,near,far,attributes:new Uint8Array(buffer,16,count*38),indices:new Uint16Array(buffer,end)}
 }
-const STRIDE=144,SLOTS=9
+const STRIDE=144,SLOTS=10
 export class Company {
   constructor(store,renderer) {
     this.x=store.x
@@ -42,7 +42,7 @@ export class Company {
       const source=new Uint8Array(bytes)
       const buffer=source[0]===0x1f?await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():bytes
       const model=parseCast(buffer)
-      if(this.cache.size>=10) {
+      if(this.cache.size>=12) {
         for(const key of this.cache.keys()){
           if(!this.roles.some(r=>r.id===key)) {this.cache.delete(key);break}
         }

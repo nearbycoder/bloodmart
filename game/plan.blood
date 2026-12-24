@@ -97,6 +97,7 @@ pub struct Plan {
     kiosk_tip:bxr.Entity=bxr.Entity {slot:0,gen:0}
     kiosk_slip:bxr.Entity=bxr.Entity {slot:0,gen:0}
     weigh:bxr.Entity=bxr.Entity {slot:0,gen:0}
+    walker:f32=0.0
     weighed:f32=0.0
     lane_product:i32= -1
     drive_product:i32= -1

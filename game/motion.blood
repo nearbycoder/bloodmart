@@ -110,7 +110,9 @@ pub fn Plan.animate(mut p: Plan, mut w: bxr.World, s: Sim, t: f32, dt: f32, head
     w.set_pos(p.stub,p.slot.sub(w.rot(p.stub).mul_vec3(v(0.0,out,0.0))))
     let gate = w.pos(p.door)
     let slide = (head.x-p.left).abs()<1.24 && (head.z+0.72).abs()<1.23
-    let opened = slide || (p.open_for > 0.0 && p.activity == HIT_DOOR)
+    w.set_shown(p.bag,true)
+    p.walker=std.f32.max(0.0,p.walker-dt)
+    let opened = slide || p.walker>0.0 || (p.open_for > 0.0 && p.activity == HIT_DOOR)
     w.set_pos(p.door,v(gate.x,gate.y,approach(gate.z,if opened { -2.33 } else { -0.72 },5.5,dt)))
     w.set_shown(p.visitor,ghost)
     if ghost {

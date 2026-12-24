@@ -1,11 +1,11 @@
 // Optional, compact four-weight skeletal meshes. The bind data are immutable.
-// Each frame nine sets of joint transforms occupy just 5,184 bytes.
+// Each frame ten sets of joint transforms occupy just 5,760 bytes.
 import {pointInstances} from './meshes.js'
 export const ACTOR_BLOCK=3
-export const POSE_WORDS=9*144
+export const POSE_WORDS=10*144
 export const SKIN_ATTRS=`
 #ifdef SKINNED
-layout(std140) uniform Cast { highp vec4 bones[324]; };
+layout(std140) uniform Cast { highp vec4 bones[360]; };
 layout(location=7) in vec4 joints;
 layout(location=8) in vec4 weights;
 layout(location=9) in vec4 dyes;
@@ -24,6 +24,15 @@ export const SKIN_VERTEX=`
   vec4 mood = bones[slot + 32];
   vec3 rest = a_pos/15000.0 + (blink*mood.x + talk*mood.y + smile*mood.z + frown*mood.w)/5600.0;
   vec3 unit = a_normal.xyz/127.0;
+  if (a_normal.w==16.) {
+    // The hand islands repurpose the expression offsets for two finger
+    // poses and the corresponding normals. Each pose uses the full offline
+    // rig. There are no per-vertex trigonometric functions at runtime.
+    float grip=clamp(sign(a_pos.x)*bones[slot+35].z,0.,1.)*2.;
+    float a=1.-abs(1.-grip),b=max(0.,grip-1.);
+    rest=a_pos/15000.+(a*blink+b*talk)/800.;
+    unit=unit*(1.-a-b)+(a*smile+b*frown)/127.;
+  }
   local = vec3(0.0);
   facing = vec3(0.0);
   for (int i=0; i<4; ++i) {
@@ -35,7 +44,7 @@ export const SKIN_VERTEX=`
   }
   v_bind=rest;
   v_dye = dyes;
-  v_kind = a_normal.w;
+  v_kind = a_normal.w==16.?1.:a_normal.w;
   if (v_kind==3.0) {
     // Sclera and iris move together with the head. A small offset in the
     // tangent plane of the cornea gives independent glances between blinks.

@@ -141,6 +141,7 @@ pub struct Kit {
     coupon: bxr.MaterialId
     sack: bxr.MeshId
     loop_handle: bxr.MeshId
+    gathered: bxr.MeshId
     ribbon: bxr.MeshId
     kraft: bxr.MaterialId
     digits: bxr.MaterialId
@@ -170,7 +171,7 @@ pub struct Kit {
     sheet: bxr.MeshId
     floor: bxr.MeshId
     pivot: bxr.MeshId
-    actors: [bxr.MeshId;9]
+    actors: [bxr.MeshId;10]
     wardrobe: bxr.MaterialId
     shapes: [bxr.MeshId; 12]
     near: [bxr.MeshId; 12]
@@ -231,7 +232,7 @@ pub fn Kit.new(mut w: bxr.World) -> Kit {
         r(0.5,0.437),r(0.469,0.445),r(0.457,0.488),r(0.418,0.5),r(0.0,0.5)],20))
     let jar = w.mesh(turned([r(0.0,-0.5),r(0.424,-0.5),r(0.5,-0.43),r(0.49,0.27),r(0.44,0.34),r(0.46,0.36),
         r(0.46,0.47),r(0.43,0.5),r(0.0,0.5)],16))
-    let actors = [cube;9]
+    let actors = [cube;10]
     for j in 0..PERFORMERS {
         let mesh = w.mesh(bxr.geo.Mesh.new())
         actors[j] = mesh
@@ -251,7 +252,7 @@ pub fn Kit.new(mut w: bxr.World) -> Kit {
         freezer:mat(mut w,27.0,0,1.0,1.0,0.227,0.05,0.59),
         steam:mat(mut w,10.0,7,1.0,1.0,0.8,0.0,0.095,true,true),
         sky:w.mesh(horizon()),eave:w.mesh(canopy()),
-        sack:w.mesh(kraft_bag()),loop_handle:w.mesh(handle_loop()),ribbon:w.mesh(receipt_roll()),
+        sack:w.mesh(kraft_bag()),loop_handle:w.mesh(handle_loop()),gathered:w.mesh(bag_loop()),ribbon:w.mesh(receipt_roll()),
         kraft:mat(mut w,6.0,29,1.0,1.0,0.84),
         lead_left:w.mesh(mirrored_leads()),lead_right:w.mesh(leads()),
         cap:w.mesh(key_mesh()),keytops:mat(mut w,6.0,30,5.0,9.0,0.43),

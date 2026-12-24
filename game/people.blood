@@ -6,7 +6,7 @@ namespace bloodmart
 pub const POSE_FLOATS: u64 = 144
 pub const DRIVER: i32 = 7
 pub const DEPARTURE: i32 = 8
-pub const PERFORMERS: u64 = 9
+pub const PERFORMERS: u64 = 10
 
 pub struct Person {
     base: bxr.Entity
@@ -29,6 +29,7 @@ pub struct Person {
     distance: f32 = 0.0
     outcome: i32 = 0
     gesture: f32 = 0.0
+    grip: f32 = 0.0
     present: f32 = 0.0
 }
 
@@ -119,8 +120,8 @@ pub fn Person.animate(mut b: Person, mut w: bxr.World, t: f32, elapsed: f32, ang
     }
 }
 
-/// The host consumes 36 vec4s per performer. The final elements stay reserved
-/// for eye direction and future blendshape weights.
+/// The host consumes 36 vec4s per performer, including a signed hand
+/// channel for closing the fingers over a bag, card or tool.
 pub fn Person.write(b: Person, mesh: u32, mut out: [f32]) {
     let first = b.role.to_u64()*POSE_FLOATS
     out[first+132] = b.model.to_f32()
@@ -150,6 +151,7 @@ pub fn Person.write(b: Person, mesh: u32, mut out: [f32]) {
     out[first+139]=b.eye_x
     out[first+140]=b.eye_y
     out[first+141]=b.model.to_f32()
+    out[first+142]=b.grip
 }
 
 /// A seated performer looks out through the rolled-down pane. The hip anchor
