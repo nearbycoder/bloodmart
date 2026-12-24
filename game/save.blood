@@ -1,0 +1,46 @@
+/// A host supplies a complete ledger or nothing. Reject an incompatible or
+/// damaged save before it can become an array subscript in gameplay code.
+namespace bloodmart
+
+pub fn valid_save(v: [i32]) -> bool {
+    if v.len != WORDS || v[S_VERSION] != VERSION { return false }
+    if !valid(v[S_MODE], MODES) || !valid(v[S_SITE], SITES) || !valid(v[S_RANK], 8) { return false }
+    if !valid(v[S_PHASE],6) || !valid(v[S_CHALLENGE],CHALLENGES) || !valid(v[S_LINES],5) { return false }
+    if !valid(v[S_SHOPPER] + 1, PEOPLE + 1) || !valid(v[S_INCIDENT] + 1, EVENTS + 1) { return false }
+    if !valid(v[S_SELECTED],PRODUCTS) || !valid(v[S_BOX_ID] + 1, PRODUCTS + 1) || !valid(v[S_STOCK_TASK] + 1, PRODUCTS + 1) { return false }
+    if !valid(v[S_MACHINE] + 1,9) || !valid(v[S_PROCESS],4) || !valid(v[S_METHOD],3) { return false }
+    if !valid(v[S_DAY] - 1,1000000) || !valid(v[S_ZONE],16) || !valid(v[S_WEATHER],3) { return false }
+    if v[S_ELAPSED] < 0 || v[S_ELAPSED] > 4000000 || v[S_GIVEN] < 0 || v[S_GIVEN] > 1000000 { return false }
+    if v[S_REACH] < 0 || v[S_REACH] > 3 || v[S_HEIGHT] < -20 || v[S_HEIGHT] > 20 { return false }
+    for i in 0..8u64 {
+        if !valid(v[O_SKU + i],PRODUCTS) || !valid(v[O_AMOUNT + i],200001) { return false }
+        if !valid(v[O_CENTS+i],101) || !valid(v[O_DRAWER+i],101) { return false }
+    }
+    for site in 0..SITES {
+        let h = branch(site.to_i32())
+        if !valid(v[h + L_VISITED],2) || !valid(v[h + L_OWNED],2) { return false }
+        if !valid(v[h + L_UNIFORM],UNIFORMS) || !valid(v[h + L_DECOR],DECORATIONS) { return false }
+        if !valid(v[h + L_FLOOR],4) || !valid(v[h + L_PUMPS],7) { return false }
+        if !valid(v[h + L_LABEL],PRODUCTS + 1) || !valid(v[h + L_LABEL_NAME],LABELS) { return false }
+        if !valid(v[h + L_CONTRACT],26) || !valid(v[h + L_PRICE_GAS],700) { return false }
+        for i in 0..PRODUCTS {
+            if !valid(v[h + I_SHELF + i],15) || !valid(v[h + I_BACK + i],105) { return false }
+            if !valid(v[h + I_PRICE + i],200001) || !valid(v[h + I_PROMO + i],61) { return false }
+        }
+    }
+    v[branch(v[S_SITE]) + L_VISITED] == 1
+}
+
+pub fn Sim.restore(mut s: Sim, v: [i32]) -> bool {
+    if !valid_save(v) { return false }
+    for i in 0..WORDS { s.v[i] = v[i] }
+    s.v[S_UI] = 0
+    s.v[S_PAUSE] = 0
+    s.v[S_ZONE] = 0
+    s.v[S_SOUND] = C_NONE
+    s.v[S_NOTE] = N_NONE
+    s.v[S_CONTROL] = 0
+    s.fraction = 0.0
+    s.change()
+    true
+}

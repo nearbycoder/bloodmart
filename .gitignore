@@ -1,0 +1,14 @@
+.work/
+.vercel/
+.blood/
+.DS_Store
+node_modules/
+dist/
+*.dat
+*.log
+.env*
+*.keystore
+*.jks
+*.pem
+playwright-report/
+test-results/

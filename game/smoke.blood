@@ -1,0 +1,7 @@
+namespace bloodmart
+@export("mart_check")
+pub fn mart_check() -> u32 { bxr.abi.VERSION }
+test "game links Blood XR" {
+    let world = bxr.World.new()
+    assert world.count() == 0
+}

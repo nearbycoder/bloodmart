@@ -1,0 +1,97 @@
+namespace bloodmart
+
+pub fn Sim.can_trigger(s: Sim, ev: i32) -> bool {
+    if !valid(ev, EVENTS) || s.v[S_INCIDENT] >= 0 || s.v[S_PHASE] != PH_OPEN { return false }
+    if s.v[S_PARANORMAL] == 0 && EVENT_GHOST[ev.to_u64()] != 0 { return false }
+    if ev == EV_POWER && s.has(9) { return false }
+    if ev == EV_RUSH && (s.v[S_GOAL] == 0 || s.v[S_GOAL] > MODE_GOAL[s.v[S_MODE].to_u64()] + 4) { return false }
+    if ev == EV_INTERNET && s.v[S_METHOD] != PAY_CARD { return false }
+    if ev == EV_SHORTAGE && s.v[S_SHORTAGE] > 0 { return false }
+    true
+}
+
+pub fn Sim.trigger(mut s: Sim, ev: i32) -> bool {
+    if !s.can_trigger(ev) { return false }
+    s.v[S_INCIDENT] = ev
+    s.v[S_INCIDENT_TIME] = 0
+    s.v[S_KNOCKS] = 0
+    let fx = C_BUZZ
+    if ev == EV_SPILL { s.v[S_SPILL] = 3; fx = C_SPLASH }
+    if ev == EV_TRASH { s.v[S_TRASH] = 6; fx = C_TRASH }
+    if ev == EV_POWER { s.v[S_BLACKOUT] = 1; fx = C_POWER }
+    if ev == EV_COOLER { s.v[S_BREAKDOWN] = 1; fx = C_GLASS }
+    if ev == EV_INTERNET { s.v[S_OUTAGE] = 1 }
+    if ev == EV_SHORTAGE { s.v[S_SHORTAGE] = 1; fx = C_CRATE }
+    if ev == EV_WEATHER { s.v[S_STORM] = 1; s.v[S_WEATHER] = 2; s.v[S_SPILL] = 2; fx = C_TRAFFIC }
+    if ev == EV_ANIMAL { fx = C_BAG }
+    if ev == EV_RUSH { s.v[S_GOAL] += 2; fx = C_DOOR }
+    if ev == EV_LEAK { s.v[S_SPILL] = 2; fx = C_SPLASH }
+    if ev == EV_GHOST || ev == EV_VISITOR { s.v[S_GHOST_TIME] = 120; fx = C_SPOOK }
+    if ev == EV_INSPECTION { s.v[S_TRASH] = 6; s.v[S_SPILL] = 2 }
+    s.tell(N_NONE, fx)
+}
+
+pub fn Sim.random_event(mut s: Sim) {
+    let m = s.v[S_MODE]
+    let n = s.v[S_ARRIVALS]
+    if s.v[S_INCIDENT] >= 0 || m == M_CASHIER || m == M_STOCK || m == M_ASMR || m == M_RUSH || m == M_SANDBOX { return }
+    if m == M_CAREER && s.v[S_DAY] == 1 {
+        if n == 3 { let _ = s.trigger(EV_SPILL) }
+        if n == 6 { let _ = s.trigger(EV_TRASH) }
+        return
+    }
+    let odds: i32 = if m == M_CHAOS { 100 } else if m == M_HORROR || m == M_NIGHT { 72 } else if m == M_HARDCORE { 57 } else { 32 }
+    if m == M_HORROR && n % 3 == 1 {
+        let _ = s.trigger(if s.roll(2) == 0 { EV_GHOST } else { EV_VISITOR })
+        return
+    }
+    if s.roll(100) >= odds { return }
+    if s.roll(5) == 0 && s.trigger(LOC_EVENT[s.v[S_SITE].to_u64()]) { return }
+    for i in 0..8u64 {
+        if s.trigger(s.roll(EVENTS.to_i32())) { return }
+    }
+}
+
+pub fn Sim.resolve(mut s: Sim, ev: i32) -> bool {
+    if ev < 0 || ev != s.v[S_INCIDENT] { return s.no(N_NOEVENT) }
+    let fx = C_TAP
+    if ev == EV_SPILL && s.v[S_SPILL] > 0 { return s.clean(A_MOP) }
+    if ev == EV_TRASH && s.v[S_TRASH] > 0 { return s.clean(A_TRASH) }
+    if ev == EV_INSPECTION && (s.v[S_SPILL] > 0 || s.v[S_TRASH] > 0 || s.stale_count() > 0) { return s.no(N_MESS) }
+    if ev == EV_GHOST && s.v[S_CAMERA] != 3 { return s.no(N_NEEDCAMERA) }
+    if ev == EV_VISITOR {
+        s.v[S_KNOCKS] += 1
+        if s.v[S_KNOCKS] < 3 { return s.tell(N_KNOCK, C_THUD) }
+        fx = C_SPOOK
+    }
+    if ev == EV_POWER { s.v[S_BLACKOUT] = 0; fx = C_POWER }
+    if ev == EV_COOLER { s.v[S_BREAKDOWN] = 0; fx = C_GLASS }
+    if ev == EV_INTERNET { s.v[S_OUTAGE] = 0; fx = C_BEEP }
+    if ev == EV_ANIMAL { s.v[S_LOST] += 80; fx = C_BAG }
+    if ev == EV_MYSTERY { s.v[S_TIPS] += 200 }
+    if ev == EV_RIVAL { s.v[S_RIVAL] = 1 }
+    if ev == EV_WEATHER { s.v[S_STORM] = 0; s.v[S_SPILL] = 0; fx = C_MOP }
+    if ev == EV_PROMO && s.v[S_PAID] == 0 && s.v[S_ACCEPTED] == 0 { s.v[S_RATE] += 15; s.total() }
+    if ev == EV_RUSH { s.v[S_PATIENCE] += 200; s.v[S_MAX_WAIT] += 200; fx = C_DOOR }
+    if ev == EV_SCANNER { fx = C_BEEP }
+    s.v[S_INCIDENT] = -1
+    s.v[S_ALERTS] += 1
+    s.rep(1)
+    s.tell(N_FIXED, fx)
+}
+
+pub fn Sim.clean(mut s: Sim, a: i32) -> bool {
+    if a == A_MOP {
+        if s.v[S_SPILL] == 0 && !s.freeplay() && s.v[S_MODE] != M_DAILY { return s.no(N_CLEAN) }
+        s.v[S_SPILL] = std.num.max(0, s.v[S_SPILL] - 1)
+        if s.v[S_SPILL] > 0 { return s.tell(N_CLEANING, C_MOP) }
+        s.v[S_TIDIED] += 1
+        if s.v[S_INCIDENT] == EV_SPILL { let _ = s.resolve(EV_SPILL) }
+        return s.tell(N_SPILL, C_MOP)
+    }
+    if s.v[S_TRASH] == 0 { return s.no(N_CLEAN) }
+    s.v[S_TRASH] = 0
+    s.v[S_TIDIED] += 1
+    if s.v[S_INCIDENT] == EV_TRASH { let _ = s.resolve(EV_TRASH) }
+    s.tell(N_TRASH, C_TRASH)
+}

@@ -1,0 +1,227 @@
+/// A clerk with no special privileges. Plays via the same action boundary as a
+/// headset, including timing food, checking ID, counting bills and closing.
+namespace bloodmart
+
+priv fn incident(mut s: Sim) {
+    let ev = s.v[S_INCIDENT]
+    if ev < 0 { return }
+    if ev == EV_GHOST { assert s.act(A_FEED, 3, 0) }
+    if ev == EV_INSPECTION {
+        while s.v[S_SPILL] > 0 { assert s.act(A_MOP, 0, 0) }
+        if s.v[S_TRASH] != 0 { assert s.act(A_TRASH, 0, 0) }
+        if s.stale_count() > 0 { assert s.act(A_DISCARD, 0, 0) }
+    }
+    for k in 0..5u64 {
+        if s.v[S_INCIDENT] >= 0 { assert s.act(A_FIX, ev, 0) }
+    }
+    assert s.v[S_INCIDENT] < 0
+}
+
+fn shopper(mut s: Sim) {
+    incident(mut s)
+    let p = s.v[S_PROBLEM]
+    if p >= 0 {
+        if p == T_SUSPECT { assert s.act(A_FEED, 2, 0) }
+        let yes = p == T_COUPON || p == T_CRITIC || p == T_INFLUENCER ||
+            (p == T_RETURNS && s.v[S_FLAGGED] == 1) || (p == T_SUSPECT && s.v[S_FLAGGED] == 2)
+        assert s.act(A_RESPOND, if yes { 1 } else { 0 }, 0)
+    }
+    if s.v[S_RESTRICTED] != 0 {
+        assert s.act(A_ID,0,0)
+        let valid_id = s.v[S_AGE] >= 21 && s.v[S_CARD_EXPIRED] == 0
+        assert s.act(if valid_id { A_CHECK } else { A_REJECT },0,0)
+    }
+    if s.v[S_PUMP] > 0 { assert s.act(A_PUMP,s.v[S_PUMP],0) }
+    if s.v[S_LOTTO] == 1 { assert s.act(A_LOTTO,0,0) }
+    for i in 0..s.v[S_LINES].to_u64() {
+        if s.v[O_AMOUNT + i] == 0 { continue }
+        let row = i.to_i32()
+        if s.v[O_COOKED + i] == 0 {
+            let machine = P_STATION[s.v[O_SKU + i].to_u64()]
+            assert s.act(A_PREPARE, row, machine)
+            while s.v[S_PROGRESS] < s.v[S_PROCESS_TIME] { s.tick() }
+            assert s.act(A_STOP,0,0)
+        }
+        assert s.act(A_SCAN,row,0)
+        assert s.act(A_BAG,row,0)
+    }
+    if s.v[S_TOTAL] == 0 || s.v[S_METHOD] == PAY_CARD { assert s.act(A_TAP,0,0) }
+    else if s.v[S_METHOD] == PAY_COINS {
+        for i in 0..500u64 {
+            if s.v[S_PAID] == 1 { break }
+            assert s.act(A_PENNIES,50,0)
+        }
+    } else {
+        assert s.act(A_CASH,0,0)
+        if s.v[S_PAID] == 0 {
+            assert !s.act(A_GIVE,0,0)
+            for j in 0..8u64 {
+                while s.v[S_CHANGE] - s.v[S_GIVEN] >= BILLS[j] { assert s.act(A_DENOM,j.to_i32(),0) }
+            }
+            assert s.act(A_GIVE,0,0)
+        }
+    }
+    assert s.v[S_PHASE] == PH_RECEIPT && s.v[S_PAID] == 1
+    assert s.act(A_PRINT,0,0)
+    assert s.act(A_NEXT,0,0)
+}
+
+priv fn run_shift(mut s: Sim) {
+    assert s.act(A_OPEN,0,0)
+    for n in 0..30u64 {
+        if s.v[S_PHASE] != PH_OPEN { break }
+        if s.v[S_MODE] == M_STOCK {
+            let sku = s.v[S_STOCK_TASK]
+            let t = P_STATION[sku.to_u64()]
+            assert s.act(A_UNPACK,sku,0)
+            assert s.act(A_STOCK,sku,if t <= 2 { t } else { 0 })
+        } else { shopper(mut s) }
+        if s.v[S_GOAL] == 0 && n == 2 {
+            if s.v[S_MODE] == M_RUSH { for i in 0..1201u64 { s.tick() } }
+            break
+        }
+    }
+    assert s.act(A_CLOSE,0,0)
+    assert !s.act(A_CLOSE,0,0)
+    assert s.v[S_PHASE] == PH_REPORT
+}
+
+test "every mode opens, trades or stocks, closes and advances" {
+    for m in 0..MODES {
+        let s = Sim.new(m.to_i32(), 101 + m.to_i32(), m.to_i32(), 20261223)
+        run_shift(mut s)
+        if m.to_i32() == M_STOCK { assert s.v[S_STOCKED] == 12 }
+        else { assert s.v[S_SERVED] >= 3 && s.v[S_SALES] > 0 }
+        assert s.act(A_START,0,0)
+        assert s.v[S_PHASE] == PH_CLOSED && s.v[S_DAY] == 2
+    }
+}
+
+test "a working cashier can buy the first branch without cheats" {
+    let s = Sim.new(M_CAREER, 999, 0, 0)
+    for day in 0..10u64 {
+        if s.v[S_RANK] == 4 && s.v[S_CASH] >= LOC_COST[0] { break }
+        if s.stale_count() > 0 { let _ = s.act(A_DISCARD,0,0) }
+        run_shift(mut s)
+        assert s.act(A_START,0,0)
+    }
+    assert s.v[S_RANK] == 4 && s.v[S_CASH] >= LOC_COST[0]
+    let balance = s.v[S_CASH]
+    assert s.act(A_BUY,0,0)
+    assert s.v[S_CASH] == balance - LOC_COST[0]
+    assert s.v[S_SITES] == 1 && s.owner() && s.v[S_RANK] == 5
+    assert !s.act(A_BUY,0,0)
+}
+
+test "cash changes can be reversed and invalid licenses never pass" {
+    let s = Sim.new(M_CASHIER, 937, 0, 0)
+    s.arrive(14)
+    s.v[S_AGE] = 19
+    assert s.v[S_RESTRICTED] == 1
+    assert !s.act(A_CHECK,0,0)
+    assert s.act(A_ID,0,0)
+    assert !s.act(A_CHECK,0,0)
+    assert s.act(A_REJECT,0,0)
+    assert s.v[S_VERIFIED] == 2
+    s.release_cart()
+    s.arrive(2)
+    s.v[S_METHOD] = PAY_CASH
+    s.total()
+    for i in 0..s.v[S_LINES].to_u64() {
+        assert s.scan(i.to_i32()) && s.bag(i.to_i32())
+    }
+    assert s.act(A_CASH,0,0)
+    assert !s.act(A_DENOM,0,0)
+    assert s.act(A_DENOM,7,0) && s.v[S_GIVEN] == 1
+    assert s.act(A_UNDO,7,0) && s.v[S_GIVEN] == 0
+    assert !s.act(A_UNDO,7,0)
+    assert s.act(A_DENOM,7,0)
+    assert s.act(A_CLEAR,0,0) && s.v[S_GIVEN] == 0
+}
+
+test "branch state is independent and automation draws down shelf stock" {
+    let s = Sim.new(M_SANDBOX, 37, 0, 0)
+    assert s.act(A_UNIFORM,2,0)
+    assert s.act(A_UPGRADE,5,0)
+    assert s.act(A_HIRE,2,0)
+    assert s.act(A_PROMO,0,25)
+    assert s.act(A_VISIT,1,0)
+    assert s.v[s.here() + I_PROMO] == 0 && !s.staffed(2)
+    assert s.act(A_VISIT,0,0)
+    assert s.v[s.here() + I_PROMO] == 25 && s.staffed(2)
+    assert s.act(A_OPEN,0,0)
+    let units = 0i32
+    for i in 0..PRODUCTS { units += s.v[s.here() + I_SHELF + i] }
+    for i in 0..450u64 { s.tick() }
+    for i in 0..PRODUCTS { units -= s.v[s.here() + I_SHELF + i] }
+    assert units == 2 && s.v[S_ASSIST_SALES] == 2
+}
+
+test "pause freezes timers and walkout releases stock" {
+    let s = Sim.new(M_HARDCORE, 16, 0, 0)
+    assert s.act(A_OPEN,0,0)
+    let t = s.v[S_PATIENCE]
+    let _ = s.act(A_PAUSE,1,0)
+    for i in 0..60u64 { s.step(0.1) }
+    assert s.v[S_PATIENCE] == t
+    let _ = s.act(A_PAUSE,0,0)
+    for i in 0..t.to_u64() { s.tick() }
+    assert s.v[S_PHASE] == PH_RECEIPT && s.v[S_SALES] == 0
+    assert s.v[S_RECEIPT] == -1
+    assert s.act(A_NEXT,0,0)
+}
+
+test "save round-trip keeps an in-progress order and rejects incompatible data" {
+    let s = Sim.new(M_CAREER, 432, 0, 0)
+    assert s.open_shift()
+    assert s.scan(0)
+    let t = Sim.new(M_GAS, 2, 0, 0)
+    assert t.restore(s.v)
+    assert t.v[S_TOTAL] == s.v[S_TOTAL] && t.v[O_SCANNED] == 1
+    assert !t.scan(0) && t.bag(0)
+    s.v[S_SITE] = -1
+    assert !t.restore(s.v)
+    assert t.v[S_SITE] == 0
+    assert !t.restore([0,1])
+}
+
+test "all store operations, supplier discounts and private label" {
+    let s = Sim.new(M_GAS, 901, 1, 0)
+    assert s.act(A_UPGRADE,1,0)
+    assert s.limit() == 14
+    assert s.act(A_INSTALL,0,0)
+    assert s.v[s.here() + L_PUMPS] == 3
+    assert s.act(A_FUELPRICE,415,0)
+    let cost = s.cost(10)
+    assert !s.act(A_CONTRACT,25,0)
+    assert s.act(A_CONTRACT,10,0)
+    assert s.cost(10) < cost
+    assert !s.act(A_CONTRACT,5,0)
+    assert s.act(A_LABEL,10,2)
+    assert s.cost(10) < cost * 85 / 100
+    assert s.act(A_LAYOUT,3,0)
+    assert s.act(A_DECOR,4,0)
+    assert valid_save(s.v)
+}
+
+test "all local incidents can be resolved and ghosts require opt in" {
+    let s = Sim.new(M_SANDBOX, 107, 2, 0)
+    assert s.open_shift()
+    assert !s.trigger(EV_GHOST)
+    assert s.act(A_PARANORMAL,1,0)
+    for i in 0..EVENTS {
+        s.v[S_GOAL] = 1
+        s.v[S_METHOD] = PAY_CARD
+        assert s.act(A_INCIDENT,i.to_i32(),0)
+        incident(mut s)
+        assert valid_save(s.v)
+    }
+}
+
+test "a seeded daily shift matches independently started copies" {
+    let a = Sim.new(M_DAILY, 2, 1, 20261224)
+    let b = Sim.new(M_DAILY, 48391, 5, 20261224)
+    run_shift(mut a)
+    run_shift(mut b)
+    assert a.v == b.v
+}

@@ -1,0 +1,35 @@
+{
+  "name": "bloodmart",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "A 24-hour convenience store game for WebXR, touch and desktop built on Blood XR.",
+  "repository": "github:nearbycoder/bloodmart",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "content": "node tools/content.mjs",
+    "compile": "node tools/compile.mjs",
+    "build": "node tools/build.mjs",
+    "dev": "node tools/dev.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:blood": "node tools/compile.mjs --test",
+    "test:browser": "node tests/browser.mjs",
+    "verify": "npm run compile && npm run test:blood && npm run build && npm test && npm run test:browser"
+  },
+  "devDependencies": {
+    "@fontsource/anton": "5.3.1",
+    "@fontsource/archivo-black": "5.3.1",
+    "@fontsource/barlow": "5.3.1",
+    "@fontsource/barlow-condensed": "5.3.1",
+    "@fontsource/bowlby-one-sc": "5.3.1",
+    "@fontsource/dm-sans": "5.3.1",
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "@fontsource/lilita-one": "5.3.1",
+    "@fontsource/shrikhand": "5.3.1",
+    "iwer": "2.10.0",
+    "playwright-core": "1.66.1"
+  }
+}

@@ -1,0 +1,70 @@
+namespace bloodmart
+
+test "shelf stock, wholesale cost, freshness and repricing use one branch" {
+    let s = Sim.new(M_STOCK, 123, 1, 20261223)
+    assert s.v[S_SITE] == 1
+    assert s.v.len() == WORDS
+    assert s.v[s.here() + I_SHELF] == 0
+    assert s.stock_action(A_UNPACK, 0, 0)
+    assert !s.stock_action(A_STOCK, 0, 0)
+    assert s.stock_action(A_STOCK, 0, 1)
+    assert s.v[s.here() + I_SHELF] == 1
+    assert s.v[s.here() + I_BACK] == 3
+    assert s.stock_action(A_PRICE, 0, 400)
+    assert s.stock_action(A_PROMO, 0, 25)
+    assert s.price(0) == 300
+    assert s.deliver(0, 4)
+    assert s.v[s.here() + I_BACK] == 7
+    assert !s.deliver(0, -1)
+    s.v[S_DAY] = 200
+    assert !s.stock_action(A_UNPACK, 0, 0)
+    assert !s.deliver(0, 1)
+    assert s.discard(0) == 8
+    assert s.deliver(0, 4)
+    assert s.fresh(0)
+}
+
+test "a shopper reserves fresh stock and abandonment puts it back once" {
+    let s = Sim.new(M_CAREER, 829, 5, 0)
+    let n = s.v[s.here() + I_SHELF]
+    s.arrive(s.pick_customer())
+    assert s.v[S_LINES] == 2 && s.v[S_SHOPPER] == 0
+    assert s.v[S_SUBTOTAL] == 578 && s.v[S_TAX] == 36
+    assert s.v[S_TOTAL] == 614
+    assert s.v[s.here() + I_SHELF] == n - 1
+    s.release_cart()
+    s.release_cart()
+    assert s.v[s.here() + I_SHELF] == n
+}
+
+test "checkout enforces scan, bag, correct tender, payment and one receipt" {
+    let s = Sim.new(M_CAREER, 2, 0, 0)
+    s.arrive(0)
+    assert !s.till(A_TAP,0,0)
+    assert !s.bag(0)
+    assert s.till(A_SCAN,0,0)
+    assert !s.scan(0)
+    assert s.bag(0) && s.scan(1) && s.bag(1)
+    assert !s.till(A_CASH,0,0)
+    assert s.till(A_TAP,0,0)
+    assert !s.till(A_TAP,0,0)
+    assert s.till(A_PRINT,0,0)
+    assert !s.till(A_PRINT,0,0)
+    assert s.v[S_SERVED] == 1 && s.v[S_SALES] == 614 && s.v[S_PRINTED] == 1
+    assert s.v[S_COSTS] == 293
+}
+
+test "events, power and the first shift" {
+    let s = Sim.new(M_SANDBOX, 353, 1, 0)
+    assert s.act(A_OPEN, 0, 0)
+    assert s.act(A_INCIDENT, EV_POWER, 0)
+    assert !s.scan(0)
+    assert s.act(A_FIX, EV_POWER, 0)
+    assert s.act(A_INCIDENT, EV_SPILL, 0)
+    for i in 0..3u64 { assert s.act(A_MOP, 0, 0) }
+    assert s.v[S_INCIDENT] == -1
+    s.step(0.1)
+    assert s.act(A_CLOSE, 0, 0)
+    assert s.act(A_START, 0, 0)
+    assert s.v[S_DAY] == 2 && s.v[S_PHASE] == PH_CLOSED
+}

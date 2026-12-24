@@ -1,0 +1,189 @@
+/// One shopper at a time owns the till. Taking a unit off the shelf reserves it
+/// for this cart. A walkout or refusal releases that reservation exactly once.
+namespace bloodmart
+
+pub fn Sim.trait_id(s: Sim) -> i32 {
+    if valid(s.v[S_SHOPPER], PEOPLE) { SHOP_TRAIT[s.v[S_SHOPPER].to_u64()] } else { -1 }
+}
+
+pub fn Sim.pick_customer(mut s: Sim) -> i32 {
+    let m = s.v[S_MODE]
+    let n = s.v[S_ARRIVALS]
+    if m == M_CAREER && s.v[S_DAY] == 1 {
+        if n == 0 { return 0 }
+        if n == 1 { return 4 }
+        if n == 2 { return 5 }
+        if n == 3 { return 14 }
+        if n == 4 { return 16 }
+    }
+    if m == M_GAS && n % 3 != 2 { return 15 }
+    if m == M_DAILY && s.v[S_CHALLENGE] == 5 && n % 2 == 0 { return 20 }
+    if m == M_NIGHT && n % 3 == 0 { return if s.roll(2) == 0 { 11 } else { 23 } }
+    if m == M_HORROR && n == 0 { return 11 }
+    let site = s.v[S_SITE].to_u64()
+    let next = if s.roll(10) < 5 { LOC_CROWD[site * 6 + s.roll(6).to_u64()] } else { s.roll(PEOPLE.to_i32()) }
+    if next == s.v[S_SHOPPER] { next = (next + 1 + s.roll(PEOPLE.to_i32() - 1)) % PEOPLE.to_i32() }
+    if m == M_ASMR { next = s.roll(3) }
+    next
+}
+
+pub fn Sim.may_sell(s: Sim, id: u64) -> bool {
+    if s.v[s.here() + I_SHELF + id] == 0 || !s.fresh(id) || !s.listed(id) { return false }
+    let mode = s.v[S_MODE]
+    if (mode == M_CASHIER || mode == M_RUSH || mode == M_ASMR || mode == M_GAS) && P_STATION[id] > 2 { return false }
+    if (mode == M_ASMR || mode == M_RUSH) && P_AGE[id] > 0 { return false }
+    true
+}
+
+pub fn Sim.product_for(mut s: Sim, favorite: i32, exact: bool) -> i32 {
+    let choice = -1i32
+    let score = -1i32
+    let start = s.roll(PRODUCTS.to_i32()).to_u64()
+    let matched = 0i32
+    for k in 0..PRODUCTS {
+        let id = (start + k) % PRODUCTS
+        if !s.may_sell(id) || (exact && favorite != P_DEPT[id]) { continue }
+        let weight = s.demand(id, favorite)
+        let draw = s.roll(weight)
+        if draw > score { score = draw; choice = id.to_i32() }
+        matched += 1
+        if matched >= 15 { break }
+    }
+    if choice < 0 && exact { return s.product_for(favorite, false) }
+    choice
+}
+
+pub fn Sim.add_item(mut s: Sim, sku: i32) -> bool {
+    if !valid(sku, PRODUCTS) || s.v[S_LINES] >= 4 { return false }
+    let id = sku.to_u64()
+    if !s.may_sell(id) { return false }
+    let i = s.v[S_LINES].to_u64()
+    let h = s.here()
+    s.v[h + I_SHELF + id] -= 1
+    s.v[O_SKU + i] = sku
+    s.v[O_AMOUNT + i] = s.price(id)
+    s.v[O_COOKED + i] = if P_STATION[id] > 2 { 0 } else { 1 }
+    if P_AGE[id] > 0 { s.v[S_RESTRICTED] = 1 }
+    s.v[S_LINES] += 1
+    true
+}
+
+pub fn Sim.unreserve(mut s: Sim, i: u64) {
+    if s.v[O_AMOUNT + i] <= 0 { return }
+    let h = s.here()
+    let id = s.v[O_SKU + i].to_u64()
+    if s.v[h + I_SHELF + id] < s.limit() { s.v[h + I_SHELF + id] += 1 }
+    else { s.v[h + I_BACK + id] += 1 }
+    s.v[O_AMOUNT + i] = 0
+    s.v[O_SCANNED + i] = 1
+    s.v[O_BAGGED + i] = 1
+    s.v[O_COOKED + i] = 1
+}
+
+pub fn Sim.release_cart(mut s: Sim) {
+    if s.v[S_PAID] == 0 {
+        for i in 0..s.v[S_LINES].to_u64() { s.unreserve(i) }
+    }
+    s.v[S_MACHINE] = -1
+    s.v[S_LINES] = 0
+}
+
+/// Reprice only the cart's frozen price quotes. Mid-order changes affect the next shopper.
+pub fn Sim.total(mut s: Sim) {
+    let amount = 0i32
+    let paid = 0i32
+    for i in 0..s.v[S_LINES].to_u64() {
+        amount += s.v[O_AMOUNT + i]
+        if s.v[O_SCANNED + i] == 1 { paid += s.v[O_AMOUNT + i] }
+    }
+    s.v[S_DATE_LINE] = paid
+    s.v[S_SUBTOTAL] = amount
+    s.v[S_DISCOUNT] = (amount * s.v[S_RATE] + 50) / 100
+    let taxable = amount - s.v[S_DISCOUNT]
+    s.v[S_TAX] = (taxable * 625 + 5000) / 10000
+    let extra = std.num.max(0, s.v[S_FUEL]) + if s.v[S_LOTTO] > 0 { 200 } else { 0 }
+    let due = taxable + extra + s.v[S_TAX]
+    s.v[S_TOTAL] = due
+    if s.v[S_METHOD] == PAY_CASH {
+        // Sometimes the customer hands over a larger note. The tender is
+        // deterministic so a second calculation can't change it under the clerk.
+        let unit: i32 = if due < 1000 && s.v[S_GREETING] % 3 == 1 { 500 } else if due > 2000 { 2000 } else { 1000 }
+        s.v[S_TENDER] = ((due + unit - 1) / unit) * unit
+    } else { s.v[S_TENDER] = due }
+    s.v[S_CHANGE] = s.v[S_TENDER] - due
+}
+
+pub fn Sim.arrive(mut s: Sim, customer: i32) {
+    let m = s.v[S_MODE]
+    let h = s.here()
+    let site = s.v[S_SITE].to_u64()
+    let first = m == M_CAREER && s.v[S_DAY] == 1 && s.v[S_ARRIVALS] == 0
+    let serial = s.v[S_SERIAL]
+    let spend = s.v[S_SPEND]
+    for i in S_SHOPPER..S_INCIDENT { s.v[i] = 0 }
+    for i in O_SKU..HEAD { s.v[i] = 0 }
+    s.v[S_SPEND] = spend
+    s.v[S_SERIAL] = (serial + 1) % 100000000
+    s.v[S_SHOPPER] = customer
+    s.v[S_PROBLEM] = -1
+    s.v[S_MACHINE] = -1
+    s.v[S_GREETING] = s.roll(6000)
+    s.v[S_FAREWELL] = s.roll(200)
+    s.v[S_PERFECT] = 1
+    s.v[S_AGE] = 22 + s.roll(47)
+    let who = customer.to_u64()
+    let kind = s.trait_id()
+    let favorite = SHOP_FAVORITE[who]
+    let patience = MODE_PATIENCE[m.to_u64()] * SHOP_PATIENCE[who] / 10
+    if first || m == M_SANDBOX || m == M_ASMR { patience = 0 }
+    if s.v[S_ARRIVALS] > 2 && m == M_CHAOS { patience = patience * 4 / 5 }
+    s.v[S_PATIENCE] = patience
+    s.v[S_MAX_WAIT] = patience
+    s.v[S_METHOD] = if first || s.roll(100) < 51 { PAY_CARD } else { PAY_CASH }
+    if m == M_DAILY && s.v[S_CHALLENGE] == 5 && s.v[S_ARRIVALS] % 2 == 0 { s.v[S_METHOD] = PAY_CARD }
+    if kind == T_COINS { s.v[S_METHOD] = PAY_COINS }
+    if m == M_CAREER && s.v[S_DAY] == 1 && s.v[S_ARRIVALS] == 2 { s.v[S_METHOD] = PAY_CASH }
+    if kind == T_STUDENT {
+        s.v[S_AGE] = 18 + s.roll(7)
+        s.v[S_CARD_EXPIRED] = if s.roll(5) == 0 { 1 } else { 0 }
+    }
+    if kind == T_LOTTERY {
+        s.v[S_LOTTO] = 1
+        s.v[S_RESTRICTED] = 1
+    }
+    if s.v[h + L_PUMPS] > 0 && (kind == T_TRUCKER || s.roll(if m == M_GAS { 2 } else { 5 }) == 0) {
+        s.v[S_PUMP] = 1 + s.roll(s.v[h + L_PUMPS])
+        s.v[S_GALLONS] = bound(5 + s.roll(10) - (s.v[h + L_PRICE_GAS] - 350) / 60, 2, 18)
+        s.v[S_FUEL] = s.v[S_GALLONS] * s.v[h + L_PRICE_GAS]
+    }
+    if kind == T_COUPON || kind == T_EXPIRED || kind == T_RETURNS || kind == T_SUSPECT ||
+       kind == T_CUTTER || kind == T_INFLUENCER || kind == T_CRITIC {
+        s.v[S_PROBLEM] = kind
+        if kind == T_SUSPECT { s.v[S_FLAGGED] = if s.roll(4) == 0 { 1 } else { 2 } }
+        if kind == T_RETURNS { s.v[S_FLAGGED] = s.roll(2) + 1 }
+    } else { s.v[S_FLAGGED] = 0 }
+    if m == M_ASMR || m == M_RUSH { s.v[S_PROBLEM] = -1; s.v[S_LOTTO] = 0; s.v[S_RESTRICTED] = 0 }
+    let count = if first { 2 } else if kind == T_COINS || m == M_GAS { 1 } else if m == M_RUSH { 1 + s.roll(2) } else { 1 + s.roll(3) }
+    if m == M_CHAOS && s.v[S_ARRIVALS] > 4 { count = 4 }
+    if m == M_HARDCORE { count = 3 + s.roll(2) }
+    for i in 0..count.to_u64() {
+        let id: i32 = if first && i == 0 { 0 } else if first { 10 } else { -1 }
+        if id < 0 || !s.add_item(id) {
+            let specific = i == 0 && (kind == T_FOOD || kind == T_STUDENT || s.roll(100) < 55)
+            let choice = s.product_for(favorite, specific)
+            let _ = s.add_item(choice)
+        }
+    }
+    if s.v[S_LINES] == 0 {
+        s.v[S_PHASE] = PH_EMPTY
+        s.v[S_SHOPPER] = -1
+        let _ = s.tell(N_NOMORE, C_BUZZ)
+        return
+    }
+    s.v[S_PHASE] = PH_OPEN
+    s.v[S_ARRIVALS] += 1
+    if kind == T_COINS { s.v[S_PENNIES] = 0 }
+    for i in 0..8u64 { s.v[O_DRAWER + i] = if i == 7 { 75 } else if i >= 4 { 40 } else { 15 } }
+    s.total()
+    let _ = s.tell(N_OPEN, C_DOOR)
+}

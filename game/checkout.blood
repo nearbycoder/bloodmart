@@ -1,0 +1,262 @@
+namespace bloodmart
+
+pub fn Sim.next_line(s: Sim, which: u64) -> i32 {
+    for i in 0..s.v[S_LINES].to_u64() {
+        if s.v[which + i] == 0 { return i.to_i32() }
+    }
+    -1
+}
+
+pub fn Sim.sale_blocked(s: Sim) -> bool {
+    s.v[S_BLACKOUT] == 1 || s.v[S_INCIDENT] == EV_RUSH || s.v[S_INCIDENT] == EV_PROMO ||
+    s.v[S_INCIDENT] == EV_SCANNER || s.v[S_INCIDENT] == EV_GHOST || s.v[S_INCIDENT] == EV_VISITOR
+}
+
+/// One encounter, one choice. A verified return is charged against the shift.
+/// CCTV distinguishes a paid-for item from merchandise a customer has hidden.
+pub fn Sim.reply(mut s: Sim, answer: i32) -> bool {
+    let issue = s.v[S_PROBLEM]
+    if issue < 0 || s.v[S_ACCEPTED] != 0 || !valid(answer, 2) { return s.no(N_NOORDER) }
+    let yes = answer == 1
+    let note = if yes { N_YES } else { N_NO }
+    let good = true
+    if issue == T_COUPON || issue == T_EXPIRED {
+        if yes { s.v[S_RATE] += 10 }
+        good = (issue == T_COUPON) == yes
+    }
+    if issue == T_SUSPECT {
+        if s.v[S_CAMERA] != 2 { return s.no(N_NEEDCAMERA) }
+        good = (s.v[S_FLAGGED] == 2) == yes
+        if yes && good { note = N_SAFE }
+        if !yes && !good { s.v[S_LOST] += 345 }
+    }
+    if issue == T_RETURNS {
+        good = (s.v[S_FLAGGED] == 1) == yes
+        if yes { s.v[S_REFUNDS] += 299; note = N_RETURN }
+    }
+    if issue == T_CUTTER { good = !yes }
+    if issue == T_INFLUENCER && yes { s.v[S_TIPS] += 50 }
+    if issue == T_CRITIC {
+        good = yes && s.v[S_SPILL] == 0 && s.v[S_TRASH] < 5
+    }
+    s.v[S_RESPONSE] = if good { 1 } else { -1 }
+    s.rep(if good { 2 } else { -3 })
+    s.v[S_PROBLEM] = -1
+    s.total()
+    s.tell(note, if good { C_TAP } else { C_BUZZ })
+}
+
+pub fn Sim.id_check(mut s: Sim, accept: bool) -> bool {
+    if s.v[S_RESTRICTED] == 0 || s.v[S_VERIFIED] != 0 || s.v[S_VIEW_ID] == 0 { return s.no(N_NEEDID) }
+    let ok = s.v[S_AGE] >= 21 && s.v[S_CARD_EXPIRED] == 0
+    if accept != ok {
+        s.rep(-4)
+        return s.no(if ok { N_DENYID } else { N_IDFAIL })
+    }
+    if !accept {
+        for i in 0..s.v[S_LINES].to_u64() {
+            if P_AGE[s.v[O_SKU + i].to_u64()] > 0 { s.unreserve(i) }
+        }
+        s.v[S_LOTTO] = 0
+        s.v[S_VERIFIED] = 2
+        s.total()
+    } else { s.v[S_VERIFIED] = 1 }
+    s.v[S_VIEW_ID] = 0
+    s.rep(1)
+    s.tell(if ok { N_VERIFIED } else { N_REJECT }, C_TAP)
+}
+
+/// The physical scanner and the accessible controls both commit through here.
+pub fn Sim.scan(mut s: Sim, row: i32) -> bool {
+    if s.v[S_PHASE] != PH_OPEN || !valid(row, s.v[S_LINES].to_u64()) { return false }
+    let i = row.to_u64()
+    if s.v[O_SCANNED + i] == 1 { return s.no(N_TWICE) }
+    if s.v[S_BLACKOUT] == 1 { return s.no(N_POWER) }
+    if s.v[S_INCIDENT] == EV_SCANNER { return s.no(N_STUCK) }
+    if s.v[O_COOKED + i] == 0 { return s.no(N_PREP) }
+    let id = s.v[O_SKU + i].to_u64()
+    if P_AGE[id] > 0 && s.v[S_VERIFIED] == 0 { return s.no(N_NEEDID) }
+    s.v[O_SCANNED + i] = 1
+    s.v[S_SCANS] += 1
+    s.v[S_LAST_SKU] = id.to_i32()
+    s.v[S_LAST_PRICE] = s.v[O_AMOUNT + i]
+    s.total()
+    s.tell(N_SCAN, C_BEEP)
+}
+
+pub fn Sim.bag(mut s: Sim, row: i32) -> bool {
+    if s.v[S_PHASE] != PH_OPEN || !valid(row, s.v[S_LINES].to_u64()) { return false }
+    let i = row.to_u64()
+    if s.v[O_SCANNED + i] == 0 { return s.no(N_NEEDSCAN) }
+    if s.v[O_BAGGED + i] == 1 { return s.no(N_BAGGED) }
+    s.v[O_BAGGED + i] = 1
+    s.v[S_LAST_SKU] = s.v[O_SKU + i]
+    s.tell(N_BAG, C_BAG)
+}
+
+pub fn Sim.cook(mut s: Sim, row: i32, machine: i32) -> bool {
+    if s.v[S_MACHINE] >= 0 { return s.no(N_RUNNING) }
+    if !valid(row, s.v[S_LINES].to_u64()) { return s.no(N_NOORDER) }
+    let i = row.to_u64()
+    let id = s.v[O_SKU + i].to_u64()
+    if machine < 3 || P_STATION[id] != machine || s.v[O_COOKED + i] == 1 { return s.no(N_USE) }
+    if s.v[S_BLACKOUT] == 1 || (machine == 4 && s.v[S_INCIDENT] == EV_LEAK) { return s.no(N_BLOCKED) }
+    s.v[S_MACHINE] = machine
+    s.v[S_PROCESS] = row
+    s.v[S_PROGRESS] = 0
+    s.v[S_PROCESS_TIME] = if machine == 7 { 31 } else if machine == 6 { 24 } else { 15 }
+    let fx = if machine == 6 { C_FRY } else if machine == 7 { C_OVEN } else if machine == 5 { C_SLUSH } else { C_CUP }
+    s.tell(N_START, fx)
+}
+
+pub fn Sim.collect(mut s: Sim) -> bool {
+    if s.v[S_MACHINE] < 0 { return s.no(N_USE) }
+    let t = s.v[S_PROGRESS] - s.v[S_PROCESS_TIME]
+    if t < 0 { return s.no(N_EARLY) }
+    let i = s.v[S_PROCESS].to_u64()
+    s.v[S_MACHINE] = -1
+    s.v[O_COOKED + i] = 1
+    if t < 10 {
+        s.v[S_TIPS] += 40
+        s.v[S_LAST_BONUS] = 40
+    }
+    s.tell(N_READY, C_THUD)
+}
+
+pub fn Sim.ready_to_pay(mut s: Sim) -> bool {
+    if s.v[S_PHASE] != PH_OPEN || s.v[S_LINES] == 0 { return s.no(N_NOORDER) }
+    if s.sale_blocked() { return s.no(N_BLOCKED) }
+    if s.v[S_PROBLEM] >= 0 { return s.no(N_ANSWER) }
+    if s.v[S_RESTRICTED] == 1 && s.v[S_VERIFIED] == 0 { return s.no(N_NEEDID) }
+    if s.v[S_LOTTO] == 1 { return s.no(N_NEEDTICKET) }
+    if s.v[S_PUMP] > 0 && s.v[S_PRICE_LOCK] == 0 { return s.no(N_NEEDFUEL) }
+    if s.next_line(O_BAGGED) >= 0 { return s.no(N_NEEDBAG) }
+    true
+}
+
+pub fn Sim.finish_sale(mut s: Sim) -> bool {
+    let total = s.v[S_TOTAL]
+    let h = s.here()
+    s.v[S_ACCEPTED] = 1
+    s.v[S_PAID] = 1
+    s.v[S_PHASE] = PH_RECEIPT
+    s.v[S_SERVED] += 1
+    s.v[S_SALES] = safe_add(s.v[S_SALES], total)
+    s.v[S_LAST_SALE] = total
+    s.v[S_LAST_CHANGE] = s.v[S_CHANGE]
+    if s.v[S_METHOD] == PAY_CARD { s.v[S_CARDS] += 1 }
+    else { s.v[h + L_TILL] = safe_add(s.v[h + L_TILL], total) }
+    s.v[h + L_REVENUE] = safe_add(s.v[h + L_REVENUE], total)
+    let cost = s.v[S_GALLONS] * 279 + s.v[S_TAX]
+    if s.v[S_LOTTO] == 2 { cost += 168 }
+    for i in 0..s.v[S_LINES].to_u64() {
+        if s.v[O_AMOUNT + i] > 0 {
+            let id = s.v[O_SKU + i].to_u64()
+            cost += s.cost(id)
+            s.v[S_INCOME_SHIFT] = safe_add(s.v[S_INCOME_SHIFT], s.cost(id))
+            s.v[h + I_SOLD + id] = safe_add(s.v[h + I_SOLD + id], 1)
+            if P_DEPT[id] == 14 { s.v[h + I_FOUND + id] = 1 }
+        }
+    }
+    s.v[S_COSTS] = safe_add(s.v[S_COSTS], cost)
+    let tip = 0i32
+    if s.v[S_PERFECT] == 1 {
+        s.v[S_STREAK] += 1
+        s.v[S_BEST_STREAK] = std.num.max(s.v[S_BEST_STREAK], s.v[S_STREAK])
+        s.rep(1)
+        if total > 0 { tip = 20 + std.num.min(10, s.v[S_STREAK]) * 10 }
+    }
+    s.v[S_TIPS] = safe_add(s.v[S_TIPS], tip)
+    s.v[S_LAST_TIP] = tip
+    s.v[S_TRASH] = std.num.min(6, s.v[S_TRASH] + 1)
+    s.v[S_RECEIPT] = 0
+    s.tell(if total == 0 { N_FREE } else { N_PAID }, if s.v[S_METHOD] == PAY_CARD { C_BEEP } else { C_TILL })
+}
+
+pub fn Sim.pay(mut s: Sim, action: i32, x: i32) -> bool {
+    if !s.ready_to_pay() { return false }
+    if s.v[S_TOTAL] == 0 { return s.finish_sale() }
+    if action == A_SWITCHCASH && s.v[S_METHOD] == PAY_CARD && s.v[S_OUTAGE] == 1 {
+        s.v[S_METHOD] = PAY_CASH
+        s.total()
+        return s.tell(N_ON, C_TAP)
+    }
+    if s.v[S_METHOD] == PAY_CARD {
+        if action != A_TAP { return s.no(N_WRONG) }
+        if s.v[S_OUTAGE] == 1 { return s.no(N_DECLINE) }
+        return s.finish_sale()
+    }
+    if s.v[S_METHOD] == PAY_COINS {
+        if action != A_PENNIES { return s.no(N_WRONG) }
+        let amount = if x == 1 { 1 } else { 50 }
+        s.v[S_PENNIES] = std.num.min(s.v[S_TOTAL], s.v[S_PENNIES] + amount)
+        if s.v[S_PENNIES] == s.v[S_TOTAL] { return s.finish_sale() }
+        return s.tell(N_COIN, C_PENNIES)
+    }
+    if action == A_CASH {
+        if s.v[S_ACCEPTED] == 1 { return s.no(N_ALREADY) }
+        s.v[S_ACCEPTED] = 1
+        if s.v[S_CHANGE] == 0 { return s.finish_sale() }
+        return s.tell(N_CASH, C_DRAWER)
+    }
+    if s.v[S_ACCEPTED] == 0 { return s.no(N_NOCHANGE) }
+    if action == A_GIVE {
+        if s.v[S_CHANGE] != s.v[S_GIVEN] { return s.no(N_CHANGE) }
+        return s.finish_sale()
+    }
+    if action == A_CLEAR {
+        for i in 0..8u64 {
+            s.v[O_DRAWER + i] += s.v[O_CENTS + i]
+            s.v[O_CENTS + i] = 0
+        }
+        s.v[S_GIVEN] = 0
+        return s.tell(N_COUNT, C_TAP)
+    }
+    if !valid(x, 8) || (action != A_DENOM && action != A_UNDO) { return s.no(N_WRONG) }
+    let k = x.to_u64()
+    let sign: i32 = if action == A_UNDO { -1 } else { 1 }
+    if sign == -1 && s.v[O_CENTS + k] < 1 { return s.no(N_EMPTY) }
+    if sign == 1 && s.v[O_DRAWER + k] < 1 { return s.no(N_DRAWER) }
+    let subtotal = s.v[S_GIVEN] + sign * BILLS[k]
+    if subtotal > s.v[S_CHANGE] { return s.no(N_OVER) }
+    s.v[O_DRAWER + k] -= sign
+    s.v[O_CENTS + k] += sign
+    s.v[S_GIVEN] = subtotal
+    s.tell(N_COUNT, if k >= 4 { C_COIN } else { C_TAP })
+}
+
+pub fn Sim.till(mut s: Sim, a: i32, x: i32, y: i32) -> bool {
+    if s.v[S_PHASE] == PH_RECEIPT && a == A_PRINT {
+        if s.v[S_RECEIPT] == 1 { return s.no(N_ALREADY) }
+        s.v[S_RECEIPT] = 1
+        s.v[S_PRINTED] += 1
+        return s.tell(N_RECEIPT, C_PRINT)
+    }
+    if s.v[S_PHASE] != PH_OPEN || s.v[S_LINES] == 0 { return s.no(N_NOORDER) }
+    if a == A_SCAN { return s.scan(x) }
+    if a == A_BAG { return s.bag(x) }
+    if a == A_PREPARE { return s.cook(x, y) }
+    if a == A_STOP { return s.collect() }
+    if a == A_RESPOND { return s.reply(x) }
+    if a == A_ID {
+        if s.v[S_RESTRICTED] == 0 || s.v[S_VERIFIED] != 0 { return s.no(N_NOORDER) }
+        s.v[S_VIEW_ID] = 1
+        return s.tell(N_VIEW, C_TAP)
+    }
+    if a == A_CHECK || a == A_REJECT { return s.id_check(a == A_CHECK) }
+    if a == A_LOTTO {
+        if s.v[S_LOTTO] != 1 { return s.no(N_NOORDER) }
+        if s.v[S_BLACKOUT] == 1 { return s.no(N_POWER) }
+        if s.v[S_VERIFIED] == 0 { return s.no(N_LOTTERY) }
+        s.v[S_LOTTO] = 2
+        return s.tell(N_TICKET, C_PRINT)
+    }
+    if a == A_PUMP {
+        if s.v[S_BLACKOUT] == 1 { return s.no(N_POWER) }
+        if x != s.v[S_PUMP] || x <= 0 { return s.no(N_BADPUMP) }
+        if s.v[S_PRICE_LOCK] == 1 { return s.no(N_ALREADY) }
+        s.v[S_PRICE_LOCK] = 1
+        return s.tell(N_PUMP, C_TAP)
+    }
+    s.pay(a, x)
+}

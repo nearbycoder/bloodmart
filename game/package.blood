@@ -1,0 +1,14 @@
+Package {
+    name: "bloodmart"
+    deps: [
+        Dep { name: "math", source: .Blood }
+        Dep { name: "bxr", source: .Path { path: "../vendor/blood-xr/engine/world" } }
+        Dep { name: "bxr.abi", source: .Path { path: "../vendor/blood-xr/engine/abi" } }
+        Dep { name: "bxr.geo", source: .Path { path: "../vendor/blood-xr/engine/geo" } }
+        Dep { name: "bxr.input", source: .Path { path: "../vendor/blood-xr/engine/input" } }
+        Dep { name: "bxr.interact", source: .Path { path: "../vendor/blood-xr/engine/interact" } }
+        Dep { name: "bxr.phys", source: .Path { path: "../vendor/blood-xr/engine/phys" } }
+        Dep { name: "bxr.anim", source: .Path { path: "../vendor/blood-xr/engine/anim" } }
+    ]
+    ffi: Ffi { symbols: ["bxr_*", "mart_*"] }
+}

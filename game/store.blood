@@ -1,0 +1,201 @@
+/// All persistent game state is in this versioned integer ledger. HEAD is common
+/// to all stores. Each branch owns one SPAN containing management and SKU data.
+/// Money is always in cents. Clocks count tenths of a second.
+namespace bloodmart
+
+pub struct Sim {
+    pub v: Vec<i32>
+    pub fraction: f32 = 0.0
+}
+
+pub fn branch(site: i32) -> u64 { HEAD + site.to_u64() * SPAN }
+pub fn Sim.here(s: Sim) -> u64 { branch(s.v[S_SITE]) }
+pub fn Sim.owner(s: Sim) -> bool { s.v[s.here() + L_OWNED] == 1 }
+pub fn Sim.sandbox(s: Sim) -> bool { s.v[S_MODE] == M_SANDBOX }
+pub fn Sim.career(s: Sim) -> bool { s.v[S_MODE] == M_CAREER || s.v[S_MODE] == M_HARDCORE }
+pub fn Sim.freeplay(s: Sim) -> bool {
+    s.sandbox() || s.v[S_MODE] == M_ASMR || s.v[S_MODE] == M_STOCK
+}
+
+pub fn bit(i: u64) -> i32 { 1i32 << i.to_i32() }
+pub fn Sim.has(s: Sim, i: u64) -> bool { (s.v[s.here() + L_UPGRADES] & bit(i)) != 0 }
+pub fn Sim.staffed(s: Sim, i: u64) -> bool { (s.v[s.here() + L_STAFF] & bit(i)) != 0 }
+pub fn Sim.limit(s: Sim) -> i32 { if s.has(1) { 14 } else { 8 } }
+pub fn valid(i: i32, max: u64) -> bool { i >= 0 && i.to_u64() < max }
+pub fn bound(n: i32, lo: i32, hi: i32) -> i32 { std.num.max(lo, std.num.min(n, hi)) }
+pub fn safe_add(a: i32, b: i32) -> i32 {
+    std.num.clamp(a.to_i64() + b.to_i64(), -999999999i64, 999999999i64).to_i32()
+}
+
+/// Deterministic across native and Wasm. Only advances on simulation decisions.
+pub fn Sim.roll(mut s: Sim, n: i32) -> i32 {
+    let x = bxr.geo.hash2(4169, s.v[S_SEED], 1) & 0x7fff_ffff
+    s.v[S_SEED] = x.to_i32()
+    s.v[S_SEED] % std.num.max(1, n)
+}
+
+pub fn Sim.change(mut s: Sim) {
+    s.v[S_REV] = (s.v[S_REV] + 1) % 100000000
+}
+
+pub fn Sim.tell(mut s: Sim, note: i32, cue: i32) -> bool {
+    s.v[S_NOTE] = note
+    s.v[S_SOUND] = cue
+    s.v[S_SIGNAL] = (s.v[S_SIGNAL] + 1) % 100000000
+    s.change()
+    true
+}
+
+pub fn Sim.no(mut s: Sim, n: i32) -> bool {
+    let _ = s.tell(n, C_BUZZ)
+    false
+}
+
+pub fn Sim.rep(mut s: Sim, value: i32) {
+    s.v[S_REPUTATION] = bound(s.v[S_REPUTATION] + value, 0, 100)
+    if value < 0 {
+        s.v[S_PERFECT] = 0
+        s.v[S_STREAK] = 0
+        s.v[S_FAILURES] += 1
+    }
+}
+
+pub fn Sim.money(mut s: Sim, delta: i32) {
+    if !s.sandbox() { s.v[S_CASH] = safe_add(s.v[S_CASH], delta) }
+}
+
+pub fn Sim.charge(mut s: Sim, cents: i32) -> bool {
+    if s.sandbox() { return true }
+    if cents > s.v[S_CASH] { return s.no(N_POOR) }
+    s.money(-cents)
+    true
+}
+
+/// Department permits. Temporary stations allow preparation while working
+/// for someone else. Staffed stores have to pay for their own upgrades.
+pub fn Sim.listed(s: Sim, id: u64) -> bool {
+    if !s.career() { return true }
+    let dept = P_DEPT[id]
+    if dept == 12 || dept == 13 || dept == 14 { return s.has(6) }
+    if dept == 16 || dept == 8 { return s.has(3) }
+    true
+}
+
+pub fn Sim.fresh(s: Sim, id: u64) -> bool {
+    let deadline = s.v[s.here() + I_EXPIRES + id]
+    deadline == 0 || deadline >= s.v[S_DAY]
+}
+
+pub fn Sim.available(s: Sim, id: u64) -> bool {
+    if s.freeplay() { return true }
+    let h = s.here()
+    let chance = (bxr.geo.hash2(917, s.v[S_DAY] + s.v[S_SITE] * 33, id.to_i32()) % 100).to_i32()
+    chance < P_AVAILABILITY[id] + s.v[h + L_CONTRACT] / 2
+}
+
+pub fn Sim.cost(s: Sim, id: u64) -> i32 {
+    let h = s.here()
+    let cut = s.v[h + L_CONTRACT] + if s.v[h + L_LABEL] == id.to_i32() + 1 { 12 } else { 0 }
+    std.num.max(1, (P_COST[id] * (100 - cut + s.v[S_SHORTAGE] * 10) + 50) / 100)
+}
+
+pub fn Sim.price(s: Sim, id: u64) -> i32 {
+    let h = s.here()
+    let discount = s.v[h + I_PROMO + id] + s.v[S_RIVAL] * 5
+    std.num.max(1, (s.v[h + I_PRICE + id] * (100 - discount) + 50) / 100)
+}
+
+/// Price elasticity, neighborhood traffic, season and customers' favorite departments.
+pub fn Sim.demand(s: Sim, id: u64, favorite: i32) -> i32 {
+    let h = s.here()
+    let p = s.price(id)
+    let expected = P_PRICE[id] * LOC_INDEX[s.v[S_SITE].to_u64()] / 100
+    let elasticity = bound(125 - p * 80 / std.num.max(1, expected), -80, 100)
+    let warmth = if (s.v[S_DAY] / 5) % 4 == P_SEASON[id] { 31 } else { 0 }
+    let personal = if P_DEPT[id] == favorite { 85 } else { 0 }
+    let featured = if s.v[h + L_LABEL] == id.to_i32() + 1 { 30 } else { 0 }
+    bound(P_POPULARITY[id] + elasticity + warmth + personal + featured, 1, 380)
+}
+
+pub fn Sim.init_store(mut s: Sim, site: i32) {
+    let h = branch(site)
+    if s.v[h + L_VISITED] == 1 { return }
+    let j = site.to_u64()
+    s.v[h + L_VISITED] = 1
+    s.v[h + L_TILL] = if s.v[S_MODE] == M_HARDCORE { 5000 } else { 28000 }
+    s.v[h + L_PUMPS] = LOC_PUMPS[j]
+    if s.v[S_MODE] == M_GAS { s.v[h + L_PUMPS] = std.num.max(2, s.v[h + L_PUMPS]) }
+    s.v[h + L_PRICE_GAS] = 349 + (site * 11) % 90
+    s.v[h + L_QUALITY] = 60
+    s.v[h + L_FLOOR] = LOC_LAYOUT[j * 4 + 3]
+    if site == 9 { s.v[h + L_UPGRADES] = bit(5) | bit(0) }
+    if site == 7 { s.v[h + L_UPGRADES] = bit(3) }
+    if !s.career() { s.v[h + L_UPGRADES] |= bit(3) | bit(6) }
+    if s.sandbox() || s.v[S_MODE] == M_GAS {
+        s.v[h + L_OWNED] = 1
+        s.v[S_SITES] += 1
+    }
+    // Each branch starts with two local facings per brand and a universal best seller.
+    for id in 0..PRODUCTS {
+        let k = id.to_i32()
+        s.v[h + I_PRICE + id] = (P_PRICE[id] * LOC_INDEX[j] + 50) / 100
+        let stocked = k % 10 == 0 || (k + site) % 10 == 1 || (k + site + k / 10) % 10 == 3
+        if stocked || s.freeplay() {
+            let amount = if s.v[S_MODE] == M_STOCK { 0 } else if s.v[S_MODE] == M_HARDCORE { 2 } else { 4 + k % 3 }
+            s.v[h + I_SHELF + id] = amount
+            s.v[h + I_BACK + id] = if s.v[S_MODE] == M_HARDCORE { 1 } else { 4 }
+            s.v[h + I_EXPIRES + id] = s.v[S_DAY] + P_LIFE[id]
+        }
+    }
+}
+
+pub fn Sim.new(mode: i32, seed: i32, site: i32, date: i32) -> Sim {
+    let s = Sim { v: Vec.filled(WORDS, 0i32) }
+    let m = bound(mode, 0, MODES.to_i32() - 1)
+    s.v[S_VERSION] = VERSION
+    s.v[S_MODE] = m
+    s.v[S_DATE] = bound(date, 0, 99999999)
+    s.v[S_SEED] = if m == M_DAILY { s.v[S_DATE] } else { seed & 0x7fff_ffff }
+    s.v[S_DAY] = 1
+    s.v[S_REPUTATION] = 72
+    s.v[S_CASH] = if s.sandbox() { 999999999 } else if s.career() { 1500 } else { 80000 }
+    s.v[S_SITE] = if s.career() { 0 } else if m == M_DAILY { s.roll(SITES.to_i32()) } else { bound(site, 0, SITES.to_i32() - 1) }
+    s.v[S_RANK] = if s.sandbox() { 7 } else if m == M_GAS { 5 } else { 0 }
+    s.v[S_PARANORMAL] = if m == M_HORROR { 1 } else { 0 }
+    s.v[S_REACH] = 2
+    s.v[S_SEATED] = 1
+    s.v[S_VOLUME] = 75
+    s.v[S_QUIET] = if m == M_ASMR { 1 } else { 0 }
+    s.init_store(s.v[S_SITE])
+    s.reset_day()
+    s
+}
+
+/// Clear only the shift region. Player settings, per-branch stock and career
+/// balances survive, including an unpacked case which lives in BACK.
+pub fn Sim.reset_day(mut s: Sim) {
+    let record = s.v[S_RECORD]
+    let serial = s.v[S_SERIAL]
+    for i in S_GOAL..S_ZONE { s.v[i] = 0 }
+    for i in O_SKU..HEAD { s.v[i] = 0 }
+    s.v[S_RECORD] = record
+    s.v[S_SERIAL] = serial
+    s.v[S_ZONE] = 0
+    s.v[S_PHASE] = PH_CLOSED
+    s.v[S_INCIDENT] = -1
+    s.v[S_SHOPPER] = -1
+    s.v[S_BOX_ID] = -1
+    s.v[S_MACHINE] = -1
+    s.v[S_PROBLEM] = -1
+    s.v[S_LAST_RANK] = s.v[S_RANK]
+    s.v[S_CHALLENGE] = s.roll(CHALLENGES.to_i32())
+    let mode = s.v[S_MODE].to_u64()
+    let site = s.v[S_SITE].to_u64()
+    s.v[S_GOAL] = MODE_GOAL[mode]
+    if s.career() { s.v[S_GOAL] += s.v[S_RANK] / 2 + LOC_TRAFFIC[site] / 130 }
+    s.v[S_CLOCK] = MODE_SECONDS[mode] * 10
+    s.v[S_WEATHER] = if s.v[S_DAY] == 1 { 1 } else { s.roll(3) }
+    s.v[S_TIME_OF_DAY] = 22 * 60
+    if s.v[S_MODE] == M_STOCK { s.stock_task() }
+    let _ = s.tell(N_NEWSHIFT, C_NONE)
+}
