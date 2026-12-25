@@ -1,13 +1,76 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {S,A,M,PH,PAY,HIT} from '../dist/game/ids.js'
+import {S,A,M,PH,EV,L,HIT} from '../dist/game/ids.js'
 import {hitAction} from '../dist/game/bindings.js'
+import {padHint} from '../dist/game/keycaps.js'
 import {duties,occasion} from '../dist/game/keepsakes.js'
 import {chatter,guide} from '../dist/game/guide.js'
 import {keyboard,keypad,forecourt} from '../dist/content/caps.mjs'
 import {usingStore} from './cartridge.mjs'
 
 const row=(caps,label)=>caps.indexOf(label)+1
+
+test('card-pad corrections never take payment, even with a card ready',t=>{
+  const s=usingStore(t)
+  s.command(A.open)
+  assert.equal(padHint(s),'SCAN 0/2')
+  for(let i=0;i<2;i++){s.command(A.scan,i);s.frames(8)}
+  assert.equal(padHint(s),'BAG 0/2')
+  for(let i=0;i<2;i++){s.command(A.bag,i);s.frames(8)}
+  assert.equal(padHint(s),'TAP CARD')
+  const press=label=>s.command(...hitAction(s,HIT.card,row(keypad,label)))
+  for(const label of keypad.filter(k=>k!=='OK'&&k!=='→'&&k!=='•')){
+    press(label)
+    assert.equal(s.v[S.PAID],0,label)
+    press('✕')
+  }
+  for(const label of ['SKU','0','1','2','DEL'])press(label)
+  assert.equal(padHint(s),'01__')
+  press('✕')
+  assert.equal(s.v[S.SALES],0)
+  press('OK')
+  assert.equal(padHint(s),'THANK YOU')
+  assert.equal(s.v[S.SALES],614)
+  assert.equal(s.act(A.tap),false)
+  assert.equal(s.v[S.CARDS],1)
+})
+
+test('a spill does not divert the requested pump key or change the quoted sale',t=>{
+  const s=usingStore(t,M.gas,901,1)
+  s.command(A.open)
+  const pump=s.v[S.PUMP],total=s.v[S.TOTAL],quote=s.v[S.FUEL]
+  assert.equal(quote,s.v[S.GALLONS]*s.local(L.PRICE_GAS))
+  const v=s.v.slice()
+  v[S.INCIDENT]=EV.spill;v[S.SPILL]=3
+  assert.ok(s.restore(v))
+  s.vr=true
+  s.command(A.fuelprice,539)
+  assert.equal(guide(s).kind,'incident')
+  assert.equal(s.act(...hitAction(s,HIT.fuel,pump%2+1)),false)
+  assert.equal(s.v[S.PRICE_LOCK],0)
+  s.command(...hitAction(s,HIT.fuel,pump))
+  assert.equal(s.v[S.PRICE_LOCK],1)
+  assert.equal(s.v[S.INCIDENT],EV.spill)
+  assert.equal(s.act(A.pump,pump),false)
+  for(let n=0;n<50&&s.v[S.PHASE]===PH.open;n++)s.service()
+  assert.deepEqual([s.v[S.SERVED],s.v[S.SALES],s.v[S.FUEL]],[1,total,quote])
+})
+
+test('a fully refused cart still needs an explicit finish',t=>{
+  const s=usingStore(t,M.cashier,690)
+  s.command(A.open)
+  s.command(A.id)
+  s.command(A.reject)
+  assert.equal(guide(s).kind,'free')
+  for(const action of [A.clear,A.denom,A.undo,A.print,A.give,A.pennies,A.switchcash]){
+    assert.equal(s.act(action),false)
+    assert.equal(s.v[S.SERVED],0)
+  }
+  s.service()
+  assert.equal(s.v[S.SERVED],1)
+  assert.equal(s.v[S.SALES],0)
+  assert.equal(s.v[S.CARDS],0)
+})
 
 test('keys on the counter do what is printed on them',t=>{
   const s=usingStore(t,M.gas,31)

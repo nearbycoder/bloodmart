@@ -71,7 +71,8 @@ pub fn drawer_pile(place:math.Vec3,i:u64) -> math.Vec3 {
     place.add(v(((i%4).to_f32()-1.5)*0.127,if i<4 { 0.058 } else { 0.067 },if i<4 { -0.066 } else { 0.101 }))
 }
 
-pub fn nearest(g:Game,w:bxr.World,ray:Aim) -> Target {
+pub fn nearest(g:Game,w:bxr.World,source:Aim) -> Target {
+    let ray=source
     let hit=Target {}
     if g.vr && g.s.v[S_UI]==0 {
         let far=ray
@@ -90,9 +91,14 @@ pub fn nearest(g:Game,w:bxr.World,ray:Aim) -> Target {
         }
         return hit
     }
+    // A reader sees the first object along its beam, including a grocery
+    // presented in the opposite hand. A bare palm can never steal that grip.
+    let reading=g.controls.scanner==ray.hand.to_i32()
+    if reading { ray.close=false }
     for i in 0..5u64 {
         let a=g.belt.items[i]
-        if !a.active || a.packed || a.palm>=0 || a.flight>=0 { continue }
+        if !a.active || a.packed || a.flight>=0 { continue }
+        if a.palm>=0 && (!reading || i==CASE_ROW || a.palm==ray.hand.to_i32()) { continue }
         let (p,rot)=g.belt.phys.pose(a.body)
         let slack=if ray.close { 0.013f32 } else { 0.006f32 }
         consider(mut hit,ray,Spot {key:PRODUCT_HIT+i.to_i32(),p,q:rot,half:a.size.scale(0.5).add(math.Vec3.splat(slack))})

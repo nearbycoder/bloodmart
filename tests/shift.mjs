@@ -3,12 +3,12 @@ import assert from 'node:assert/strict'
 import {errors} from './support.mjs'
 import {iwer,rig} from './xr.mjs'
 import {student} from './student.mjs'
-import {Q,S,PH,EV,WORDS} from '../dist/game/ids.js'
+import {Q,S,O,PH,EV,WORDS} from '../dist/game/ids.js'
 
 export async function shift(env,hands,{mode='career',shots}={}){
   const page=await env.browser.newPage({viewport:shots?{width:1200,height:720}:{width:480,height:288}}),faults=errors(page)
   const names=Object.fromEntries(Object.entries(Q).map(([k,n])=>[n,k]))
-  const read=()=>page.evaluate(S=>{const {id,v}=look();return {id,phase:v[S.PHASE],served:v[S.SERVED],lost:v[S.FAILURES],arrivals:v[S.ARRIVALS],ui:v[S.UI],scans:v[S.SCANS],tips:v[S.TIPS],patience:v[S.PATIENCE],incident:v[S.INCIDENT],given:v[S.GIVEN]+v[S.PENNIES]}},S)
+  const read=()=>page.evaluate(S=>{const {id,v}=look();return {id,phase:v[S.PHASE],served:v[S.SERVED],lost:v[S.FAILURES],arrivals:v[S.ARRIVALS],ui:v[S.UI],scans:v[S.SCANS],tips:v[S.TIPS],patience:v[S.PATIENCE],incident:v[S.INCIDENT],given:v[S.GIVEN]+v[S.PENNIES],cooking:v[S.PROGRESS]}},S)
   let last=''
   try{
     await page.addInitScript(()=>localStorage.setItem('bloodmart/1/trained','1'))
@@ -41,6 +41,53 @@ export async function shift(env,hands,{mode='career',shots}={}){
     console.log('✓ A whole '+mode+' shift with '+(hands?'bare hands':'controllers')+', '+end.served+' of '+end.arrivals+' served, '+Math.round((Date.now()-began)/1000)+'s')
   }catch(error){console.error(faults,last);throw error}
   finally{await page.close()}
+}
+// Hold a can clear of the glass, point the reader in the other hand at it
+// twice, bag it without letting go, then pay for the two-item order.
+export async function twoHands(env,hands){
+  const page=await env.browser.newPage({viewport:{width:640,height:384}}),faults=errors(page)
+  try{
+    await page.addInitScript(()=>localStorage.setItem('bloodmart/1/trained','1'))
+    await page.addInitScript({content:iwer+';('+rig.toString()+')('+hands+');('+student.toString()+')('+JSON.stringify({Q,S,PH,WORDS})+')'})
+    await page.goto(env.url+'/play.html?mode=career')
+    await page.locator('#vr').click()
+    await page.waitForFunction(()=>window.stereo>10,null,{polling:100})
+    const result=await page.evaluate(async({S,O})=>{
+      const aim=(controller,p,target)=>{
+        controller.position.set(...p)
+        const d=p.map((x,i)=>target[i]-x)
+        const [x,y,z]=d.map(k=>k/Math.hypot(...d)),w=1-z,l=Math.hypot(y,x,w)
+        controller.quaternion.set(y/l,-x/l,0,w/l)
+      }
+      await study()
+      const can=look(),reader=[-.197,can.to[1]+.003,can.to[2]-.386]
+      aim(other,[-.3,1.37,-.24],can.from)
+      squeezeOther(1);await waitViews(30)
+      other.position.set(-.43,1.36,-.41)
+      other.quaternion.set(0,0,0,1)
+      aim(hand,[-.095,1.42,-.595],reader);await waitViews(23)
+      trigger(1);await waitViews(21)
+      const p=[.011,1.37,-.155]
+      aim(hand,p,look().from);await waitViews(32)
+      aim(hand,p,[.4,1.82,-1.7]);await waitViews(20)
+      aim(hand,p,look().from);await waitViews(34)
+      trigger(0);await waitViews(15)
+      const {v,from,to,id}=look()
+      const scanned=[id,v[O.SCANNED],v[O.SCANNED+1],v[S.SCANS],v[S.DATE_LINE]]
+      const pos=other.position
+      pos.set(...[pos.x,pos.y,pos.z].map((x,j)=>x+to[j]-from[j]))
+      await waitViews(24)
+      squeezeOther(0);await waitViews(32)
+      const bagged=look().v[O.BAGGED]
+      await study()
+      await study()
+      const end=look().v
+      return {scanned,bagged,paid:[end[S.SERVED],end[S.SCANS],end[S.SALES],end[S.CARDS]]}
+    },{S,O})
+    assert.deepEqual(result,{scanned:[Q.bag,1,0,1,329],bagged:1,paid:[1,2,614,1]})
+    assert.deepEqual(faults,[])
+    console.log('✓ Two-handed barcode, duplicate sweep, bag and card payment with '+(hands?'bare hands':'controllers'))
+  }finally{await page.close()}
 }
 // One press of a key on the fuel desk, by fingertip or trigger. Shoppers only
 // sometimes want petrol, so this one is told to.

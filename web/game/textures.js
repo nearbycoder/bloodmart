@@ -2,7 +2,7 @@ import {workGlove} from './cloth.js'
 import {laneScreens} from './express.js'
 import {cardboard,deliveryLabels} from './freight.js'
 import {Security} from './security.js'
-import {switches,lcd} from './keycaps.js'
+import {switches,lcd,padHint} from './keycaps.js'
 import {S,L,O,I} from './ids.js'
 import {products} from '../content/catalog.mjs'
 import {labels,locations,decorations} from '../content/world.mjs'
@@ -97,10 +97,11 @@ export async function makeTextures(renderer,store){
         weather=v[S.WEATHER];clock=city
         set(19,skyline(v[S.SITE],time,weather))
       }
-      const dev=[v[S.PHASE],v[S.PAID],v[S.TOTAL],v[S.BLACKOUT],v[S.OUTAGE],v[S.PUMP],v[S.PRICE_LOCK],v[S.FUEL],v[S.LOTTO],v[S.VIEW_ID],v[S.VERIFIED],v[S.LOOKUP],v[S.CODE],s.local(L.PUMPS),s.local(L.PRICE_GAS)]
+      const pad=padHint(s)
+      const dev=[pad,v[S.PHASE],v[S.PAID],v[S.TOTAL],v[S.CHANGE],v[S.GIVEN],v[S.BLACKOUT],v[S.OUTAGE],v[S.PUMP],v[S.PRICE_LOCK],v[S.FUEL],v[S.LOTTO],v[S.VIEW_ID],v[S.VERIFIED],v[S.LOOKUP],v[S.CODE],s.local(L.PUMPS),s.local(L.PRICE_GAS)]
       if(!deviceState||dev.some((t,i)=>t!==deviceState[i])){
         deviceState=dev
-        redraw(31,lcd,devices,s)
+        redraw(31,lcd,devices,s,pad)
       }
       if(s.local(L.PUMPS)>0) {
         const meters=[s.local(L.PRICE_GAS),v[S.PUMP],v[S.GALLONS],v[S.FUEL],v[S.PRICE_LOCK],v[S.BLACKOUT]]

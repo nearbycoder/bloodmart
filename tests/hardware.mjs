@@ -249,4 +249,48 @@ try{
   },click.action),[true,false,80,-1])
   await step(202)
   console.log('✓ The raccoon is visible on the counter, takes one snack and leaves')
+
+  await page.setViewportSize({width:1280,height:800})
+  await rig.location(0,{mode:0,seed:17,running:true})
+  await page.evaluate(()=>{
+    const {canvas,camera}=studio
+    canvas.width=1280;canvas.height=800
+    camera([0,1.514,.39],[0,1.514-Math.tan(.269),-.61],1.21)
+  })
+  await page.mouse.move(561,421)
+  assert.equal((await step(2)).label,'Hand scanner')
+  await page.mouse.down()
+  await step(11)
+  await page.mouse.move(334,513)
+  assert.equal((await step(3)).label,'Bag Ruckus')
+  await page.mouse.move(655,21)
+  await step(2)
+  await page.mouse.up()
+  assert.equal((await step()).action,null,'releasing over empty space must not trigger a second scan')
+  await step(35)
+  const rows=await page.evaluate(async()=>{
+    const {O}=await import('../game/ids.js')
+    const {S,store:{v}}=studio
+    return [v[O.SCANNED],v[O.SCANNED+1],v[S.SCANS],v[S.DATE_LINE]]
+  })
+  assert.deepEqual(rows,[0,1,1,249])
+  await page.mouse.move(561,421)
+  await step(2)
+  await page.mouse.down()
+  await step(2)
+  await page.mouse.up()
+  const tap=(await step()).action
+  assert.deepEqual(tap,await page.evaluate(()=>[studio.A.scan,0]),'a stationary tap still scans the next item')
+  console.log('✓ A quick release of the hand scanner leaves the other product untouched')
+  // Take the unscanned can around the glass and try to hide it in the bag.
+  await drag([[453,523],[460,355],[785,352],[825,473]])
+  const rejected=await page.evaluate(async()=>{
+    const {N,O}=await import('../game/ids.js')
+    const {S,store:{v}}=studio
+    return [v[S.NOTE]===N.needscan,v[O.SCANNED],v[O.BAGGED]]
+  })
+  assert.deepEqual(rejected,[true,0,0])
+  await page.mouse.move(453,523)
+  assert.equal((await step(2)).label,'Scan Gravebolt')
+  console.log('✓ An unscanned drop gives a warning and returns the right item to the belt')
 }finally{await rig.close()}

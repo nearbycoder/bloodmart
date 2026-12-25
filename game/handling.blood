@@ -180,13 +180,15 @@ pub fn Belt.start(mut b: Belt, i: u64, action: i32) -> bool {
 /// must still ring up the item once. Hardcore requires the back label to face
 /// the glass or the upright reader.
 pub fn crossed(a: math.Vec3, b: math.Vec3, rotation: math.Quat, wide: f32, strict: bool) -> bool {
-    let origin = v(0.0,1.068,READER_Z)
-    let motion = b.sub(a)
-    let t = saturate(origin.sub(a).dot(motion)/std.f32.max(motion.length_sq(),0.000001))
-    let near = a.lerp(b,t).sub(origin)
-    let normal = rotation.mul_vec3(math.Vec3.NEG_Z)
-    if strict && normal.z > -0.52 && normal.y > -0.58 { return false }
-    near.x.abs() < 0.121+wide && near.z.abs() < 0.138+wide && near.y > -0.101 && near.y < 0.116+wide
+    if strict {
+        let normal = rotation.mul_vec3(math.Vec3.NEG_Z)
+        if normal.z > -0.52 && normal.y > -0.58 { return false }
+    }
+    // Clip the entire frame's path to the rectangular window. Its closest
+    // point to the centre can lie outside even when a corner was crossed.
+    let beam=math.Aabb.new(v(-0.121-wide,0.967,READER_Z-0.138-wide),v(0.121+wide,1.184+wide,READER_Z+0.138+wide))
+    let entry=math.Ray.new(a,b.sub(a)).intersect_aabb(beam) ?? 2.0
+    entry<=1.0
 }
 
 pub fn in_bag(pos: math.Vec3, side: f32, wide: f32) -> bool {

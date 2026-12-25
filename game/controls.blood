@@ -29,6 +29,11 @@ pub struct Controls {
     /// Cents in a fist of pennies.
     scoop:i32=0
     reader_time:f32=0.0
+    reader_aimed:bool=false
+    reader_press:math.Vec3=math.Vec3.ZERO
+    reader_serial:i32= -1
+    reader_target:i32=0
+    reader_since:f32=0.0
     reader_origin:math.Vec3
     reader_turn:math.Quat
     bill:bxr.Entity
@@ -162,7 +167,7 @@ pub fn Game.hold(mut g:Game,mut w:bxr.World,f:bxr.input.Frame,ray:Aim,hit:Target
             let _=g.belt.start(i,A_BAG)
         } else if !g.vr && hit.key==HIT_SCANNER && !scanned {
             let _=g.belt.start(i,A_SCAN)
-        } else if g.vr && !scanned && in_bag(g.belt.phys.center(body),g.p.side,0.02) {
+        } else if !scanned && (hit.key==HIT_BAG || in_bag(g.belt.phys.center(body),g.p.side,0.02)) {
             // Nothing leaves in a bag until it has been rung up.
             g.belt.reset(i)
             let _=g.s.no(N_NEEDSCAN)
@@ -289,7 +294,8 @@ priv fn Game.pass_tender(mut g:Game,mut w:bxr.World,f:bxr.input.Frame,a:bxr.inte
 
 priv fn Game.use_reader(mut g:Game,mut w:bxr.World,a:bxr.interact.Actor,ray:Aim,hit:Target,lost:bool) {
     let c=g.controls.reader
-    let using=a.active && (a.select.held || a.grab.held)
+    let changed=g.controls.reader_serial!=g.s.v[S_SERIAL]
+    let using=!lost && !changed && a.active && (a.select.held || a.grab.held)
     let near=ray.origin.add(ray.dir.scale(0.235))
     let q=if g.vr { a.aim.rot } else { math.Quat.from_rotation_arc(math.Vec3.NEG_Z,ray.dir) }
     let pos=if g.vr { a.grip.pos } else { near.add(v(0.089*g.p.side,-0.076,0.0)) }
@@ -301,17 +307,34 @@ priv fn Game.use_reader(mut g:Game,mut w:bxr.World,a:bxr.interact.Actor,ray:Aim,
         let to=if product { hit.point } else { ray.origin.add(ray.dir.scale(0.69)) }
         w.set_shown(g.controls.lens,true)
         connect(mut w,g.controls.lens,from,to,0.0029)
-        if product && from.distance(to)<1.23 && g.time-g.controls.reader_time>0.108 {
-            let i=(hit.key-PRODUCT_HIT).to_u64()
-            if g.belt.swipe(mut g.s,mut w,i,a.hand.to_i32()) { g.controls.reader_time=g.time }
+        // Pinch aim settles over several poses as the wrist turns. Ignore
+        // rows crossed in passing before the beam rests on a barcode.
+        if g.controls.reader_target!=hit.key {
+            g.controls.reader_target=hit.key
+            g.controls.reader_since=g.time
         }
+        let read=false
+        if product {
+            g.controls.reader_aimed=true
+            let i=(hit.key-PRODUCT_HIT).to_u64()
+            let steady=!g.vr || g.time-g.controls.reader_since>=0.052
+            if steady && from.distance(to)<1.23 && g.time-g.controls.reader_time>0.108 {
+                if g.belt.swipe(mut g.s,mut w,i,a.hand.to_i32()) { g.controls.reader_time=g.time }
+            }
+            read=g.s.v[O_SCANNED+i]==1
+        }
+        w.set_color(g.controls.lens,color(if read {0x00ffae} else {RED}))
     }
-    if !using && a.active || lost {
+    if !using && a.active || lost || changed {
         g.controls.scanner= -1
         w.set_shown(g.controls.lens,false)
         w.set_pos(c,g.controls.reader_origin)
         w.set_rot(c,g.controls.reader_turn)
-        if !lost && g.time-g.controls.reader_time<0.31 && !product && (hit.key==0 || hit.key==HIT_HANDSCANNER) {
+        // The stand is empty while held, so a tap can point through it to
+        // a customer. Compare the press itself, never the background target.
+        let movement=(if g.vr {a.pinch} else {ray.dir}).distance(g.controls.reader_press)
+        if !lost && !changed && g.assisted() && !product && !g.controls.reader_aimed &&
+            g.time-g.controls.reader_time<0.31 && movement<(if g.vr {0.045f32} else {0.021f32}) {
             g.controls.mark(ray.hand,Target { key:HIT_SCANNER },true)
         }
     }
@@ -531,6 +554,10 @@ pub fn Game.handle(mut g:Game,mut w:bxr.World,f:bxr.input.Frame) {
         } else if hit.key==HIT_HANDSCANNER {
             g.controls.scanner=id
             g.controls.reader_time=g.time
+            g.controls.reader_aimed=false
+            g.controls.reader_press=if g.vr {a.pinch} else {ray.dir}
+            g.controls.reader_serial=g.s.v[S_SERIAL]
+            g.controls.reader_target=0
         } else if hit.key==HIT_CASH {
             g.pick_tender(mut w,a,ray)
             if g.vr { w.haptic(a.hand,0.23,28.0) }

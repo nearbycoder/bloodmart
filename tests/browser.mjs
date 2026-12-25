@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {environment,errors} from './support.mjs'
 import {headset} from './xr.mjs'
 import {tutorial} from './tutorial.mjs'
-import {shift,fuel,troubles} from './shift.mjs'
+import {shift,fuel,troubles,twoHands} from './shift.mjs'
 import {A,S,PH,M,I,HEAD} from '../dist/game/ids.js'
 import {Cartridge} from './cartridge.mjs'
 import {encode,decode} from '../dist/game/saves.js'
@@ -59,6 +59,11 @@ async function desktop({page,button,click,task,sheet,tick,slot}){
   await page.keyboard.press('Space')
   await task('card')
   assert.match(await page.locator('#detail').textContent(),/6\.14/)
+  await mouse.move(1093,682)
+  await page.locator('#tip').filter({hasText:/Cancel lookup/}).waitFor()
+  await mouse.click(1093,682)
+  await tick()
+  await task('card')
   await click('#action')
   await task('paid')
   await click('#action')
@@ -163,6 +168,7 @@ try{
   const run=key=>!pick.length||pick.includes(key)
   if(run('desktop'))await open({width:1440,height:900},false,desktop)
   if(run('touch'))await open({width:390,height:844},true,phone,awaitingCash())
+  if(run('checkout'))await Promise.all([twoHands(env,false),twoHands(env,true)])
   // Three pages at once. They share nothing but the static server.
   const learners={pads:[false],hands:[true],left:[true,true]}
   await Promise.all(Object.entries(learners).map(([key,args])=>(run('learn')||pick.includes(key))&&tutorial(env,...args)))

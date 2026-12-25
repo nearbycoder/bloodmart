@@ -158,7 +158,8 @@ export function student({Q,S,PH,WORDS}){
       await waitViews(60)
       trigger(0);squeezeOther(0)
       other.position.set(-.3,1.05,-.2);await waitViews(6)
-    }else if(is('judge')&&v[S.AGE]<21)await click([from[0]-(v[S.LEFT]?-.128:.128),from[1],from[2]])
+    }else if(is('wait'))await waitViews(12)
+    else if(is('judge')&&(v[S.AGE]<21||v[S.CARD_EXPIRED]))await click([from[0]-(v[S.LEFT]?-.128:.128),from[1],from[2]])
     else await click(from)
     await waitViews(8)
   }

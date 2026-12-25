@@ -73,6 +73,15 @@ test "a fast sweep hits the barcode beam and the accessible path ends inside the
     assert s.v[S_SCANS] == 2
 }
 
+test "a diagonal swipe can cross the near corner without crossing the centre" {
+    let a=v(-0.180,1.068,-0.388)
+    let b=v(-0.090,1.068,-0.298)
+    assert crossed(a,b,math.Quat.IDENTITY,0.006,false)
+    assert crossed(b,a,math.Quat.IDENTITY,0.006,false)
+    assert !crossed(a,v(-0.150,1.068,-0.358),math.Quat.IDENTITY,0.006,false)
+    assert !crossed(a,b,yaw(PI),0.006,true)
+}
+
 test "stocking pins one actual unit to a shelf in this branch, even after a reload" {
     let w=bxr.World.new()
     let k=Kit.new(mut w)

@@ -5,7 +5,7 @@ import {products,stations} from '../content/catalog.mjs'
 import {denominations} from '../content/rules.mjs'
 import {events} from '../content/world.mjs'
 import {money} from './ink.js'
-import {keyLabel,keyAction} from './keycaps.js'
+import {keyLabel,keyAction,pendingFuel} from './keycaps.js'
 import {posClick} from './screens.js'
 import {verdict} from './coach.js'
 
@@ -116,7 +116,7 @@ function press(s,key,option,u,y) {
     const order=lane(s,key===HIT.window)
     return order.cmd??['ui',key===HIT.kiosk?'kiosk':'drive']
   }
-  if(key===HIT.pump)return task.kind==='fuel'?[A.pump,option]:['ui','fuel']
+  if(key===HIT.pump)return pendingFuel(s)?[A.pump,option]:['ui','fuel']
   if(key===HIT.mop||key===HIT.spill)return [A.mop]
   if(key===HIT.trash)return [A.trash]
   if(key===HIT.door)return [A.teleport,v[S.ZONE]===5?1:5]

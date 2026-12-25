@@ -152,6 +152,8 @@ pub fn Sim.ready_to_pay(mut s: Sim) -> bool {
 pub fn Sim.finish_sale(mut s: Sim) -> bool {
     let total = s.v[S_TOTAL]
     let h = s.here()
+    s.v[S_LOOKUP] = 0
+    s.v[S_CODE] = 0
     s.v[S_ACCEPTED] = 1
     s.v[S_PAID] = 1
     s.v[S_PHASE] = PH_RECEIPT
@@ -159,7 +161,7 @@ pub fn Sim.finish_sale(mut s: Sim) -> bool {
     s.v[S_SALES] = safe_add(s.v[S_SALES], total)
     s.v[S_LAST_SALE] = total
     s.v[S_LAST_CHANGE] = s.v[S_CHANGE]
-    if s.v[S_METHOD] == PAY_CARD { s.v[S_CARDS] += 1 }
+    if s.v[S_METHOD] == PAY_CARD && total > 0 { s.v[S_CARDS] += 1 }
     else { s.v[h + L_TILL] = safe_add(s.v[h + L_TILL], total) }
     s.v[h + L_REVENUE] = safe_add(s.v[h + L_REVENUE], total)
     let cost = s.v[S_GALLONS] * 279 + s.v[S_TAX]
@@ -190,7 +192,10 @@ pub fn Sim.finish_sale(mut s: Sim) -> bool {
 
 pub fn Sim.pay(mut s: Sim, action: i32, x: i32) -> bool {
     if !s.ready_to_pay() { return false }
-    if s.v[S_TOTAL] == 0 { return s.finish_sale() }
+    if s.v[S_TOTAL] == 0 {
+        if action != A_CASH && action != A_TAP { return s.no(N_NODUE) }
+        return s.finish_sale()
+    }
     if action == A_SWITCHCASH && s.v[S_METHOD] == PAY_CARD && s.v[S_OUTAGE] == 1 {
         s.v[S_METHOD] = PAY_CASH
         s.total()
