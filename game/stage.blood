@@ -61,7 +61,9 @@ pub fn Game.new(mut w: bxr.World, k: Kit, move s: Sim) -> Game {
     let treasure=Treasure.new(mut w,k,p.side)
     let desk=Keepsakes.new(mut w,k,mut p)
     let heard=s.v[S_SIGNAL]
-    Game { s:move s,k,bandit,p:move p,people:move people,leaving:move leaving,belt:move belt,controls:move controls,coach:move coach,treasure:move treasure,desk:move desk,heard,panel,bubble,focus }
+    // A restored receipt has already tossed its coins and pinned its photo.
+    let paid_out=s.v[S_PAID]==1
+    Game { s:move s,k,bandit,p:move p,people:move people,leaving:move leaving,belt:move belt,controls:move controls,coach:move coach,treasure:move treasure,desk:move desk,heard,paid_out,panel,bubble,focus }
 }
 
 pub fn setup(mut w: bxr.World) -> Game {

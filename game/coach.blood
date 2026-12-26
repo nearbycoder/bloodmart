@@ -132,10 +132,17 @@ priv fn Game.shelving(g:Game,w:bxr.World,head:math.Vec3) -> Cue {
         if station>2 { station=0 }
         let zone=if station==1 {2} else if station==2 {9} else {1}
         let at=g.belt.phys.center(g.belt.items[CASE_ROW].body)
-        return g.errand(head,zone,carry(Q_STOCK,at,g.shelf_for(sku,station,g.zone_at(zone)),s.v[S_BOX_QTY]))
+        let space=s.limit()-s.v[s.here()+I_SHELF+sku.to_u64()]
+        let left=std.num.min(space,s.v[S_BOX_QTY])
+        if s.v[S_MODE]==M_STOCK { left=std.num.min(left,s.v[S_GOAL]-s.v[S_STOCKED]) }
+        if s.v[S_PHASE]==PH_EMPTY && !s.training() { left=1 }
+        return g.errand(head,zone,carry(Q_STOCK,at,g.shelf_for(sku,station,g.zone_at(zone)),left))
     }
     let want=s.v[S_STOCK_TASK]
     if want<0 { return Cue {} }
+    if !s.fresh(want.to_u64()) || s.v[s.here()+I_BACK+want.to_u64()]==0 {
+        return g.errand(head,0,press(Q_FIX,g.find(HIT_YES)))
+    }
     let at=g.find(HIT_STOCK)
     let glow=math.Vec3.ZERO
     for c in g.p.cases { if c.item==want { at=g.p.spots[c.spot].p; glow=g.p.spots[c.spot].half } }
@@ -151,7 +158,7 @@ priv fn Game.trouble(g:Game,w:bxr.World,head:math.Vec3) -> Cue {
     if ev==EV_SPILL || ev==EV_INSPECTION && s.v[S_SPILL]>0 {
         return g.errand(head,8,carry(Q_MOP,mop_grip(),spill_at().add(v(0.0,0.1,0.0)),s.v[S_SPILL]))
     }
-    if ev==EV_TRASH || ev==EV_INSPECTION && s.v[S_TRASH]>0 {
+    if ev==EV_TRASH || ev==EV_INSPECTION && s.v[S_TRASH]>0 && s.stale_count()==0 {
         let bin=waste_at().add(v(0.0,0.72,0.0))
         return g.errand(head,8,carry(Q_TRASH,bin,bin.add(v(0.0,0.5,0.0))))
     }
@@ -184,7 +191,10 @@ pub fn Game.next_cue(g:Game,w:bxr.World,head:math.Vec3) -> Cue {
     }
     if phase==PH_CLOSE { return g.errand(head,0,press(Q_CLOSE,sign)) }
     if phase==PH_EMPTY {
-        if !s.training() { return Cue {} }
+        if !s.training() {
+            if s.v[S_STOCK_TASK]<0 { return g.errand(head,0,press(Q_NEXT,yes)) }
+            return g.shelving(w,head)
+        }
         if s.v[S_SPILL]>0 { return g.errand(head,8,carry(Q_MOP,mop_grip(),spill_at().add(v(0.0,0.1,0.0)),s.v[S_SPILL])) }
         return g.shelving(w,head)
     }

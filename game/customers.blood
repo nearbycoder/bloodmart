@@ -35,12 +35,16 @@ pub fn Sim.ahead(mut s: Sim, n:i32, previous:i32) -> i32 {
     next
 }
 
-pub fn Sim.may_sell(s: Sim, id: u64) -> bool {
-    if s.v[s.here() + I_SHELF + id] == 0 || !s.fresh(id) || !s.listed(id) { return false }
+pub fn Sim.on_menu(s: Sim, id: u64) -> bool {
+    if !s.listed(id) { return false }
     let mode = s.v[S_MODE]
     if (mode == M_CASHIER || mode == M_RUSH || mode == M_ASMR || mode == M_GAS) && P_STATION[id] > 2 { return false }
     if (mode == M_ASMR || mode == M_RUSH) && P_AGE[id] > 0 { return false }
     true
+}
+
+pub fn Sim.may_sell(s: Sim, id: u64) -> bool {
+    s.v[s.here() + I_SHELF + id] > 0 && s.fresh(id) && s.on_menu(id)
 }
 
 pub fn Sim.product_for(mut s: Sim, favorite: i32, exact: bool) -> i32 {
@@ -82,6 +86,7 @@ pub fn Sim.unreserve(mut s: Sim, i: u64) {
     let id = s.v[O_SKU + i].to_u64()
     if s.v[h + I_SHELF + id] < s.limit() { s.v[h + I_SHELF + id] += 1 }
     else { s.v[h + I_BACK + id] += 1 }
+    if s.v[S_BOX_ID] == id.to_i32() { s.sync_case() }
     s.take_out(i)
     s.v[O_AMOUNT + i] = 0
     s.v[O_SCANNED + i] = 1
@@ -89,9 +94,33 @@ pub fn Sim.unreserve(mut s: Sim, i: u64) {
     s.v[O_COOKED + i] = 1
 }
 
+/// Clear the quote, tender and anything still in the clerk's hands. Neither
+/// the shift's purchases nor the order number belong to this one shopper.
+pub fn Sim.clear_cart(mut s: Sim) {
+    let serial = s.v[S_SERIAL]
+    let spend = s.v[S_SPEND]
+    for i in S_SHOPPER..S_INCIDENT { s.v[i] = 0 }
+    for i in O_SKU..HEAD { s.v[i] = 0 }
+    s.v[S_SPEND] = spend
+    s.v[S_SERIAL] = serial
+    s.v[S_SHOPPER] = -1
+    s.v[S_PROBLEM] = -1
+    s.v[S_FLAGGED] = 0
+    s.v[S_BASKET] = 0
+    s.v[S_LOOKUP] = 0
+    s.v[S_CODE] = 0
+    s.v[S_SAMPLE] = 0
+    s.v[S_MACHINE] = -1
+    s.v[S_PROCESS] = 0
+    s.v[S_PROGRESS] = 0
+    s.v[S_PROCESS_TIME] = 0
+}
+
 pub fn Sim.release_cart(mut s: Sim) {
     if s.v[S_PAID] == 0 {
         for i in 0..s.v[S_LINES].to_u64() { s.unreserve(i) }
+        s.clear_cart()
+        return
     }
     s.v[S_SAMPLE]=0
     s.v[S_MACHINE] = -1
@@ -128,17 +157,10 @@ pub fn Sim.arrive(mut s: Sim, customer: i32) {
     let h = s.here()
     let site = s.v[S_SITE].to_u64()
     let first = m == M_CAREER && s.v[S_DAY] == 1 && s.v[S_ARRIVALS] == 0
-    let serial = s.v[S_SERIAL]
-    let spend = s.v[S_SPEND]
-    s.v[S_BASKET]=0
-    for i in S_SHOPPER..S_INCIDENT { s.v[i] = 0 }
-    for i in O_SKU..HEAD { s.v[i] = 0 }
-    s.v[S_SPEND] = spend
-    s.v[S_SERIAL] = (serial + 1) % 100000000
+    s.clear_cart()
+    s.v[S_SERIAL] = (s.v[S_SERIAL] + 1) % 100000000
     s.v[S_SHOPPER] = customer
-    s.v[S_PROBLEM] = -1
-    s.v[S_SAMPLE]=0
-    s.v[S_MACHINE] = -1
+    s.v[S_STOCK_TASK] = -1
     s.v[S_GREETING] = s.roll(6000)
     s.v[S_FAREWELL] = s.roll(200)
     s.v[S_PERFECT] = 1
@@ -190,8 +212,9 @@ pub fn Sim.arrive(mut s: Sim, customer: i32) {
         }
     }
     if s.v[S_LINES] == 0 {
+        s.clear_cart()
         s.v[S_PHASE] = PH_EMPTY
-        s.v[S_SHOPPER] = -1
+        s.stock_task()
         let _ = s.tell(N_NOMORE, C_BUZZ)
         return
     }

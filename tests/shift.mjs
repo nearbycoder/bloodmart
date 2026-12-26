@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {errors} from './support.mjs'
 import {iwer,rig} from './xr.mjs'
 import {student} from './student.mjs'
-import {Q,S,O,PH,EV,WORDS} from '../dist/game/ids.js'
+import {Q,S,O,I,HEAD,SPAN,PH,EV,WORDS} from '../dist/game/ids.js'
 
 export async function shift(env,hands,{mode='career',shots}={}){
   const page=await env.browser.newPage({viewport:shots?{width:1200,height:720}:{width:480,height:288}}),faults=errors(page)
@@ -126,13 +126,18 @@ export async function troubles(env,hands){
     await page.waitForFunction(()=>window.stereo>10,null,{polling:100})
     await page.evaluate(()=>study())
     for(const [name,ev] of Object.entries(EV)){
-      const left=await page.evaluate(async({S,EV,ev})=>{
+      const left=await page.evaluate(async({S,EV,ev,base,SPAN})=>{
+        const expires=base+look().v[S.SITE]*SPAN
+        // A later inspection needs a disposal, a trip to the bin, then a
+        // final sign-off. The day-one fixture used to skip the first two.
         stage({[S.INCIDENT]:ev,[S.INCIDENT_TIME]:0,[S.CAMERA]:0,[S.KNOCKS]:0,[S.PROBLEM]:-1,[S.SPILL]:ev===EV.spill?3:0,[S.TRASH]:ev===EV.trash?1:0,
+          ...(ev===EV.inspection?{[S.DAY]:2,[expires]:1}:{}),
           [S.PATIENCE]:9000,[S.MAX_WAIT]:9000,[S.ELAPSED]:0})
         await waitViews(12)
         for(let i=0;i<9&&look().v[S.INCIDENT]===ev;i++)await study()
+        if(ev===EV.inspection&&(look().v[expires]||look().v[S.TRASH]))throw Error('inspection left stale goods or trash')
         return look().v[S.INCIDENT]
-      },{S,EV,ev})
+      },{S,EV,ev,base:HEAD+I.EXPIRES,SPAN})
       assert.notEqual(left,ev,'could not settle “'+name+'” by hand')
     }
     assert.deepEqual(faults,[])

@@ -37,6 +37,32 @@ test "a shopper reserves fresh stock and abandonment puts it back once" {
     assert s.v[s.here() + I_SHELF] == n
 }
 
+test "a walkout clears the register and puts the last unit back without leaving a stuck case" {
+    let s=Sim.new(M_CAREER,9,0,20261205)
+    let h=s.here()
+    assert s.open_shift()
+    assert s.scan(0) && s.bag(0)
+    assert s.act(A_ORDER,0,1)
+    let cost=s.v[S_SPEND]
+    assert cost>0 && s.act(A_UNPACK,0,0)
+    assert !s.act(A_STOCK,0,2)
+    assert s.v[S_NOTE]==N_TARGET
+    while s.v[h+I_SHELF]<s.limit()-1 { assert s.act(A_STOCK,0,1) }
+    let left=s.v[h+I_BACK]
+    assert s.v[S_BOX_QTY]==left && left>0
+    assert s.lookup(10) && s.lookup(4)
+    s.v[S_MAX_WAIT]=1
+    s.v[S_PATIENCE]=1
+    s.tick()
+    assert s.v[S_RECEIPT]== -1 && !s.act(A_PRINT,0,0)
+    assert s.v[h+I_SHELF]==s.limit() && s.v[h+I_BACK]==left
+    assert s.v[S_BOX_ID]== -1 && s.v[S_BOX_QTY]==0 && s.v[S_SPEND]==cost
+    assert s.v[S_LOOKUP]==0 && s.v[S_CODE]==0 && s.v[S_LINES]==0
+    assert s.v[S_TOTAL]==0 && s.v[S_TENDER]==0 && s.v[S_PRINTED]==0
+    assert s.v[S_SERVED]==0 && s.v[S_TIPS]==0 && s.v[S_PHOTOS]==0
+    assert s.next_customer() && s.v[S_SHOPPER]==4
+}
+
 test "checkout enforces scan, bag, correct tender, payment and one receipt" {
     let s = Sim.new(M_CAREER, 2, 0, 0)
     s.arrive(0)

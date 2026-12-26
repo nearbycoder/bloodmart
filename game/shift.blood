@@ -89,7 +89,10 @@ pub fn Sim.tick(mut s: Sim) {
     }
     if t % 150 == 0 { s.automate() }
     if t%5==0 {s.line_up(false);s.line_up(true)}
-    if t % 1200 == 0 && m != M_ASMR && m != M_STOCK && s.v[S_STORM] == 0 { s.v[S_WEATHER] = s.roll(3) }
+    if t % 1200 == 0 && m != M_ASMR && m != M_STOCK && s.v[S_STORM] == 0 {
+        let weather=s.roll(3)
+        if !s.tonight(NT_STORM) { s.v[S_WEATHER]=weather }
+    }
     if s.v[S_MACHINE] >= 0 {
         s.v[S_PROGRESS] += 1
         let over = s.v[S_PROGRESS] - s.v[S_PROCESS_TIME]

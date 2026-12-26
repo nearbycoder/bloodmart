@@ -98,6 +98,21 @@ pub fn valid_save(v: [i32]) -> bool {
 pub fn Sim.restore(mut s: Sim, v: [i32]) -> bool {
     if !valid_save(v) { return false }
     for i in 0..WORDS { s.v[i] = v[i] }
+    // Older saves can contain a departed shopper's quote or an open case
+    // whose final slot was filled by a return. Stock was already released.
+    if s.v[S_PHASE]==PH_RECEIPT && s.v[S_PAID]==0 {
+        if s.v[S_RECEIPT]==1 && s.v[S_PRINTED]>0 { s.v[S_PRINTED]-=1 }
+        s.clear_cart()
+        s.v[S_RECEIPT]= -1
+        s.v[S_ANGER]=1
+    }
+    s.sync_case()
+    if s.v[S_PHASE]==PH_EMPTY && !s.training() && s.v[S_STOCK_TASK]<0 {
+        let ready=false
+        for id in 0..PRODUCTS { if s.may_sell(id) { ready=true; break } }
+        if !ready { s.stock_task() }
+    }
+    if s.v[S_PHASE]==PH_OPEN && s.v[S_MODE]==M_STOCK && s.v[S_STOCK_TASK]<0 { s.stock_task() }
     s.v[S_UI] = 0
     s.v[S_PAUSE] = 0
     s.v[S_ZONE] = 0

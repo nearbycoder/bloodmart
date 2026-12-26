@@ -165,8 +165,9 @@ export async function makeTextures(renderer,store){
       }
       const number=v[S.SERIAL]*100+v[S.SHOPPER]
       if(tid!==number){tid=number;redraw(17,idCard,card,s);redraw(32,lotteryTicket,ticket,s)}
-      if(serial!==(v[S.RECEIPT]?-2:number)){
-        serial=v[S.RECEIPT]?-2:number
+      const printed=v[S.RECEIPT]===1&&v[S.PAID]?number:-2
+      if(serial!==printed){
+        serial=printed
         redraw(18,printReceipt,tape,s)
       }
     }

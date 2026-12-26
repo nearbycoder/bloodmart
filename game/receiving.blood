@@ -43,6 +43,21 @@ pub fn Sim.rack(mut s:Sim,side:i32) -> bool {
         index=(index+PRODUCTS.to_i32()+side)%PRODUCTS.to_i32()
     }
     s.v[S_RACK]=index
+    // While browsing, point the stock clerk at a usable case on this page.
+    // An open carton and the scripted training task keep their own targets.
+    if s.v[S_BOX_ID]<0 && (s.v[S_MODE]==M_STOCK || s.v[S_PHASE]==PH_EMPTY && !s.training() && s.v[S_STOCK_TASK]>=0) {
+        let bins=s.bins()
+        for j in 0..BINS {
+            let sku=bins[(10+j)%BINS]
+            if sku<0 { continue }
+            let id=sku.to_u64()
+            if s.on_menu(id) && s.fresh(id) && s.v[s.here()+I_SHELF+id]<s.limit() {
+                s.v[S_STOCK_TASK]=sku
+                s.v[S_SELECTED]=sku
+                break
+            }
+        }
+    }
     s.tell(N_CATALOG,C_CRATE)
 }
 

@@ -54,6 +54,7 @@ pub fn Sim.random_event(mut s: Sim) {
 }
 
 pub fn Sim.resolve(mut s: Sim, ev: i32) -> bool {
+    if s.v[S_PHASE] == PH_REPORT { return s.no(N_CLOCK) }
     if ev < 0 || ev != s.v[S_INCIDENT] { return s.no(N_NOEVENT) }
     let fx = C_TAP
     if ev == EV_SPILL && s.v[S_SPILL] > 0 { return s.clean(A_MOP) }
@@ -86,14 +87,14 @@ pub fn Sim.clean(mut s: Sim, a: i32) -> bool {
         if s.v[S_SPILL] == 0 && !s.freeplay() && s.v[S_MODE] != M_DAILY { return s.no(N_CLEAN) }
         s.v[S_SPILL] = std.num.max(0, s.v[S_SPILL] - 1)
         if s.v[S_SPILL] > 0 { return s.tell(N_CLEANING, C_MOP) }
-        s.v[S_TIDIED] += 1
+        if s.v[S_PHASE]!=PH_REPORT { s.v[S_TIDIED] += 1 }
         if s.v[S_INCIDENT] == EV_SPILL { let _ = s.resolve(EV_SPILL) }
         s.school()
         return s.tell(N_SPILL, C_MOP)
     }
     if s.v[S_TRASH] == 0 { return s.no(N_CLEAN) }
     s.v[S_TRASH] = 0
-    s.v[S_TIDIED] += 1
+    if s.v[S_PHASE]!=PH_REPORT { s.v[S_TIDIED] += 1 }
     if s.v[S_INCIDENT] == EV_TRASH { let _ = s.resolve(EV_TRASH) }
     s.tell(N_TRASH, C_TRASH)
 }

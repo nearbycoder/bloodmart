@@ -92,20 +92,29 @@ export function guide(store) {
     mode===M.daily?challenge(store).description:m.description,[A.open])
   if(phase===PH.report)return task('report','Next shift','Shift complete','See how you did.',['ui','report'])
   if(phase===PH.close)return task('close','Close store','Last call',event?'One incident remains. Resolve it to protect your rating.':'Flip the sign and cash out.',[A.close])
-  if(phase===PH.empty&&!training)return task('empty','Restock','Out of stock','Unpack and stock fresh goods. Then call another shopper.',['ui','stock'],['Try again',A.next])
-  if(mode===M.stock||training&&phase===PH.empty){
-    const id=v[S.STOCK_TASK]
+  const empty=phase===PH.empty&&!training
+  if(empty&&v[S.STOCK_TASK]<0)return task('empty','Call shopper','Back in stock','A fresh item is on the shelf.',[A.next],['Stockroom','ui','stock'])
+  if(mode===M.stock||phase===PH.empty){
+    const id=v[S.BOX_ID]>=0&&v[S.BOX_QTY]?v[S.BOX_ID]:v[S.STOCK_TASK]
     if(id<0)return task('stock','Stockroom','Shelf check','Replenish empty shelves.',['ui','stock'])
     const cmd=stockFor(store,id),station=products[id].station
-    const verb=cmd[0]===A.unpack?'Unpack case':cmd[0]===A.order?'Order case':cmd[0]===A.discard?'Discard stale':'Stock '+stationNames[station<3?station:0]
+    if(cmd[0]===A.discard)return task('stock','Discard stale','Out of fresh stock','Remove '+stale(store)+' expired units.',cmd)
+    if(cmd[0]===A.order){
+      if(!empty)return task('stock','Order case',brand(store,id),'No cases left. Order four more units.',cmd)
+      const free=mode===M.sandbox||mode===M.asmr,cost=free?0:store.quote(id).cost
+      const balance=store.local(L.OWNED)?v[S.CASH]:store.local(L.TILL)
+      if(cost>balance)return task('empty','Close store','No stock left','Short on funds. Close and settle this shift.',[A.close],['Stockroom','ui','stock'])
+      return task('stock','Order one',brand(store,id),'Empty shelves. One unit costs '+money(cost)+'.',[A.order,id,1],['Stockroom','ui','stock'])
+    }
+    const verb=cmd[0]===A.unpack?'Unpack case':'Stock '+stationNames[station<3?station:0]
     const zone=cmd[0]===A.stock?([1,2,9][station]??1):3
-    return task('stock',verb,brand(store,id),products[id].flavor+' · '+v[S.STOCKED]+' of '+(training?2:goal)+' units',cmd,
+    return task('stock',verb,brand(store,id),products[id].flavor+' · '+(empty?'Stock one to reopen':v[S.STOCKED]+' of '+(training?2:goal)+' units'),cmd,
       zone===v[S.ZONE]?null:[zone===3?'Go to stockroom':'Move case',A.teleport,zone])
   }
   if(phase===PH.receipt){
     const late=v[S.RECEIPT]===-1,printed=v[S.RECEIPT]===1
     const next=goal>0&&v[S.ARRIVALS]>=goal?'End line':'Next shopper'
-    if(late)return task('late',next,'They walked out','The unpaid items went back to the shelf.',[A.next])
+    if(late)return task('late',next,'They walked out','No charge. Items returned to stock.',[A.next])
     const tip=v[S.LAST_TIP],label=tip?'Tip +'+money(tip)+' · Streak '+v[S.STREAK]:'Thank you for shopping'
     return task('paid',printed?next:'Print receipt',money(v[S.LAST_SALE])+' paid',label,
       [printed?A.next:A.print],printed?null:[next,A.next])

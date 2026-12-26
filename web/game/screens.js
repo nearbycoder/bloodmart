@@ -2,7 +2,7 @@ import {S,A,O,M,T,PH,PAY,EV} from './ids.js'
 import {people} from '../content/people.mjs'
 import {locations,modes} from '../content/world.mjs'
 import {guide,cart,chatter,tenderTypes,brand} from './guide.js'
-import {money,timeText,clock24,milk,red,dark,yellow,aqua,display,slab,mono,condensed,type,random,panel,dot,polygon,barcode} from './ink.js'
+import {money,clock24,milk,red,dark,yellow,aqua,display,slab,mono,condensed,type,random,panel,dot,polygon,barcode} from './ink.js'
 
 const list='#132b36', bg='#0b1e28',mint='#9dffce',paper='#fdf2dc'
 const dense='#16303d'
@@ -22,7 +22,12 @@ export function pointOfSale(c,store,logo,notice='',warn=false) {
     c.save();c.transform(1,0,-.129,1,10,0);type(c,'BLOODMART',83,39,45,paper,slab,346,'left');c.restore()
     type(c,clock24(v[S.TIME_OF_DAY]),739,39,47,milk,mono,164,'right')
   }
-  if(closed||stocked||phase===PH.empty) {
+  if(task.kind==='late'){
+    c.fillStyle=list;c.fillRect(18,94,732,305)
+    type(c,'ORDER '+String(v[S.SERIAL]).padStart(5,'0')+'   /   WALKOUT',384,151,42,yellow,mono,652)
+    type(c,'NO CHARGE',384,237,86,milk,display,640)
+    type(c,'Unpaid items returned to stock',384,333,48,mint,condensed,652)
+  }else if(closed||stocked||phase===PH.empty) {
     c.fillStyle=list;c.fillRect(18,94,732,291)
     type(c,closed?'LANE 01':stocked?'STOCK LOG':'STOCK ALERT',384,146,48,mint,mono,659)
     type(c,closed?modes[v[S.MODE]].name.toUpperCase():task.title.toUpperCase(),384,227,79,milk,display,652)
@@ -100,23 +105,28 @@ export function idCard(c,store,logo) {
 export function printReceipt(c,store) {
   const {v}=store
   c.fillStyle='#f9f3dd';c.fillRect(0,0,360,648)
-  type(c,'BLOODMART',180,64,52,dark,slab,312)
-  type(c,locations[v[S.SITE]].name,180,106,22,dark,mono,284)
-  type(c,'#'+String(v[S.SERIAL]).padStart(5,'0')+'     '+timeText(v[S.TIME_OF_DAY]),180,144,18,dark,mono,300)
-  const rows=cart(store).map(line=>[line.name,line.price])
-  if(v[S.FUEL])rows.push(['Fuel',v[S.FUEL]])
-  if(v[S.LOTTO])rows.push(['Lottery',200])
+  if(!v[S.PAID]||v[S.RECEIPT]!==1)return
+  type(c,'BLOODMART',180,44,52,dark,slab,312)
+  type(c,locations[v[S.SITE]].name,180,86,22,dark,mono,284)
+  type(c,'SHIFT '+v[S.DAY]+'    #'+String(v[S.SERIAL]).padStart(5,'0'),180,119,19,dark,mono,300)
+  const rows=cart(store).filter(line=>line.price>0).map(line=>[line.name,line.price])
+  if(v[S.FUEL])rows.push(['Pump '+v[S.PUMP],v[S.FUEL]])
+  if(v[S.LOTTO]===2)rows.push(['Lottery',200])
   if(v[S.DISCOUNT])rows.push(['Promo',-v[S.DISCOUNT]])
   rows.push(['Tax',v[S.TAX]])
-  rows.forEach(([name,due],i)=>{
-    type(c,name,18,190+32*i,21,dark,mono,206,'left')
-    type(c,money(due),342,190+32*i,21,dark,mono,104,'right')
-  })
-  c.fillStyle=dark;c.fillRect(22,447,316,3)
-  type(c,'TOTAL',21,485,29,dark,mono,101,'left')
-  type(c,money(v[S.TOTAL]),338,485,36,dark,mono,193,'right')
-  barcode(c,49,531,262,51,'770'+v[S.SERIAL])
-  type(c,'SEE YOU TOMORROW',180,610,19,dark,mono)
+  const line=(name,due,y)=>{
+    type(c,name,18,y,21,dark,mono,206,'left')
+    type(c,money(due),342,y,21,dark,mono,104,'right')
+  }
+  rows.forEach(([name,due],i)=>line(name,due,160+30*i))
+  c.fillStyle=dark;c.fillRect(18,391,324,3)
+  type(c,'TOTAL',18,425,29,dark,mono,101,'left')
+  type(c,money(v[S.TOTAL]),342,425,36,dark,mono,193,'right')
+  line(v[S.TOTAL]?tenderTypes[v[S.METHOD]].toUpperCase():'NO CHARGE',v[S.TENDER],465)
+  if(v[S.METHOD]===PAY.cash&&v[S.TOTAL])line('Change',v[S.CHANGE],495)
+  if(v[S.LAST_TIP])line('Service tip',v[S.LAST_TIP],525)
+  barcode(c,49,553,262,43,'770'+v[S.SERIAL])
+  type(c,'SEE YOU TOMORROW',180,619,19,dark,mono)
 }
 export const cameraNames=['TILL','ENTRY','AISLES','FREEZER']
 export function camera(c,store,t,image){

@@ -19,6 +19,43 @@ test "no two nights in a row share an excuse" {
     for i in 1..NIGHTS { assert (seen&bit(i))!=0 }
 }
 
+test "an adjusted night cannot repeat tomorrow or change after visiting a store" {
+    let s=Sim.new(M_CAREER,9,0,20261227)
+    for _ in 0..40u64 {
+        let last=s.v[S_TONIGHT]
+        s.v[S_PHASE]=PH_REPORT
+        assert s.advance()
+        assert last!=s.v[S_TONIGHT]
+        let goal=s.v[S_GOAL]
+        assert s.act(A_VISIT,0,0)
+        assert goal==s.v[S_GOAL]
+    }
+    s.v[S_TONIGHT]=NT_STORM
+    s.v[S_WEATHER]=2
+    assert s.open_shift()
+    for _ in 0..5u64 {
+        s.v[S_ELAPSED]=1199
+        s.tick()
+        assert s.v[S_WEATHER]==2
+    }
+}
+
+test "a restored paid order fills the jar and pins the photo without replaying the award" {
+    let w=bxr.World.new()
+    let g=setup(mut w)
+    let eye=v(0.0,1.5,0.0)
+    assert g.s.open_shift()
+    for i in 0..2i32 { assert g.s.scan(i) && g.s.bag(i) }
+    assert g.s.act(A_TAP,0,0) && g.s.act(A_PRINT,0,0)
+    g.update_line(mut w,eye,0.01)
+    assert !g.desk.pinned && g.treasure.next>0
+    g.rebuild(mut w)
+    g.update_line(mut w,eye,0.01)
+    g.treasure.fly(mut w,g.p.side,g.s.v[S_TIPS],0.01,eye)
+    assert g.desk.pinned && g.treasure.next==0
+    assert g.s.v[S_PHOTOS]==1 && g.treasure.level==72
+}
+
 test "patience and care fill the jar" {
     let s=Sim.new(M_CAREER,41,0,20261224)
     s.v[S_MAX_WAIT]=100

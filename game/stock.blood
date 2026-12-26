@@ -1,18 +1,52 @@
 namespace bloodmart
 
 pub fn Sim.stock_task(mut s: Sim) {
-    let start = s.roll(PRODUCTS.to_i32()).to_u64()
+    let start = if s.v[S_MODE]==M_STOCK { s.roll(PRODUCTS.to_i32()).to_u64() } else { s.v[S_SELECTED].to_u64() }
     let h = s.here()
+    let supply = -1i32
+    let cheapest = 1000000i32
+    let stale = -1i32
     for j in 0..PRODUCTS {
         let id = (j + start) % PRODUCTS
-        if s.v[h + I_SHELF + id] < s.limit() && s.v[h + I_BACK + id] > 0 && s.fresh(id) {
-            s.v[S_STOCK_TASK] = id.to_i32()
-            s.v[S_RACK]=id.to_i32()
-            s.v[S_SELECTED] = id.to_i32()
-            return
+        if !s.on_menu(id) { continue }
+        if !s.fresh(id) {
+            if s.v[h+I_SHELF+id]+s.v[h+I_BACK+id]>0 { stale=id.to_i32() }
+            continue
+        }
+        if s.v[h + I_SHELF + id] >= s.limit() { continue }
+        if s.v[h + I_BACK + id] > 0 {
+            supply=id.to_i32()
+            break
+        }
+        // When every case is gone, offer an affordable delivery. The clerk
+        // still has to confirm it and shelve the goods.
+        let cost=s.cost(id)
+        if cost<cheapest && s.available(id) {
+            supply=id.to_i32()
+            cheapest=cost
         }
     }
-    s.v[S_STOCK_TASK] = -1
+    if supply<0 { supply=stale }
+    s.v[S_STOCK_TASK]=supply
+    if supply>=0 {
+        s.v[S_RACK]=supply
+        s.v[S_SELECTED]=supply
+    } else if s.v[S_MODE]==M_STOCK && s.v[S_PHASE]==PH_OPEN {
+        s.v[S_PHASE]=PH_CLOSE
+    }
+}
+
+/// The open case represents BACK, including any units returned from the till.
+pub fn Sim.sync_case(mut s: Sim) {
+    if s.v[S_BOX_ID]<0 { return }
+    let id=s.v[S_BOX_ID].to_u64()
+    let h=s.here()
+    s.v[S_BOX_QTY]=s.v[h+I_BACK+id]
+    if s.v[S_BOX_QTY]<=0 || s.v[h+I_SHELF+id]>=s.limit() || !s.fresh(id) {
+        s.v[S_BOX_ID] = -1
+        s.v[S_BOX_QTY] = 0
+        s.v[S_STOCK_STAGE] = 0
+    }
 }
 
 pub fn Sim.stale_count(s: Sim) -> i32 {
@@ -45,8 +79,9 @@ pub fn Sim.dispose_stale(mut s: Sim) -> bool {
     for i in 0..PRODUCTS { total += s.discard(i) }
     if total == 0 { return s.no(N_FRESH) }
     s.v[S_LAST_QTY] = total
-    s.v[S_TIDIED] += 1
+    if s.v[S_PHASE]!=PH_REPORT { s.v[S_TIDIED] += 1 }
     s.v[S_TRASH] = std.num.min(6, s.v[S_TRASH] + 1)
+    if s.v[S_STOCK_TASK]>=0 && s.v[s.here()+I_BACK+s.v[S_STOCK_TASK].to_u64()] == 0 { s.stock_task() }
     s.tell(N_DISCARD, C_TRASH)
 }
 
@@ -65,7 +100,12 @@ pub fn Sim.deliver(mut s: Sim, id: u64, requested: i32) -> bool {
         if s.v[h + L_TILL] < cost { return s.no(N_TILL) }
         s.v[h + L_TILL] -= cost
     }
-    s.v[S_SPEND] = safe_add(s.v[S_SPEND], cost)
+    // The delivery goes to the branch even between shifts. Its closed
+    // report must still match the goals and bonuses already paid out.
+    if s.v[S_PHASE]!=PH_REPORT {
+        s.v[S_SPEND] = safe_add(s.v[S_SPEND], cost)
+        s.v[S_ORDERS] += 1
+    }
     let total = s.v[h + I_SHELF + id] + s.v[h + I_BACK + id]
     if total == 0 {
         let cold = if s.has(2) && (P_STATION[id] == 1 || P_STATION[id] == 2) { 3 } else { 0 }
@@ -76,7 +116,6 @@ pub fn Sim.deliver(mut s: Sim, id: u64, requested: i32) -> bool {
     s.v[h + I_SHIPPED + id] += amount
     s.v[S_LAST_QTY] = amount
     s.v[S_LAST_PRICE] = cost
-    s.v[S_ORDERS] += 1
     s.v[S_SELECTED] = id.to_i32()
     s.v[S_RACK]=id.to_i32()
     if s.v[S_BOX_ID]==id.to_i32() {s.v[S_BOX_QTY]=s.v[h+I_BACK+id]}
@@ -88,7 +127,7 @@ pub fn Sim.move_stock(mut s: Sim, id: u64) -> bool {
     if !s.listed(id) || !s.fresh(id) || s.v[h + I_BACK + id] < 1 || s.v[h + I_SHELF + id] >= s.limit() { return false }
     s.v[h + I_BACK + id] -= 1
     s.v[h + I_SHELF + id] += 1
-    if s.v[S_BOX_ID] == id.to_i32() { s.v[S_BOX_QTY] = s.v[h + I_BACK + id] }
+    if s.v[S_BOX_ID] == id.to_i32() { s.sync_case() }
     true
 }
 
@@ -128,20 +167,20 @@ pub fn Sim.stock_action(mut s: Sim, action: i32, chosen: i32, qty: i32) -> bool 
     let station = if P_STATION[id] <= 2 { P_STATION[id] } else { 0 }
     if qty != station { return s.no(N_TARGET) }
     if !s.move_stock(id) { return s.no(N_FAIL) }
-    s.v[S_LAST_SKU] = chosen
     s.v[S_LAST_QTY] = 1
-    s.v[S_STOCKED] += 1
-    if s.v[S_BOX_QTY] <= 0 || s.v[h + I_SHELF + id] >= s.limit() {
-        s.v[S_BOX_ID] = -1
-        s.v[S_BOX_QTY] = 0
-        s.v[S_STOCK_STAGE] = 0
+    if s.v[S_PHASE]!=PH_REPORT {
+        s.v[S_LAST_SKU] = chosen
+        s.v[S_STOCKED] += 1
+    }
+    if s.v[S_PHASE]==PH_EMPTY && !s.training() && s.may_sell(id) {
+        s.v[S_STOCK_TASK] = -1
     }
     if s.v[S_MODE] == M_STOCK {
         if s.v[S_STOCKED] >= s.v[S_GOAL] && s.v[S_PHASE] == PH_OPEN {
             s.v[S_PHASE] = PH_CLOSE
             return s.tell(N_STOCKGOAL, C_TILL)
         }
-        if s.v[S_STOCK_TASK] == chosen && s.v[S_BOX_ID]<0 { s.stock_task() }
+        if s.v[S_BOX_ID]<0 { s.stock_task() }
     }
     s.school()
     s.tell(N_STOCK, if station == 0 { C_THUD } else { C_GLASS })

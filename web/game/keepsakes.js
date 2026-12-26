@@ -1,6 +1,6 @@
 // The printed side of the clerk's own things: the clipboard, the radio's face,
 // the tip jar's label. The same words are read out in the shift report.
-import {S,M} from './ids.js'
+import {S,M,PH} from './ids.js'
 import {goals as kinds} from '../content/rules.mjs'
 import {nights,modes} from '../content/world.mjs'
 import {people} from '../content/people.mjs'
@@ -21,7 +21,8 @@ const asks={
 export function duties(s){
   return s.goals().map(({kind,target,value})=>{
     const key=kinds[kind],cash=key==='tips',shown=Math.min(value,target)
-    return {key,brief:briefs[key],text:asks[key](target),target,value,done:value>=target,count:cash?money(shown):shown+' / '+target}
+    const missed=key==='line'&&s.v[S.ARRIVALS]-value>Number(s.v[S.PHASE]===PH.open)
+    return {key,brief:briefs[key],text:asks[key](target),target,value,done:value>=target,count:missed?'Missed':cash?money(value):shown+' / '+target}
   })
 }
 export function occasion(s){

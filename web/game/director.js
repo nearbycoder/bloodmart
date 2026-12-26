@@ -3,7 +3,7 @@
 import {S,L,A,I,O,M,PH,HIT,N,C} from './ids.js'
 import {events} from '../content/world.mjs'
 import {products} from '../content/catalog.mjs'
-import {guide,brand,noteNames} from './guide.js'
+import {guide,brand,noteNames,stationNames} from './guide.js'
 import {page,siteDefault,access} from './panels.js'
 import {hitAction} from './bindings.js'
 import {decode} from './saves.js'
@@ -286,6 +286,9 @@ export class Director {
       if(note===N.scan||note===N.bag){
         const id=v[S.LAST_SKU]
         if(!this.page&&!r.vr)this.hud.stamp(brand(s,id),note)
+      }else if(note===N.target&&v[S.BOX_ID]>=0){
+        const id=v[S.BOX_ID],station=products[id].station
+        this.notice(brand(s,id)+(station===1||station===2?' goes in the '+stationNames[station]:' goes on the shelf'),true)
       }else if(!quiet.has(note)&&noteNames[note])this.notice(noteNames[note],v[S.SOUND]===C.buzz)
     }
     if(this.tallied!==s.rev){

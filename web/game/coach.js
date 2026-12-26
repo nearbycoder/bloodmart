@@ -26,11 +26,15 @@ export function verdict(s){
   if(phase===PH.closed)return ask('Ready?',task.title,['Open store',A.open])
   if(phase===PH.report)return ask('Shift complete','The report is in your shift book',['Next shift',A.start])
   if(phase===PH.close)return ask('Last call','Flip the sign and cash out',['Close store',A.close])
-  if(phase===PH.empty||v[S.MODE]===M.stock)return ask(task.title,task.detail)
+  if(phase===PH.empty||v[S.MODE]===M.stock){
+    const confirm=[A.next,A.order,A.discard,A.close].includes(task.cmd[0])
+    return ask(task.title,task.detail,confirm?[task.verb,...task.cmd]:null)
+  }
   if(phase===PH.receipt)return task.kind==='late'?ask('They walked out','Nothing was paid',['Next person',A.next]):
     ask('Paid '+money(v[S.LAST_SALE]),'Hand over the receipt',s.hands?null:['Next person',A.next])
   const ev=v[S.INCIDENT]
   if(ev>=0){
+    if(ev===EV.inspection&&task.cmd[0]===A.discard)return ask(events[ev].name,task.detail,[task.verb,A.discard])
     if(ev===EV.ghost)return v[S.CAMERA]===3?ask(events[ev].name,'The date says tomorrow',['Clear signal',A.fix,ev]):ask(events[ev].name,'Something is on camera 3',['Camera 3',A.feed,3])
     if(counterEvents.includes(ev)||ev===EV.inspection&&task.cmd[0]===A.fix)return ask(events[ev].name,'',[events[ev].action,A.fix,ev])
     return ask(events[ev].name,task.verb)
@@ -105,10 +109,11 @@ export function lesson(s){
   const sku=key==='showId'?row-1:row
   const thing=products[sku]
   const event=events[v[S.INCIDENT]]
+  const step=key==='fix'&&(!event||event.id===EV.inspection)?guide(s):null
   const fields={
     item:key==='prepare'?thing?.flavor:key==='showId'&&sku<0?'A lottery ticket':thing?brand(s,sku):'item',
     left:money(v[S.CHANGE]-v[S.GIVEN]),coin:coins[row]||'coin',place:article[zone]||'the register',
-    pump:v[S.PUMP],event:event?.name||'Trouble',fix:event?event.action+'.':'',
+    pump:v[S.PUMP],event:step?.title||event?.name||'Trouble',fix:step?step.verb+'.':event?event.action+'.':'',
     count:key==='stock'?(row===1?'Last one.':row+' to go.'):''
   }
   const fill=line=>line.replace(/\{(\w+)\}/g,(_,name)=>fields[name]??'')

@@ -248,6 +248,7 @@ pub fn Sim.pay(mut s: Sim, action: i32, x: i32) -> bool {
 
 pub fn Sim.till(mut s: Sim, a: i32, x: i32, y: i32) -> bool {
     if s.v[S_PHASE] == PH_RECEIPT && a == A_PRINT {
+        if s.v[S_PAID] != 1 || s.v[S_RECEIPT] < 0 { return s.no(N_NOORDER) }
         if s.v[S_RECEIPT] == 1 { return s.no(N_ALREADY) }
         s.v[S_RECEIPT] = 1
         s.v[S_PRINTED] += 1

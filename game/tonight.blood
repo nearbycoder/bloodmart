@@ -22,10 +22,20 @@ priv fn twist(date:i32,day:i32) -> i32 {
 
 pub fn Sim.set_scene(mut s:Sim) {
     s.v[S_BRISK]=0
+    let previous=s.v[S_TONIGHT]
+    s.v[S_TONIGHT]=0
     if !s.themed() { return }
-    s.v[S_TONIGHT]=twist(s.v[S_DATE],s.v[S_DAY])
-    if s.tonight(NT_BUS) { s.v[S_GOAL]+=2 }
+    let pick=twist(s.v[S_DATE],s.v[S_DAY])
+    // Yesterday's raw pick might itself have moved to avoid a repeat.
+    s.v[S_TONIGHT]=if pick==previous {1+pick%(NIGHTS-1).to_i32()} else {pick}
     if s.tonight(NT_STORM) { s.v[S_WEATHER]=2 }
+}
+
+pub fn Sim.shift_goal(s:Sim) -> i32 {
+    let n=MODE_GOAL[s.v[S_MODE].to_u64()]
+    if s.career() { n+=s.v[S_RANK]/2+LOC_TRAFFIC[s.v[S_SITE].to_u64()]/130 }
+    if s.tonight(NT_BUS) { n+=2 }
+    n
 }
 
 /// The twist's opinion on who is next, or nobody in particular.
@@ -82,7 +92,7 @@ pub fn Sim.mission(s:Sim,row:u64) -> (i32,i32,i32) {
     let pick=bxr.geo.hash2(1931+row.to_u32()*77,s.v[S_DATE],day)
     let goal=s.v[S_GOAL]
     if row==0 {
-        if first || pick%2==0 { return (G_LINE,goal,if s.v[S_ANGER]!=0 || s.v[S_SERVED]<s.v[S_ARRIVALS]-1 {0} else {s.v[S_SERVED]}) }
+        if first || pick%2==0 { return (G_LINE,goal,s.v[S_SERVED]) }
         return (G_BRISK,goal/2+1,s.v[S_BRISK])
     }
     if row==1 {

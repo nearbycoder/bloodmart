@@ -31,7 +31,7 @@ pub fn Sim.management(mut s: Sim, a: i32, x: i32, y: i32) -> bool {
         s.v[S_BOX_QTY] = 0
         s.v[S_ZONE] = 0
         if s.v[S_PHASE] == PH_CLOSED && s.career() {
-            s.v[S_GOAL] = MODE_GOAL[s.v[S_MODE].to_u64()] + s.v[S_RANK] / 2 + LOC_TRAFFIC[x.to_u64()] / 130
+            s.v[S_GOAL] = s.shift_goal()
         }
         return s.tell(N_VISIT, C_DOOR)
     }
