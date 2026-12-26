@@ -88,7 +88,8 @@ export class Ledger {
       this.add(['back'],22,17,101,102)
     }else c.drawImage(d.r.textures.logo,22,15,93,107)
     type(c,data.title.toUpperCase(),142,49,54,paper,condensed,723,'left')
-    type(c,data.sub,143,97,26,'#ffe7a4','barlow',733,'left')
+    const caption=d.r.audio.caption
+    type(c,caption?'Manager / '+caption:data.sub,143,97,26,'#ffe7a4','barlow',733,'left')
     panel(c,900,26,94,84,8,'#84172b')
     type(c,'×',947,65,65,paper,slab,80)
     this.add(['close'],892,17,116,102)

@@ -1,16 +1,52 @@
 # Sound
 
-Every file in `web/sound` was generated for this game on December 23, 2026 with
-the audio generation tool built into OpenAI Codex, from the text prompts below.
-None of them is a field recording or comes from a sample library. They were
-trimmed, levelled and encoded to MP3 with ffmpeg, and are shipped under the
-same MIT license as the rest of the project.
+The 37 MP3s in `web/sound` were made for Bloodmart with OpenAI Sound. The
+game ships trimmed and levelled web encodes under the project's MIT license.
+The runtime also builds the scan melody, chimes, coin plinks, camera shutter,
+footsteps, thunder, customer chatter, room echo and three radio sets in
+`web/game/synth.js`.
 
-Everything else you hear is made while the game runs, by original code in
-`web/game/synth.js`: the scan melody, chimes, coins landing in the tip jar, the
-camera shutter, footsteps on the tiles, distant thunder, the customers' mumbled
-voices, the echo of the room and the three radio stations (Night Drip, Aisle
-Five and Tail Lights). Nothing in it is sampled or copied from a recording.
+## Night radio and the manager
+
+Night Drip alternates its live set with **Fluorescent Hours**, an original
+one-minute instrumental for slightly detuned electric piano, soft drums and
+restrained bass. The record resolves before the next set starts. Its download
+waits for a gesture and an active station. If it is unavailable, the local set
+keeps playing. Aisle Five and Tail Lights still play their own sets.
+
+One adult VoiceCaster catalog performer reads six original lines. The two
+greetings and sign-offs alternate with the shift number. The other lines play
+at most once apiece in a shift, with room between calls. The same words appear
+on the HUD, VR register or shift book. The transcript used at runtime lives
+in `web/game/manager.js`.
+
+| File | When | Caption |
+| --- | --- | --- |
+| manager-till.mp3 | Odd shift opens | There you are. The till's yours. |
+| manager-scanner.mp3 | Even shift opens | I saved you the good scanner. |
+| manager-crumbs.mp3 | Raccoon | Deputy Crumbs again. Give him a snack. |
+| manager-leak.mp3 | Cola geyser | Soda leak. Red valve under the fountain. |
+| manager-counted.mp3 | Paid odd shift | Till's counted. Thanks for staying late. |
+| manager-coffee.mp3 | Paid even shift | That's your shift. Coffee's on me. |
+
+## Checkout and weather
+
+The reader chirps once per successful scan (`barcode.mp3`). Coin change
+lands in the tray (`change.mp3`), the last tip hits glass (`tip-jar.mp3`)
+and the receipt motor winds and cuts paper (`receipt.mp3`). The original
+cues cover missing downloads. The rain loop on the awning (`awning.mp3`)
+was crossfaded at the seam and follows the storm and the player's distance
+from the storefront. All twelve additions together take 862,668 bytes.
+
+**Settings → Sound & play** has a master volume and separate Music, Voices
+and Effects levels on this device. Voices off keeps the captions. Dialogue
+Quiet also hides the chatter. Pausing silences the shop. Test scanner plays
+only when the master and Effects are audible.
+
+## Original effects
+
+The following 25 prompts are from the original December 23, 2026 session.
+The results were trimmed, levelled and encoded to MP3 with ffmpeg.
 
 ## bag.mp3
 

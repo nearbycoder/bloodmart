@@ -84,6 +84,9 @@ export class HUD {
     }
   }
   notify(message,alert){
+    // Keep the live region inside an open dialog, clear of its action buttons.
+    const parent=this.d.page?$('sheet'):this.root
+    if(this.note.parentElement!==parent)parent.insertBefore(this.note,this.d.page?$('footer-place').parentElement:null)
     set(this.note,message)
     visible(this.note,message)
     this.note.classList.toggle('problem',!!alert)
@@ -171,6 +174,7 @@ export class HUD {
     const el=document.createElement(cmd||style==='cash'?'button':'div')
     el.className='cell '+style
     if(el.tagName==='BUTTON')shortcut(el,cmd)
+    if(cmd?.[0]==='mix')el.setAttribute('aria-pressed',String(style==='chosen'))
     if(b.icon)el.insertAdjacentHTML('afterbegin',icon(b.icon))
     if(swatch){
       const node=text('i','','swatch')
@@ -240,6 +244,10 @@ export class HUD {
       const next=text('div','','row')
       next.key=key
       next.dataset.columns=row.length
+      if(row[1]?.cmd?.[0]==='mix'){
+        next.setAttribute('role','group')
+        next.setAttribute('aria-label',row[0].label)
+      }
       if(previous)previous.replaceWith(next)
       else pages.append(next)
       for(const b of row)next.append(this.cell(b))

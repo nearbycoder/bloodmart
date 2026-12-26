@@ -29,9 +29,13 @@ Settings has arm length, grab range, seated or standing, left-handed till, walki
 
 Every shift after the first has a twist, such as a full moon, a coach party or coupon day, and three goals on the clipboard beside the till. Quick, careful service fills the tip jar. A perfect order wins over a regular, who leaves a photo for the board behind you. There are 24 to collect. The counter radio has three stations.
 
+Night Drip plays *Fluorescent Hours* between live sets. In **Settings → Sound & play** you can adjust Music, Voices and Effects separately. Turn Voices off to keep the manager's captions. See the [sound credits and transcripts](assets/SOUND.md).
+
 ## Testing
 
 `node tests/browser.mjs shift` works a whole shift in the emulated headset, once with controllers and once with bare hands, and settles every kind of trouble by hand.
+
+`node tests/browser.mjs audio` checks the mix during checkout, headset re-entry and touch play with missing audio files.
 
 `npm run verify` compiles, builds and runs everything. `node tests/browser.mjs learn` plays the training shift in an emulated headset with controllers, bare hands and a left-handed till, following only the coach's hints.
 

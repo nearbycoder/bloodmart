@@ -42,7 +42,8 @@ function clock(){
     const make=c.createBufferSource.bind(c)
     c.createBufferSource=()=>{
       const s=make(),start=s.start.bind(s)
-      s.start=(...a)=>{if(window.rolling||s.loop)start(...a);else s.stop=()=>{}}
+      // The radio also plays full-length records between its looping sets.
+      s.start=(...a)=>{if(window.rolling||s.loop||s.buffer?.duration>30)start(...a);else s.stop=()=>{}}
       return s
     }
     return c

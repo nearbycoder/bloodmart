@@ -70,9 +70,9 @@ a {color:inherit}
 #tip {top:0;left:0;font-size:15px}
 #stamp,#alert {left:50%;transform:translateX(-50%);font:800 20px/1.15 var(--tall);border-width:2px;background:#0b624e;box-shadow:0 4px 0 var(--ink);border-color:var(--ink);text-align:center}
 #stamp {top:59%}
-#alert {bottom:calc(var(--edge) + env(safe-area-inset-bottom) + 99px);padding:11px 18px;width:max-content;max-width:75%}
+#alert {bottom:calc(var(--edge) + env(safe-area-inset-bottom) + 99px);padding:11px 18px;width:max-content;max-width:75%;white-space:pre-line}
 #alert.problem {background:#bf1930;color:white}
-#shade:not([hidden])~#alert {bottom:calc(env(safe-area-inset-bottom) + 16px)}
+#sheet #alert {position:static;flex:none;width:auto;max-width:100%;padding:7px 10px;font-size:17px;transform:none;border-radius:0;border-width:2px 0 0;box-shadow:none}
 /* Clock-in card, printed and punched at the beginning of a shift. */
 #clock-in {position:absolute;bottom:calc(var(--edge) + env(safe-area-inset-bottom) + 6px);width:clamp(332px,26.5vw,430px);padding:0 24px 18px;background:repeating-linear-gradient(178deg,#c7994110 0 1px,transparent 1px 3px),var(--cream);color:var(--ink);border:3px solid var(--ink);box-shadow:0 6px 0 var(--ink),5px 16px 34px #180c1f80;border-radius:12px;transform-origin:bottom right;rotate:-1.5deg}
 #clock-in header {margin:0 -24px 24px;padding:14px 22px;display:flex;justify-content:space-between;align-items:center;border-radius:9px 9px 0 0;background:var(--red);color:var(--cream);border-bottom:3px solid var(--ink)}
@@ -233,7 +233,7 @@ button.cell:disabled {opacity:.55;box-shadow:none;filter:saturate(.5)}
   .top .hardware span {display:none}
   .top .hardware {height:41px;min-width:42px}
   #tray {gap:8px}
-  #speech {max-width:calc(100vw - 405px)}
+  #speech {max-width:calc(100vw - 432px)}
   #actions {gap:5px}
   #actions button {font-size:17px;padding:6px 10px}
   .belt button {min-width:39px;height:42px;padding:0 10px}
@@ -255,6 +255,13 @@ button.cell:disabled {opacity:.55;box-shadow:none;filter:saturate(.5)}
   #sheet p {font-size:14px}
   #sheet header {padding:10px 11px;gap:11px}
   #sheet header img {width:43px}
+}
+/* Leave room for the labelled Enter VR button beside long customer lines. */
+@media (min-width:771px) and (max-width:1150px) and (min-height:511px) {
+  .top:has(#vr:not([hidden]))~#speech {left:calc(50% - 36px);max-width:min(465px,calc(100vw - 612px))}
+}
+@media (min-width:771px) and (max-width:940px) and (min-height:511px) {
+  .top:has(#vr:not([hidden]))~#speech {max-width:calc(100vw - 510px)}
 }
 @media (max-width:675px) and (min-height:511px) {
   #speech {top:calc(87px + env(safe-area-inset-top));max-width:min(84vw,340px);font-size:16px;line-height:1.2}

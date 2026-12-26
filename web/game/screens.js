@@ -6,14 +6,19 @@ import {money,clock24,milk,red,dark,yellow,aqua,display,slab,mono,condensed,type
 
 const list='#132b36', bg='#0b1e28',mint='#9dffce',paper='#fdf2dc'
 const dense='#16303d'
-export function pointOfSale(c,store,logo,notice='',warn=false) {
+export function pointOfSale(c,store,logo,notice='',warn=false,caption='') {
   const {v}=store,task=guide(store),who=people[v[S.SHOPPER]],phase=v[S.PHASE]
   const closed=phase===PH.closed||phase===PH.report||phase===PH.close
   const stocked=v[S.MODE]===M.stock
   const subtitle=v[S.PAID]?'APPROVED':v[S.ACCEPTED]?'CHANGE DUE':'TOTAL'
   c.fillStyle=bg;c.fillRect(0,0,768,576)
   c.fillStyle='#bc1930';c.fillRect(0,0,768,77)
-  if(notice){
+  if(caption){
+    c.fillStyle='#086052';c.fillRect(0,0,768,77)
+    if(notice&&warn){c.fillStyle='#be2031';c.fillRect(0,0,768,35)}
+    type(c,notice||'MANAGER',384,18,27,yellow,condensed,726)
+    type(c,caption,384,55,36,paper,condensed,726)
+  }else if(notice){
     c.fillStyle=warn?'#be2031':'#086052'
     c.fillRect(0,0,768,77)
     type(c,notice.toUpperCase(),384,39,46,warn?yellow:paper,condensed,726)

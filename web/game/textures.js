@@ -68,10 +68,10 @@ export async function makeTextures(renderer,store){
   let last=-1,motion=-1,weather=-1,clock=-1,person=-1,tid=-1,text=null,serial=-1,priv=-1,name=''
   let shipment=null,lanes=null
   const costs=new Int32Array(products.length*2)
-  let pricePlace=-1,rival=-1,meter=null,exterior=-1,layout=-1,epoch=-1,notice='',warn=false
+  let pricePlace=-1,rival=-1,meter=null,exterior=-1,layout=-1,epoch=-1,notice='',warn=false,caption=''
   const api={
     logo,menu,live,pos,art,card,tape,security,
-    notice(message,alert=false){notice=message;warn=alert;last=-1},
+    notice(message,alert=false,line=''){notice=message;warn=alert;caption=line;last=-1},
     updateMenu:()=>set(15,menu.canvas),
     update(s,t){
       s.view()
@@ -158,7 +158,7 @@ export async function makeTextures(renderer,store){
       if(posed!==asked){asked=posed;drawVerdict(answers,s,question);set(40,answers.canvas)}
       const plan43=JSON.stringify([duties(s),occasion(s).name,v[S.DAY]])
       if(plan43!==listed){listed=plan43;redraw(43,clipboard,board,s)}
-      pointOfSale(pos,s,logo,notice,warn)
+      pointOfSale(pos,s,logo,notice,warn,caption)
       set(13,pos.canvas)
       const words=chatter(s)
       if(words!==text||person!==v[S.SHOPPER]){

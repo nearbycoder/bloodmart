@@ -29,13 +29,19 @@ export class Runtime {
     this.canvas=canvas
     this.modes=supportedModes().then(m=>this.supported=m.vr)
     this.storage=new Storage(message=>this.director?.notice(message,true))
-    this.audio=new AudioBank()
+    this.audio=new AudioBank(this.storage.mix())
     this.flatTick=this.flatTick.bind(this)
     this.vrTick=this.vrTick.bind(this)
     this.pulse=(hand,strength,ms)=>this.xrInput?.pulse(hand,strength,ms)
-    const listen=()=>this.audio.unlock()
-    window.addEventListener('pointerdown',listen,{once:true,capture:true})
-    window.addEventListener('keydown',listen,{once:true,capture:true})
+    // A phone can suspend a running context between two gestures.
+    const listen=()=>{
+      if(!this.vr&&!document.hidden)this.audio.focus(true)
+      this.audio.unlock()
+    }
+    window.addEventListener('pointerdown',listen,true)
+    window.addEventListener('keydown',listen,true)
+    window.addEventListener('blur',()=>{if(!this.vr&&!this.entering)this.audio.focus(false)})
+    window.addEventListener('focus',()=>{if(!this.vr)this.audio.focus(!document.hidden)})
     this.flat=createFlatControls(canvas,{position:[0,1.514,.39],lookAt:[0,1.182,-.82],move:'stick',distance:.85,fov:1.21})
     this.sizing=new ResizeObserver(()=>this.resize())
     this.sizing.observe(canvas)
@@ -67,6 +73,7 @@ export class Runtime {
     this.x=x
     const s=this.store=new Store(x)
     this.resumed=this.storage.load(s,mode,site)
+    this.audio.reset(s)
     const company=this.company=new Company(s,renderer)
     stage('Stocking 360 products',.34)
     const pending=company.setup()
@@ -78,6 +85,8 @@ export class Runtime {
     stage('Counting the drawer',.88)
     this.prepare(0)
     await company.wait()
+    // Critical textures and cast first. Decoding still needs a user gesture.
+    this.audio.preload()
     renderer.begin(x)
     renderer.drawFlat(x)
     stage('Ready for work',1)
@@ -87,11 +96,12 @@ export class Runtime {
       this.director?.notice('Graphics restored')
     })
     document.addEventListener('visibilitychange',()=>{
+      if(!this.vr)this.audio.focus(!document.hidden)
       if(document.hidden&&!this.vr)this.freeze()
       this.last=0
     })
-    window.addEventListener('pageshow',()=>{this.last=0})
-    window.addEventListener('pagehide',()=>this.storage.save(s,true))
+    window.addEventListener('pageshow',()=>{this.last=0;this.audio.focus(!document.hidden)})
+    window.addEventListener('pagehide',()=>{this.audio.focus(false);this.storage.save(s,true)})
   }
   prepare(dt,frame,pose){
     const {x,renderer,company,store}=this
@@ -115,8 +125,8 @@ export class Runtime {
     if(dt>0)this.fps+=((1/span)-this.fps)*.065
     this.time+=dt
     this.prepare(dt,frame,pose)
-    this.audio.events(x,this.pulse)
     this.audio.state(store,this.pulse)
+    this.audio.events(x,this.pulse)
     if(this.first){
       this.first=false
       director.afterSwitch()
@@ -147,6 +157,7 @@ export class Runtime {
     try{
       const pose=frame.getViewerPose(this.xr.space)
       if(!pose||!this.xr.visible){
+        this.audio.focus(false)
         if(this.xr.visible&&this.last)this.poseLostAt=this.last
         this.last=0
         return
@@ -155,6 +166,7 @@ export class Runtime {
       // grip. Apply the same grace period before sampling the hands again.
       if(this.poseLostAt&&now-this.poseLostAt>164)this.freeze()
       this.poseLostAt=0
+      this.audio.focus(true)
       this.frame(now,frame,pose)
     }catch(error){this.fail(error)}
   }
@@ -162,6 +174,7 @@ export class Runtime {
     this.error=error
     console.error(error)
     this.running=false
+    this.audio.focus(false)
     this.xr?.end()
     this.onError?.(error)
   }
@@ -173,10 +186,11 @@ export class Runtime {
     try {
       const xr=await openSession({
         mode:'immersive-vr',wants:this.x.wants,targetHz:this.x.targetHz,renderer:this.renderer,
-        onVisibility:visible=>{if(!visible)this.freeze();this.last=0},
+        onVisibility:visible=>{this.audio.focus(visible);if(!visible)this.freeze();this.last=0},
         onEnd:()=>this.leave()
       })
       if(xr.ended)return
+      this.audio.focus(false)
       this.vr=this.store.vr=true
       this.xr=xr
       this.xrInput=createXRInput(xr.session,xr.space,xr)
@@ -196,6 +210,8 @@ export class Runtime {
   }
   leave(){
     if(!this.vr)return
+    this.audio.silence()
+    this.audio.focus(!document.hidden)
     this.vr=this.store.vr=false
     this.xrInput?.clear(this.x.input)
     this.xr=this.xrInput=this.quality=null

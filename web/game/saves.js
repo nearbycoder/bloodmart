@@ -44,6 +44,22 @@ export class Storage {
     this.warned=true
     this.report('Browser storage is unavailable. Export your shift to keep it.')
   }
+  // The mix belongs to this device, separate from every exported shift.
+  mix(){
+    const mix={music:100,voice:100,effects:100}
+    try{
+      const saved=JSON.parse(localStorage.getItem(prefix+'mix'))
+      for(const key of Object.keys(mix)){
+        const n=saved?.[key]
+        if(Number.isInteger(n)&&n>=0&&n<=100)mix[key]=n
+      }
+    }catch(err){if(!(err instanceof SyntaxError))this.problem()}
+    return mix
+  }
+  saveMix(mix){
+    try{localStorage.setItem(prefix+'mix',JSON.stringify(mix))}
+    catch{this.problem()}
+  }
   list(mode,date=today()){
     let raw
     try{raw=localStorage.getItem(key(mode,date))}

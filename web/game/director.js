@@ -81,21 +81,19 @@ export class Director {
     this.alert=alert
     this.noticeEnd=performance.now()+(alert?3400:1700)
     this.version++
-    if(this.r.vr)this.r.textures.notice?.(message,alert)
-    else this.hud?.notify(message,alert)
   }
   beforeSwitch(){
-    this.preserved=this.page
+    if(!this.r.vr)this.r.textures.notice('')
     this.hud.visible(!this.r.vr)
     this.dirty=true
   }
   afterSwitch(){
     // You arrive standing in a store, not in front of a menu. The first time
     // anyone does, the training shift is already set up around them.
-    const {r,s,preserved}=this,v=s.v
-    this.preserved=null
+    const {r,s}=this,v=s.v
     if(r.vr&&!r.storage.trained()&&v[S.PHASE]===PH.closed&&v[S.MODE]!==M.training)return this.run(['train'])
-    this.show(r.vr&&preserved!=='report'?'':preserved||'',false,true)
+    // Pause or focus loss can arrive between session end and this first frame.
+    this.show(r.vr&&this.page!=='report'?'':this.page,false,true)
   }
   show(name,push=true,anchor=false){
     const s=this.s
@@ -109,6 +107,7 @@ export class Director {
     this.page=name
     const pause=suspended.has(name)?1:0
     if(s.v[S.PAUSE]!==pause)s.act(A.pause,pause)
+    this.r.audio.focus(!this.r.audio.away,!!pause)
     if(anchor||s.v[S.UI]!==Number(!!name))s.act(A.panel,Number(!!name),anchor?1:0)
     if(!name&&!this.r.vr)this.r.canvas.focus({preventScroll:true})
     this.version++
@@ -130,7 +129,7 @@ export class Director {
     this.signal=v[S.SIGNAL]
     this.phase=v[S.PHASE]
     this.marks=undefined
-    this.r.audio.signal=this.signal
+    this.r.audio.reset(s)
     this.r.center()
     this.show('')
     this.lit=-1
@@ -226,7 +225,12 @@ export class Director {
       case 'vr':
         if(r.vr)return r.xr.end()
         return r.enter()
-      case 'sound':return r.audio.play('beep')
+      case 'sound':return r.audio.play('barcode',.65,1,0,null,true)
+      case 'mix':
+        r.audio.setMix(x,y)
+        storage.saveMix(r.audio.mix)
+        this.version++
+        return
       case 'event':
         if(events[x].paranormal&&!v[S.PARANORMAL])s.act(A.paranormal,1)
         if(this.act(A.incident,x))this.show('incident')
@@ -304,9 +308,17 @@ export class Director {
     }
     if(this.toast&&performance.now()>this.noticeEnd){
       this.toast=''
-      this.hud.notify('')
-      r.textures.notice?.('')
       this.version++
+    }
+    // Captions have their own lifetime. A simultaneous goal or warning
+    // stays readable, and an XR transition never brings an old line back.
+    const caption=r.audio.caption
+    if(this.lastCaption!==caption||this.lastToast!==this.toast||this.dirty||this.lastAlert!==this.alert){
+      if(r.vr)r.textures.notice(this.toast,this.alert,caption)
+      else this.hud.notify([caption&&'Manager / '+caption,this.toast].filter(Boolean).join('\n'),this.toast&&this.alert)
+      if(r.vr&&this.lastCaption!==caption)this.dirty=true
+      this.lastCaption=caption
+      this.lastAlert=this.alert
     }
     if(!r.vr)this.hud.pointer()
     const live=this.page==='camera'?r.textures.security.rendered:0

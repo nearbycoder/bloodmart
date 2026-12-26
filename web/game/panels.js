@@ -10,6 +10,7 @@ import {denominations,zones} from '../content/rules.mjs'
 import {money,timeText} from './ink.js'
 import {cameraNames} from './screens.js'
 import {duties,occasion} from './keepsakes.js'
+import {stations as radio} from './synth.js'
 
 const item=(label,cmd=null,sub='',style='',icon='')=>({label,cmd,sub,style,icon})
 const link=(text,id,sub='',icon='')=>item(text,['ui',id],sub,'',icon)
@@ -375,14 +376,19 @@ function systemPages(d,ctx){
       setting('Turn',S.TURN,2,['30°','45°','Smooth']),
       setting('Walking',S.MOVE,4,['Teleport only','Soft edges','Full view']),
       [act('Recenter',[A.home]),link('Sound & play','audio'),link('Controls','help')])
-  case 'audio':
+  case 'audio': {
+    const mix=(label,key)=>[tip(label),...[0,50,100].map(n=>
+      choose(n?n+'%':'Off',['mix',key,n],d.r.audio.mix[key]===n))]
     return ui('Sound & play','Preferences',
       [item('Softer',[A.settings,6,v[S.VOLUME]-10]),metric('Volume',v[S.VOLUME]+'%'),item('Louder',[A.settings,6,v[S.VOLUME]+10])],
-      [item(v[S.VOLUME]?'Mute':'Unmute',[A.settings,6,v[S.VOLUME]?0:75]),item('Test scanner',['sound'])],
+      [item(v[S.VOLUME]?'Mute':'Unmute',[A.settings,6,v[S.VOLUME]?0:75]),item('Test scanner',['sound']),
+        item('Radio · '+radio[v[S.STATION]].name,[A.settings,10,(v[S.STATION]+1)%radio.length])],
+      mix('Music','music'),mix('Voices','voice'),mix('Effects','effects'),
       setting('Dialogue',S.QUIET,7,['On','Quiet']),
       [tip('Strange events',mode===M.horror?'Always on in Retail Horror.':'Allow ghosts and knocks in eligible shifts.')],
       [choose('Supernatural on',[A.paranormal,1],!!v[S.PARANORMAL]),choose('Off',mode===M.horror?null:[A.paranormal,0],!v[S.PARANORMAL])],
       [link('Comfort','settings'),link('My shift','save')])
+  }
   case 'pause':
     return ui('On break','Shift '+shiftNumber(v)+'   /   '+shop.name,
       [tip('The clock is stopped.','Nothing in the store will catch fire until you get back.')],
