@@ -24,6 +24,34 @@ function checkout(t) {
   return {s,f,left,belt}
 }
 
+test('a glance at the shelves does not delay a bare-handed jog down the aisle',t=>{
+  const {s,f}=checkout(t)
+  s.command(A.teleport,1)
+  const step=time=>{
+    const glance=1.4*Math.sin(time*1.7)
+    f.set([0,Math.sin(glance/2),0,Math.cos(glance/2)],abi.IN_HEAD+3)
+    for(const h of [0,1]){
+      const hand=abi.IN_HANDS+h*abi.HAND_STRIDE,side=h?1:-1
+      const swing=side*.14*Math.sin(2*Math.PI*1.18*time)
+      f[hand+abi.HAND_KIND]=abi.HAND_TRACKED_HAND
+      f[hand+abi.HAND_TRACKED]=abi.TRACKED_JOINTS
+      // Open fingers, with the thumb clear of the index tip.
+      for(let j=0;j<abi.JOINT_COUNT;j++){
+        const x=j===0?0:j<5?-.073:.026*(Math.floor(j/5)-2)
+        const z=j<5?.045-.03*j:-.012-.034*(j%5)
+        f.set([side*(.23+x),1.08-.44*swing,-.2+swing+z,0,0,0,1,.008],
+          hand+abi.HAND_JOINTS+j*abi.JOINT_STRIDE)
+      }
+    }
+    s.frames(1,1/90)
+  }
+  for(let i=0;i<54;i++)step(0)
+  const [x,,z]=s.x.input.slice(abi.IN_HEAD,abi.IN_HEAD+3)
+  for(let i=1;i<=90;i++)step(i/90)
+  assert.ok(z-s.x.input[abi.IN_HEAD+2]>.45)
+  assert.ok(Math.abs(s.x.input[abi.IN_HEAD]-x)<.1)
+})
+
 test('a deflected stick stops with both poses missing and works with either pose',t=>{
   const {s,f,left}=checkout(t)
   // Look along the counter so the counter itself cannot arrest the walk.
