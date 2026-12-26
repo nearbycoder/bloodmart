@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {errors} from './support.mjs'
 import {student} from './student.mjs'
-import {Q,S,M,PH,WORDS} from '../dist/game/ids.js'
+import {Q,S,M,PH,WORDS,HIT} from '../dist/game/ids.js'
 
 export const iwer=readFileSync(new URL('../node_modules/iwer/build/iwer.min.js',import.meta.url),'utf8')
 
@@ -40,6 +40,12 @@ export function rig(hands){
   window.hand=right
   window.other=hands?device.hands.left:device.controllers.left
   window.squeezeOther=v=>hands?other.setPinchValueImmediate(v):other.updateButtonValue('trigger',v)
+  window.aim=(controller,p,target)=>{
+    controller.position.set(...p)
+    const d=p.map((x,i)=>target[i]-x)
+    const [x,y,z]=d.map(k=>k/Math.hypot(...d)),w=1-z,l=Math.hypot(y,x,w)
+    controller.quaternion.set(y/l,-x/l,0,w/l)
+  }
   window.point=(x,y,z)=>{
     right.position.set(x,y,z)
   }
@@ -83,5 +89,94 @@ export async function headset(env,hands){
   }catch(error){
     console.error(faults,await page.locator('body').innerText().catch(()=>''))
     throw error
+  }finally{await page.close()}
+}
+
+// Night two, rain, two groceries and a card. Disconnecting an input and
+// leaving the entire immersive session exercise different cancellation paths.
+export async function reentry(env,hands,save){
+  const page=await env.browser.newPage({viewport:{width:800,height:480}}),faults=errors(page)
+  try{
+    await page.addInitScript(({key,save})=>{
+      localStorage.setItem('bloodmart/1/trained','1')
+      localStorage.setItem(key,save)
+    },{key:'bloodmart/1/'+M.night,save})
+    await page.addInitScript({content:iwer+';('+rig.toString()+')('+hands+');('+student.toString()+')('+JSON.stringify({Q,S,PH,WORDS})+')'})
+    await page.goto(env.url+'/play.html?mode=night')
+    await page.getByRole('button',{name:/Resume shift/}).click()
+    await page.evaluate(height=>device.position.set(0,height,0),hands?1.79:1.18)
+    const enter=async()=>{
+      await page.evaluate(()=>window.stereo=0)
+      await page.locator('#vr').click()
+      await page.waitForFunction(()=>window.stereo>18,null,{polling:100})
+    }
+    await enter()
+    const grip=await page.evaluate(async S=>{
+      const {from,to,v}=look(),p=[from[0],to[1]+.33,to[2]+.35]
+      const distance=()=>Math.hypot(...look().from.map((k,i)=>k-from[i]))
+      aim(other,p,from);await waitViews(10)
+      squeezeOther(1);await waitViews(32)
+      const picked=distance()
+      other.connected=false;await waitViews(2)
+      other.connected=true;squeezeOther(1);await waitViews(10)
+      const brief=distance()
+      other.connected=false;await waitViews(42)
+      const lost=distance()
+      other.connected=true;squeezeOther(1);await waitViews(24)
+      const closed=distance()
+      squeezeOther(0);await waitViews(10)
+      squeezeOther(1);await waitViews(28)
+      return {from,picked,brief,lost,closed,fresh:distance(),order:v[S.SERIAL],day:v[S.DAY]}
+    },S)
+    assert.equal(grip.day,2)
+    assert.ok(grip.picked>.2 && grip.brief>.2 && grip.fresh>.2,JSON.stringify(grip))
+    assert.ok(grip.lost<.005 && grip.closed<.005,JSON.stringify(grip))
+    await page.evaluate(()=>session.end())
+    await page.waitForSelector('#tray[data-kind=scan]')
+    await page.evaluate(()=>squeezeOther(0))
+    await enter()
+    const back=await page.evaluate(S=>{
+      const {id,v,from}=look()
+      return [id,v[S.SERIAL],v[S.SCANS],v[S.SALES],...from]
+    },S)
+    assert.deepEqual(back,[Q.scan,grip.order,0,0,...grip.from])
+    const interrupted=await page.evaluate(async S=>{
+      await study();await study()
+      const {from,to,id}=look()
+      aim(other,[from[0],from[1]+.18,from[2]+.38],from)
+      await waitViews(15);squeezeOther(1);await waitViews(25)
+      const {e,h}=game,q=e.blood_alloc(64,16)>>>0
+      e.mart_aim(h,q,16)
+      const held=new Float32Array(e.memory.buffer,q,16)[6]
+      e.blood_free(q,64,16)
+      // A missing viewer pose stops the entire scene, including the
+      // hand timeout. The first live pose has the card right on the pad.
+      const pose=XRFrame.prototype.getViewerPose
+      XRFrame.prototype.getViewerPose=()=>null
+      other.quaternion.set(0,0,0,1)
+      other.position.set(to[0],to[1],to[2]-.04)
+      await waitViews(40)
+      XRFrame.prototype.getViewerPose=pose
+      await waitViews(18);squeezeOther(0);await waitViews(10)
+      const {v}=look()
+      return [id,held,v[S.PAUSE],v[S.SCANS],v[S.SALES],v[S.PRINTED]]
+    },S)
+    assert.deepEqual(interrupted,[Q.swipe,HIT.cash,1,2,0,0])
+    const resumed=await page.evaluate(async()=>{
+      const y=device.position.y
+      aim(hand,[.09,y-.16,-.218],[0,y-.057,-.552])
+      await waitViews(18);trigger(1);await waitViews(6);trigger(0);await waitViews(12)
+      return look().id
+    })
+    assert.equal(resumed,Q.swipe)
+    const paid=await page.evaluate(async S=>{
+      const serial=look().v[S.SERIAL]
+      for(let i=0;i<8&&look().v[S.SERIAL]===serial;i++)await study()
+      const {v}=look()
+      return [v[S.SERIAL],v[S.SCANS],v[S.SALES],v[S.CARDS],v[S.SERVED],v[S.PRINTED]]
+    },S)
+    assert.deepEqual(paid,[grip.order+1,2,801,1,1,1])
+    assert.deepEqual(faults,[])
+    console.log('✓ Rainy second night, brief and sustained tracking loss, desktop and XR re-entry, one receipt with '+(hands?'standing hands':'seated controllers'))
   }finally{await page.close()}
 }

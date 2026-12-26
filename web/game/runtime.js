@@ -17,6 +17,7 @@ import {S,A,PH} from './ids.js'
 export class Runtime {
   time=0
   last=0
+  poseLostAt=0
   vr=false
   supported=false
   entering=false
@@ -145,8 +146,16 @@ export class Runtime {
     this.xr.session.requestAnimationFrame(this.vrTick)
     try{
       const pose=frame.getViewerPose(this.xr.space)
-      if(pose&&this.xr.visible)this.frame(now,frame,pose)
-      else this.last=0
+      if(!pose||!this.xr.visible){
+        if(this.xr.visible&&this.last)this.poseLostAt=this.last
+        this.last=0
+        return
+      }
+      // Without a viewer pose Blood receives no frames to age a missing
+      // grip. Apply the same grace period before sampling the hands again.
+      if(this.poseLostAt&&now-this.poseLostAt>164)this.freeze()
+      this.poseLostAt=0
+      this.frame(now,frame,pose)
     }catch(error){this.fail(error)}
   }
   fail(error) {
@@ -173,6 +182,7 @@ export class Runtime {
       this.xrInput=createXRInput(xr.session,xr.space,xr)
       this.quality=createQuality(xr,this.renderer)
       this.first=true
+      this.poseLostAt=0
       this.last=0
       cancelAnimationFrame(this.flatRequest)
       this.director.beforeSwitch()
@@ -198,7 +208,8 @@ export class Runtime {
   }
   freeze(reason){
     this.storage.save(this.store,true)
-    if(this.store.v[S.PHASE]===PH.open&&!this.store.v[S.PAUSE])this.director?.show('pause')
+    const phase=this.store.v[S.PHASE]
+    if((phase===PH.open||this.vr&&phase===PH.receipt)&&!this.store.v[S.PAUSE])this.director?.show('pause')
     if(reason)this.director?.notice(reason)
   }
 }

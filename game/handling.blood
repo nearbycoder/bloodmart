@@ -25,6 +25,7 @@ pub struct Parcel {
     packed: bool = false
     active: bool = false
     wrist: math.Quat = math.Quat.IDENTITY
+    yaw_offset: f32 = 0.0
     depth: f32 = 0.0
     since: f32 = 0.0
     start: math.Vec3 = math.Vec3.ZERO
@@ -39,7 +40,6 @@ pub struct Belt {
     zone:i32= -1
     box_id: i32 = -1
     count: i32 = -1
-    yaw_offset: f32 = 0.0
     last: i32 = -1
 }
 

@@ -53,12 +53,6 @@ export async function twoHands(env,hands){
     await page.locator('#vr').click()
     await page.waitForFunction(()=>window.stereo>10,null,{polling:100})
     const result=await page.evaluate(async({S,O})=>{
-      const aim=(controller,p,target)=>{
-        controller.position.set(...p)
-        const d=p.map((x,i)=>target[i]-x)
-        const [x,y,z]=d.map(k=>k/Math.hypot(...d)),w=1-z,l=Math.hypot(y,x,w)
-        controller.quaternion.set(y/l,-x/l,0,w/l)
-      }
       await study()
       const can=look(),reader=[-.197,can.to[1]+.003,can.to[2]-.386]
       aim(other,[-.3,1.37,-.24],can.from)

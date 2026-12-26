@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {environment,errors} from './support.mjs'
-import {headset} from './xr.mjs'
+import {headset,reentry} from './xr.mjs'
 import {tutorial} from './tutorial.mjs'
 import {shift,fuel,troubles,twoHands} from './shift.mjs'
 import {A,S,PH,M,I,HEAD} from '../dist/game/ids.js'
@@ -169,6 +169,19 @@ try{
   if(run('desktop'))await open({width:1440,height:900},false,desktop)
   if(run('touch'))await open({width:390,height:844},true,phone,awaitingCash())
   if(run('checkout'))await Promise.all([twoHands(env,false),twoHands(env,true)])
+  if(run('reentry')){
+    const s=new Cartridge(M.night,1,2,20261202)
+    try{
+      s.shift();s.command(A.start);s.command(A.open)
+      const save=hands=>{
+        const v=s.v.slice()
+        v[S.LEFT]=hands?1:0
+        v[S.SEATED]=hands?0:1
+        return encode(v)
+      }
+      await Promise.all([reentry(env,false,save(false)),reentry(env,true,save(true))])
+    }finally{s.dispose()}
+  }
   // Three pages at once. They share nothing but the static server.
   const learners={pads:[false],hands:[true],left:[true,true]}
   await Promise.all(Object.entries(learners).map(([key,args])=>(run('learn')||pick.includes(key))&&tutorial(env,...args)))

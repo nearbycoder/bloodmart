@@ -7,6 +7,7 @@ pub struct Glove {
     rot:[math.Quat;16]=[math.Quat.IDENTITY;16]
     delta:[math.Vec3;16]=[math.Vec3.ZERO;16]
     curl:[f32;5]=[0.0;5]
+    spread:f32=0.0
     palm:bxr.Entity
     line:bxr.Entity
     dot:bxr.Entity
@@ -33,7 +34,7 @@ pub fn connect(mut w:bxr.World,e:bxr.Entity,from:math.Vec3,to:math.Vec3,thick:f3
 }
 
 pub fn Glove.draw(mut glove:Glove,mut w:bxr.World,a:bxr.interact.Actor,f:bxr.input.Frame,
-                   ray:Aim,hit:Target,busy:bool,arc:bool,beam:bool,dt:f32) {
+                   ray:Aim,hit:Target,busy:bool,arc:bool,beam:bool,dt:f32,clearance:f32=0.0) {
     let index=ray.hand
     let bare=f.has_joints(index) && a.active && f.mode!=bxr.abi.MODE_FLAT
     let visible=a.active && f.mode!=bxr.abi.MODE_FLAT
@@ -46,7 +47,7 @@ pub fn Glove.draw(mut glove:Glove,mut w:bxr.World,a:bxr.interact.Actor,f:bxr.inp
     w.set_shown(glove.dot,aiming && hit.key!=0)
     w.set_shown(glove.edge,aiming && hit.key!=0)
     if !visible { return }
-    if bare { glove.fit(mut w,f,index) } else { glove.mimic(mut w,a,index,busy,hit.key!=0 && hit.distance<0.36,dt) }
+    if bare { glove.fit(mut w,f,index) } else { glove.mimic(mut w,a,index,busy,hit.key!=0 && hit.distance<0.36,dt,clearance) }
     if !aiming { return }
     let end=if hit.key==0 { ray.origin.add(ray.dir.scale(0.31)) } else { hit.point.sub(ray.dir.scale(0.009)) }
     if line { connect(mut w,glove.line,ray.origin.add(ray.dir.scale(0.05)),end,0.0018) }

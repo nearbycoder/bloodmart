@@ -33,7 +33,8 @@ export async function makeTextures(renderer,store){
   set(6,ads)
   set(21,details(logo))
   set(23,brickwork())
-  set(24,channelLetters(logo))
+  const letters=channelLetters(logo)
+  set(24,letters)
   set(25,sidewalk())
   set(28,pegboard())
   set(29,kraft(logo))
@@ -89,7 +90,7 @@ export async function makeTextures(renderer,store){
       if(weather!==v[S.WEATHER]||exterior!==street){
         const site=locations[v[S.SITE]],decor=s.local(L.DECOR)
         const tint=decor?decorations[decor][2]:site.color
-        if(street!==exterior)set(22,reflectedFacade(logo,site.id,tint))
+        if(street!==exterior)set(22,reflectedFacade(letters,site,tint))
         renderer.setNeighborhood(-site.plan[0]/2-Number(s.has(1)),site.plan[1],[.06,.77,1][v[S.WEATHER]],minute===2?1:minute===0?0:.39,parseInt(tint.slice(1),16),site.id)
         exterior=street
       }

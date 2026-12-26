@@ -69,6 +69,21 @@ try{
  }
  assert.equal(new Set(feeds.map(x=>x.geometry)).size,4)
  console.log('✓ Four distinct CCTV camera passes leave the live simulation untouched')
+ const misplaced=await page.evaluate(async()=>{
+   const {locations}=await import('../content/world.mjs')
+   const {reflectedFacade,channelLetters}=await import('../game/details.js')
+   const sign=channelLetters(studio.textures.logo)
+   return locations.filter(site=>{
+     const map=reflectedFacade(sign,site,site.color),c=map.getContext('2d')
+     // Project the frame and pane of the sliding door in street.blood
+     // through the same coordinates the wet pavement samples.
+     const sample=(z,h)=>c.getImageData((1-(2.46-z)/(site.plan[1]+.42))*map.width,(1-h/4)*map.height,1,1).data[0]
+     const pane=sample(-.72,.72)
+     return [sample(-1.54,.72),sample(.10,.72),sample(-.72,.98)].some(frame=>frame+40>pane)
+   }).map(site=>site.name)
+ })
+ assert.deepEqual(misplaced,[])
+ console.log('✓ The rain reflection lines up with the sliding door in every store')
   await rig.location(0,{mode:3,seed:3731,running:true})
   await page.mouse.move(450,315)
   const taps=[

@@ -71,13 +71,15 @@ pub fn Person.footfall(mut b:Person,mut w:bxr.World,at:math.Vec3,phase:f32,power
     w.sound(C_STEP.to_u32(),v(at.x,0.02,at.z),0.34*power,0.9+0.07*(b.id%4).to_f32()+(if k%2==0 {0.0} else {0.045}))
 }
 
+pub fn Plan.entry(p:Plan) -> math.Vec3 { v(p.left-0.05,0.0,-0.80) }
+
 /// The way in from the parking lot to a place in the line, by distance walked.
 /// Returns where they are, which way that is heading and how far is left.
-pub fn Plan.way_in(p:Plan,spot:math.Vec3,walked:f32) -> (math.Vec3,f32,f32) {
-    let door=v(p.left-0.05,0.0,-0.80)
+pub fn Plan.way_in(p:Plan,spot:math.Vec3,walked:f32,start:math.Vec3) -> (math.Vec3,f32,f32) {
+    let door=p.entry()
     // A till on the other side means going round behind whoever is paying.
     let bend=if p.side>0.0 {door.lerp(spot,0.5)} else {v(0.0,0.0,-2.05)}
-    let points=[v(p.left-LOT_WALK,0.0,-2.95),door,bend,spot]
+    let points=[start,door,bend,spot]
     let rest=std.f32.max(0.0,walked)
     let left=0.0f32
     let at=spot

@@ -184,10 +184,15 @@ export function details(logo){
 
 // Low-frequency sign and window colors for the pavement's reflection.
 // The road shader projects this once per fragment and perturbs the footprint.
-export function reflectedFacade(logo,site,tint){
+export function reflectedFacade(letters,site,tint){
   const canvas=document.createElement('canvas')
   canvas.width=1024;canvas.height=384
-  const c=canvas.getContext('2d'),r=random(site+186)
+  const c=canvas.getContext('2d'),r=random(site.id+186)
+  // wetRoad projects a four-metre wall, with 21 cm beyond each corner.
+  // The canopy is centred, but the entrance is fixed relative to the till.
+  const depth=site.plan[1],scale=1024/(depth+.42)
+  const across=z=>1024-(2.46-z)*scale
+  const y=h=>384-h*96
   const bar=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
   bar(0,0,1024,384,'#0f1425')
   bar(0,52,1024,79,tint)
@@ -207,12 +212,18 @@ export function reflectedFacade(logo,site,tint){
     }
     if(i%3===0)bar(x,137,8,200,'#142033')
   }
-  const x=580
-  bar(x,170,163,201,'#281b27');bar(x+10,177,144,177,'#f9b87c')
-  bar(x+71,175,12,180,dark);bar(x,271,168,6,dark)
-  c.drawImage(logo,202,19,100,116)
-  c.transform(1,0,-.205,1,0,0)
-  type(c,'BLOODMART',568,75,75,'#fffae8',slab,526)
+  bar(0,y(.46),1024,.46*96,'#64262b')
+  const door=across(-.72)-.85*scale
+  bar(door,y(2.31),1.7*scale,2.31*96,dark)
+  bar(door+.07*scale,y(2.21),1.56*scale,2.04*96,'#87595a')
+  bar(door,y(1.03),1.7*scale,9,dark)
+  bar(door+.15*scale,y(1.38),.04*scale,41,milk)
+  const neon=across(-2.56)
+  bar(neon-.56*scale,y(2.13),1.12*scale,40,dark)
+  c.shadowColor='#ff281c';c.shadowBlur=17
+  type(c,'OPEN',neon,y(1.92),34,'#ff5837',condensed,.94*scale)
+  c.shadowBlur=0
+  c.drawImage(letters,(1024-4.99*scale)/2,y(3.139+.477),4.99*scale,.954*96)
   return canvas
 }
 
