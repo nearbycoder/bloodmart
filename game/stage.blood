@@ -358,6 +358,8 @@ pub fn Game.place(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
         let station=g.at_station
         if station<3 || station>7 {
             station=g.s.v[S_MACHINE]
+            // Follow the coach to the fountain before routing an unstarted order.
+            if station<3 && g.s.v[S_INCIDENT]==EV_LEAK {station=4}
             if station<3 {
                 let row=g.s.next_line(O_COOKED)
                 if row>=0 {station=P_STATION[g.s.v[O_SKU+row.to_u64()].to_u64()]}

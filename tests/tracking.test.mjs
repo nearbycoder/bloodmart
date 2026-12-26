@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as abi from '../dist/engine/abi.js'
-import {A,HIT} from '../dist/game/ids.js'
+import {A,EV,HIT,M,Q,S} from '../dist/game/ids.js'
+import {hitAction} from '../dist/game/bindings.js'
 import {usingStore} from './cartridge.mjs'
 
 // Feed the same hand records the WebXR host writes, including the last
@@ -128,4 +129,28 @@ test('a transient pointer can pick up an item without inheriting a lost controll
   left[abi.HAND_TRACKED]=abi.TRACKED_AIM
   s.frames(1,.01)
   assert.deepEqual([s.aim[1],s.aim[6]],[0,-1])
+})
+
+test('the kitchen sign leads to a leaking fountain before the next hot order',t=>{
+  const {s}=checkout(t)
+  const follow=()=>{
+    s.frames(4,.01)
+    assert.equal(s.aim[12],Q.travel)
+    assert.equal(s.aim[14],4)
+    s.command(...hitAction(s,HIT.pin,s.aim[14]+1))
+    s.frames(4,.01)
+    return s.aim[12]
+  }
+  // Chaos opens on a soda leak with a pot pie or a hot dog still to make.
+  for(const [seed,machine,station] of [[375,HIT.oven,7],[422,HIT.roller,6]]){
+    s.start(M.chaos,seed,3,20261226)
+    s.command(A.settings,8,1) // Keep the coach visible.
+    s.command(A.open)
+    assert.equal(s.v[S.INCIDENT],EV.leak)
+    assert.equal(follow(),Q.fix)
+    s.command(...hitAction(s,HIT.valve))
+    assert.equal(follow(),Q.prepare)
+    s.command(...hitAction(s,machine))
+    assert.equal(s.v[S.MACHINE],station)
+  }
 })
