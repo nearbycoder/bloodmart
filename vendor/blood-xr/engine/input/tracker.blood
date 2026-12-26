@@ -246,18 +246,27 @@ priv fn step(
     let ended = m.had_pointer && !pointing
     let joints = shape.is_some()
     let bare = h.kind == bxr.abi.HAND_TRACKED_HAND
+    // WebXR can keep the gamepad connected and both old poses in the
+    // buffer. Only a current grip or ray locates the controller.
+    let located = (h.tracked & (bxr.abi.TRACKED_GRIP | bxr.abi.TRACKED_AIM)) != 0
+    let controller = h.kind == bxr.abi.HAND_CONTROLLER && (located || f.mode == bxr.abi.MODE_FLAT)
     // A hand whose joints vanish is lost even if the host still lists it. One that never had any
     // is a host that only reports pinches.
-    let seen = pointing || ended || h.kind == bxr.abi.HAND_CONTROLLER
+    let seen = pointing || ended || controller
         || (bare && (joints || h.trigger > 0.0 || (!m.had_joints && h.tracked != 0)))
     if !seen {
-        lose(mut s, mut m, dt)
+        // A connected gamepad can tell us the grip ended even while
+        // its pose is missing. A second squeeze is a new action.
+        let opened = h.kind == bxr.abi.HAND_CONTROLLER && (s.select.held || s.grab.held)
+            && analog(h.trigger, h.buttons, bxr.abi.BTN_TRIGGER) < EDGE_TRIGGER.off
+            && analog(h.squeeze, h.buttons, bxr.abi.BTN_SQUEEZE) < EDGE_TRIGGER.off
+        lose(mut s, mut m, dt, opened)
         return
     }
 
     let source: Source = if bare {
         .Hand
-    } else if h.kind == bxr.abi.HAND_NONE {
+    } else if !controller {
         .Pointer
     } else if f.mode == bxr.abi.MODE_FLAT {
         .Mouse
@@ -288,15 +297,15 @@ priv fn step(
     m.had_pointer = pointing
 }
 
-/// The hand wasn't seen. Everything freezes for `GRACE`, then lets go.
-priv fn lose(mut s: HandState, mut m: Memory, dt: f32) {
+/// Freeze an uninterrupted hold for up to `GRACE`, then cancel it.
+priv fn lose(mut s: HandState, mut m: Memory, dt: f32, opened: bool) {
     s.tracked = false
     s.velocity = math.Vec3.ZERO
     s.spin = math.Vec3.ZERO
     s.stick = math.Vec2.ZERO
     m.gap += dt
     // A pointer that ended has already released, so there is nothing to wait for.
-    if s.live && s.source != .Pointer && m.gap <= GRACE {
+    if s.live && s.source != .Pointer && !opened && m.gap <= GRACE {
         s.select.wait(dt)
         s.grab.wait(dt)
         s.menu.wait(dt)
@@ -379,8 +388,11 @@ priv fn press(mut s: HandState, mut m: Memory, f: Frame, h: Hand, joints: bool, 
             if m.had_pointer || pointing { edge = EDGE_DIGITAL }
         }
         .Pointer => {
+            // A transient pointer can share the slot of a lost controller.
             edge = EDGE_DIGITAL
+            select = if pointing { 1.0 } else { 0.0 }
             grab = select
+            menu = 0.0
         }
         .Mouse => {
             edge = EDGE_DIGITAL
@@ -394,7 +406,7 @@ priv fn press(mut s: HandState, mut m: Memory, f: Frame, h: Hand, joints: bool, 
     s.grab.step(grab, edge, dt)
     if s.grab.down { m.grab_is_pinch = select >= edge.on }
     s.menu.step(menu, EDGE_MENU, dt)
-    s.stick = dead_zone(h.stick)
+    s.stick = if s.source == .Pointer { math.Vec2.ZERO } else { dead_zone(h.stick) }
 }
 
 /// How closed this hand's pinch counts as. A headset with gaze-and-pinch reports each pinch twice,

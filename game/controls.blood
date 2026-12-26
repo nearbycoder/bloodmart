@@ -483,15 +483,22 @@ pub fn Game.handle(mut g:Game,mut w:bxr.World,f:bxr.input.Frame) {
         let poke=contact!=0 && g.controls.tap[h]==0
         g.controls.tap[h]=contact
         let squeezing=a.select.held || a.grab.held
+        let pointer=g.controls.tracker.hands[h].source==.Pointer
+        let controller=g.vr && f.hands[h].kind==bxr.abi.HAND_CONTROLLER && !pointer
+        // A short gap can preserve a grip, but a release that happened
+        // out of sight must not turn into an assisted tap on return.
+        let opened=controller && !squeezing && (!a.active || g.controls.misses[h]>0.0)
         g.controls.misses[h]=if a.active { 0.0 } else { g.controls.misses[h]+dt }
         let missing=g.controls.misses[h]>0.164
-        let lost=switched || missing || menu || paused
+        let lost=switched || missing || opened || menu || paused
         // A hand can come back already pinched. The first pose may precede
         // the tracker's press edge, so wait for the fingers to open, too.
-        let remote=(f.hands[h].buttons & bxr.abi.BTN_PRIMARY)!=0
-        if missing { g.controls.stale[h]=true }
-        if a.active && !squeezing && a.select.value<0.6 && a.grab.value<0.6 && !remote && !g.controls.tracker.hands[h].menu.held && contact==0 { g.controls.stale[h]=false }
-        let press=!g.controls.stale[h] && (a.select.down || a.grab.down || poke)
+        let remote=a.active && !pointer && (f.hands[h].buttons & bxr.abi.BTN_PRIMARY)!=0
+        if pointer || missing || controller && !a.active { g.controls.stale[h]=true }
+        else if a.active && !squeezing && a.select.value<0.6 && a.grab.value<0.6 && !remote && !g.controls.tracker.hands[h].menu.held && contact==0 { g.controls.stale[h]=false }
+        // A transient pointer supplies its own press. It cannot arm a
+        // controller that is still held when the pointer lifts.
+        let press=if pointer {a.select.down} else {!g.controls.stale[h] && (a.select.down || a.grab.down || poke)}
         let quick=remote && !g.controls.primary[h]
         g.controls.primary[h]=remote
         let aiming_arc=g.controls.travel.aiming && h==(if g.s.v[S_MOVE]>0 || g.s.v[S_LEFT]==1 {1u64} else {0u64}) || g.controls.travel.swing.running

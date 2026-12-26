@@ -320,6 +320,31 @@ test "twisting a bar in the right hand leaves the left label still and leaving X
     assert g.s.v[S_SCANS]==0
 }
 
+test "calibrated reach uses the surviving pose when a controller loses one space" {
+    let w=bxr.World.new()
+    let g=setup(mut w)
+    g.s.v[S_ARMS]=50
+    for mask in [bxr.abi.TRACKED_GRIP,bxr.abi.TRACKED_AIM] {
+        let f=bxr.input.Frame.decode([0.0f32;1024])
+        f.mode=bxr.abi.MODE_VR
+        f.head=bxr.input.Pose {pos:v(0.0,1.6,0.0),rot:math.Quat.IDENTITY}
+        let from=shoulder(f.head,0)
+        let live=bxr.input.Pose {pos:from.add(v(0.0,0.0,-0.44)),rot:math.Quat.IDENTITY}
+        let old=bxr.input.Pose {pos:from.add(v(0.6,0.0,0.0)),rot:math.Quat.IDENTITY}
+        f.hands[0].kind=bxr.abi.HAND_CONTROLLER
+        f.hands[0].tracked=mask
+        f.hands[0].grip=if mask==bxr.abi.TRACKED_GRIP {live} else {old}
+        f.hands[0].aim=if mask==bxr.abi.TRACKED_AIM {live} else {old}
+        g.extend(mut f)
+        let tracker=bxr.input.Tracker.new()
+        tracker.update(f)
+        let actor=bxr.interact.actors(tracker,f)[0]
+        let expected=from.add(v(0.0,0.0,-0.54))
+        assert actor.active && actor.pinch.distance(expected)<0.001
+        assert actor.aim.pos.distance(expected)<0.001
+    }
+}
+
 test "the hand basis keeps the palm aligned under pronation and supination" {
     for angle in [-2.871f32,-1.197f32,0.0f32,1.131f32,2.903f32] {
         let q=pitch(0.402).mul(yaw(1.284)).mul(roll(angle))

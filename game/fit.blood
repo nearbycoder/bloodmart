@@ -37,7 +37,14 @@ pub fn Game.extend(g:Game,mut f:bxr.input.Frame) {
     if f.mode==bxr.abi.MODE_FLAT || gain<=0.0 { return }
     for h in 0..2u64 {
         let from=shoulder(f.head,h)
-        let d=f.hands[h].grip.pos.sub(from)
+        // Match the tracker's ray-only grip fallback. The old grip can
+        // be on the other side of the till when the arm is extended.
+        let at=f.hands[h].grip.pos
+        if f.hands[h].kind==bxr.abi.HAND_CONTROLLER && (f.hands[h].tracked & bxr.abi.TRACKED_GRIP)==0 {
+            if (f.hands[h].tracked & bxr.abi.TRACKED_AIM)==0 { continue }
+            at=f.hands[h].aim.pos
+        }
+        let d=at.sub(from)
         let long=d.length()
         if long<=NEAR { continue }
         let by=d.scale(gain*(long-NEAR)/long)

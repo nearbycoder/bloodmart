@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {environment,errors} from './support.mjs'
-import {headset,reentry} from './xr.mjs'
+import {headset,reentry,controllerTracking} from './xr.mjs'
 import {tutorial} from './tutorial.mjs'
 import {shift,fuel,troubles,twoHands} from './shift.mjs'
 import {A,S,PH,M,I,HEAD} from '../dist/game/ids.js'
@@ -169,6 +169,15 @@ try{
   if(run('desktop'))await open({width:1440,height:900},false,desktop)
   if(run('touch'))await open({width:390,height:844},true,phone,awaitingCash())
   if(run('checkout'))await Promise.all([twoHands(env,false),twoHands(env,true)])
+  if(run('tracking')){
+    const s=new Cartridge(M.night,253,2,20261202)
+    try{
+      s.command(A.open);s.command(A.id)
+      const v=s.v.slice()
+      v[S.REACH]=3 // An assisted tap on the payment tray can take a card.
+      await controllerTracking(env,encode(v))
+    }finally{s.dispose()}
+  }
   if(run('reentry')){
     const s=new Cartridge(M.night,1,2,20261202)
     try{
