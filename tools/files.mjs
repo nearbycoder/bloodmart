@@ -11,7 +11,7 @@ export function digest(files) {
 }
 export function fingerprints() {
   const source=['workspace.blood','package.lock',...['game','vendor/blood-xr/engine'].flatMap(dir=>list(dir).filter(f=>extname(f)==='.blood').map(f=>join(dir,f)))]
-  return {compiler:'0.0.19',source:digest(source),wasm:digest(['builds/bloodmart.wasm'])}
+  return {compiler:'0.0.24',source:digest(source),wasm:digest(['builds/bloodmart.wasm'])}
 }
 const typefaces={'anton':[400],'archivo-black':[400],'barlow-condensed':[600,700,800,900],barlow:[500,600,700,800],'ibm-plex-mono':[500,600,700],shrikhand:[400]}
 export function fonts(target) {

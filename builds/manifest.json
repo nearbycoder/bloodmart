@@ -1,5 +1,5 @@
 {
-  "compiler": "0.0.19",
-  "source": "f257dc3749ea19388fb02608da6f33bfbc1e22747e6f82e84732cbdb7dd162db",
-  "wasm": "3b3c37bcdb15a369bd65e24d7d06aece88edfdc95c6227262f5a3d5c39e68e1c"
+  "compiler": "0.0.24",
+  "source": "fd70cfd87e97625034ca262213b19ed5a5418d86e71f37282e211b92c4c720bc",
+  "wasm": "08920d16240d138aa7dc3aa9aec77848f06965bc11fa3ca3a685a5c559413d33"
 }
